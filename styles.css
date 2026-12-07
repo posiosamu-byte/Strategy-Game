@@ -1,0 +1,248 @@
+/* Väriteemat, jotka vaihtavat koko käyttöliittymän värit samalla kertaa. */
+:root {
+  --bg: #f4f1ea;
+  --sea: #cfdde6;
+  --panel: #fff;
+  --ink: #1d2330;
+  --mute: #5d6676;
+  --line: #3a4252;
+  --sel: #d6342c;
+  --edge: #d9d5ca;
+  --btn: #2c5fd6;
+  --btnink: #fff;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14181f;
+    --sea: #18222c;
+    --panel: #1c222c;
+    --ink: #e6e9ef;
+    --mute: #9aa3b2;
+    --line: #0d1117;
+    --sel: #ff6a5f;
+    --edge: #2c3441;
+    --btn: #6b95ff;
+    --btnink: #0d1117;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #14181f;
+  --sea: #18222c;
+  --panel: #1c222c;
+  --ink: #e6e9ef;
+  --mute: #9aa3b2;
+  --line: #0d1117;
+  --sel: #ff6a5f;
+  --edge: #2c3441;
+  --btn: #6b95ff;
+  --btnink: #0d1117;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+
+html {
+  height: 100%;
+  scroll-padding-top: env(safe-area-inset-top, 0);
+}
+
+body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+button,
+select {
+  font: inherit;
+}
+
+#app {
+  /* Kartta käyttää jäljellä olevan tilan ja tiedot ovat kiinteän levyisessä paneelissa. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  height: 100%;
+}
+
+#stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+#map {
+  /* touch-action estää sivun vierittämisen kartan kosketusliikkeiden aikana. */
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--sea);
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.r {
+  stroke: var(--line);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.r:hover {
+  filter: brightness(1.12);
+}
+
+.r.mine {
+  stroke-width: 1.5;
+}
+
+.r.sel {
+  stroke: var(--sel);
+  stroke-width: 3;
+}
+
+#zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#zoom button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 18px;
+}
+
+#panel {
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  border-left: 1px solid var(--edge);
+  background: var(--panel);
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+h2 {
+  margin: 14px 0 4px;
+  font-size: 18px;
+}
+
+p {
+  margin: 4px 0;
+}
+
+.mute {
+  color: var(--mute);
+}
+
+label {
+  display: block;
+  margin-bottom: 6px;
+}
+
+select {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 12px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.chip i {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+button.act {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--btnink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.act:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#reset {
+  margin-top: 16px;
+  border: 1px solid var(--edge);
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+#tip {
+  position: fixed;
+  z-index: 5;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  /* Pienillä näytöillä paneeli siirtyy kartan alle vaakasarakkeiden sijaan. */
+  #app {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+
+  #panel {
+    max-height: 42vh;
+    border-top: 1px solid var(--edge);
+    border-left: 0;
+  }
+}
