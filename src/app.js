@@ -49,6 +49,13 @@ function widestSouthernPoint(path){
 
 const regionGeometry=new Map(ids.map(id=>[id,{id,...labelGeometry(regions.get(id))}]));
 const norwayLabelPoint=widestSouthernPoint(regions.get('no'));
+function offsetRegionPoint(id,fraction){
+  const {path,point}=regionGeometry.get(id),bounds=path.getBBox(),candidate=svg.createSVGPoint();
+  candidate.x=point.x;candidate.y=point.y+bounds.height*fraction;
+  return path.isPointInFill(candidate)?{x:candidate.x,y:candidate.y}:point;
+}
+const croatiaLabelPoint=offsetRegionPoint('hr',-.08);
+const finlandLabelPoint=offsetRegionPoint('fi',.08);
 const labelRecords=[];
 ids.filter(id=>!D[id].owner).forEach(id=>{
   const label=document.createElement('span');
@@ -56,7 +63,7 @@ ids.filter(id=>!D[id].owner).forEach(id=>{
   label.dataset.id=id;
   label.textContent=id==='ba'?'Bosnia':D[id].name;
   labels.appendChild(label);
-  labelRecords.push({id,label,area:0,point:null});
+  labelRecords.push({id,label,area:0,point:null,baseFontSize:9});
 });
 
 function updateLabelTerritories(){
@@ -64,7 +71,7 @@ function updateLabelTerritories(){
     const {id,label}=record;
     const parts=ids.filter(regionId=>owner[regionId]===id).map(regionId=>regionGeometry.get(regionId));
     if(!parts.length){
-      record.area=0;record.point=null;label.style.fontSize='9px';
+      record.area=0;record.point=null;record.baseFontSize=9;
       return;
     }
     const area=parts.reduce((sum,part)=>sum+part.area,0);
@@ -75,9 +82,16 @@ function updateLabelTerritories(){
     const nearest=containing||parts.reduce((best,part)=>
       Math.hypot(part.point.x-center.x,part.point.y-center.y)<Math.hypot(best.point.x-center.x,best.point.y-center.y)?part:best
     );
-    const point=id==='no'&&parts.every(part=>initialOwner[part.id]===id)?norwayLabelPoint:containing?center:nearest.point;
-    label.style.fontSize=`${Math.max(9,Math.min(36,12*Math.sqrt(area/42000)))}px`;
-    record.area=area;record.point=point;
+    const hasOnlyInitialRegions=parts.every(part=>initialOwner[part.id]===id);
+    let point=containing?center:nearest.point;
+    if(hasOnlyInitialRegions){
+      if(id==='no')point=norwayLabelPoint;
+      else if(id==='hr')point=croatiaLabelPoint;
+      else if(id==='fi')point=finlandLabelPoint;
+    }
+    record.area=area;
+    record.point=point;
+    record.baseFontSize=Math.max(9,Math.min(36,12*Math.sqrt(area/42000)));
   });
 }
 
@@ -85,7 +99,9 @@ function layoutLabels(){
   const stage=svg.getBoundingClientRect(),placed=[];
   const matrix=svg.getScreenCTM();
   if(!matrix)return;
-  labelRecords.slice().sort((a,b)=>b.area-a.area).forEach(({id,label,point})=>{
+  const zoomScale=2050/vb.w;
+  labelRecords.slice().sort((a,b)=>b.area-a.area).forEach(({id,label,point,baseFontSize})=>{
+    label.style.fontSize=`${Math.min(96,baseFontSize*zoomScale)}px`;
     if(owner[id]!==id||!point){
       label.style.display='none';
       return;
