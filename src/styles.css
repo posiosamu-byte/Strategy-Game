@@ -91,6 +91,42 @@ select {
   user-select: none;
 }
 
+#cities {
+  pointer-events: none;
+}
+
+.city-dot {
+  display: none;
+  fill: #111;
+  stroke: #fff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.city-dot.capital {
+  display: inline;
+  fill: #ffca28;
+}
+
+.city-label {
+  display: none;
+  fill: #17202a;
+  stroke: #fff;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#cities.labels-visible .city-label {
+  display: block;
+}
+
+#cities.labels-visible .city-dot:not(.capital) {
+  display: inline;
+}
+
 .r {
   stroke-width: 0.8;
   vector-effect: non-scaling-stroke;
@@ -129,14 +165,29 @@ select {
   pointer-events: none;
 }
 
+#nation-gui {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  width: 190px;
+  height: 120px;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
 .map-label {
   position: absolute;
   display: block;
   transform: translate(-50%, -50%);
-  color: var(--ink);
-  font: 700 12px/1.1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #fff2d2;
+  font: 700 28px/1.1 Georgia, "Palatino Linotype", serif;
+  font-variant: small-caps;
+  letter-spacing: 0.035em;
   white-space: nowrap;
-  text-shadow: -1px -1px 0 var(--panel), 1px -1px 0 var(--panel), -1px 1px 0 var(--panel), 1px 1px 0 var(--panel), 0 0 3px var(--panel);
+  -webkit-text-stroke: 0.6px #26313b;
+  text-shadow: -1px -1px 0 #26313b, 1px -1px 0 #26313b, -1px 1px 0 #26313b, 1px 1px 0 #26313b, 0 2px 2px rgba(0, 0, 0, 0.55);
 }
 
 .r:hover {
