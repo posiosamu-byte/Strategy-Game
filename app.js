@@ -3,16 +3,26 @@ const ids=Object.keys(D),$=i=>document.getElementById(i);
 const svg=$('map'),land=$('land'),tip=$('tip');
 
 // Pelitila: jokaisella alueella on omistava valtio ja oma värisävy.
-const owner={},hue={};
+const owner={};
 const regions=new Map(ids.map(id=>[id,$(id)]));
-const colorCache=new Map();
-ids.forEach((id,i)=>{owner[id]=id;hue[id]=Math.round(i*137.508)%360});
-const col=id=>{
-  if(!colorCache.has(owner[id])){
-    colorCache.set(owner[id],`hsl(${hue[owner[id]]} 48% 63%)`);
-  }
-  return colorCache.get(owner[id]);
+const countryColors={
+  va:'#ef9a9a',je:'#e57373',gg:'#f48fb1',im:'#f06292',gb:'#ba68c8',
+  ua:'#7e57c2',tr:'#9575cd',ch:'#7986cb',se:'#64b5f6',es:'#4fc3f7',
+  sk:'#4dd0e1',si:'#4db6ac',rs:'#81c784',sm:'#aed581',ru:'#dce775',
+  ro:'#fff176',pt:'#ffd54f',pl:'#ffb74d',no:'#ff8a65',nl:'#a1887f',
+  me:'#bcaaa4',md:'#90a4ae',mc:'#f5a6a6',mt:'#ffab91',mk:'#ffcc80',
+  lu:'#d4e157',lt:'#9ccc65',li:'#80cbc4',lv:'#80deea',xk:'#80d8ff',
+  it:'#82b1ff',ie:'#b388ff',is:'#ea80fc',hu:'#f8bbd0',gr:'#ff9e80',
+  de:'#c5e1a5',ge:'#ffe082',fr:'#b0bec5',ax:'#ec407a',fi:'#a5d6a7',
+  ee:'#26a69a',fo:'#90caf9',dk:'#673ab7',cz:'#ad1457',nc:'#ff7043',
+  cy:'#00acc1',hr:'#c0ca33',bg:'#fff59d',ba:'#ffa726',be:'#8d6e63',
+  by:'#9fa8da',az:'#29b6f6',at:'#66bb6a',am:'#ce93d8',ad:'#d84315',
+  al:'#00897b'
 };
+// Rajat: jokainen naapuriparin yhteinen reuna on oma polku. Reuna näkyy vain, kun omistajat eroavat.
+const edges=[...document.querySelectorAll('#borders .b')].map(el=>({el,a:el.dataset.a,b:el.dataset.b}));
+ids.forEach(id=>{owner[id]=id});
+const col=id=>countryColors[owner[id]];
 let me='de',sel=null;
 
 // ---- Pelitilan päivitys ja SVG:n piirtäminen ----
@@ -21,8 +31,14 @@ function render(){
   ids.forEach(id=>{
     const e=regions.get(id);
     e.style.fill=col(owner[id]);
+    e.style.stroke=id===sel?'':col(owner[id]); // peittää maiden välisen hiusraon
     e.classList.toggle('sel',id===sel);
     const m=owner[id]===me;if(m)mine++;e.classList.toggle('mine',m);
+  });
+  edges.forEach(({el,a,b})=>{
+    const oa=owner[a],ob=owner[b];
+    el.classList.toggle('off',oa===ob);
+    el.classList.toggle('hot',oa!==ob&&(oa===me||ob===me));
   });
   $('stat').textContent=`You hold ${mine} of ${ids.length} regions.`;
   info();

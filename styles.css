@@ -92,18 +92,37 @@ select {
 }
 
 .r {
-  stroke: var(--line);
   stroke-width: 0.8;
   vector-effect: non-scaling-stroke;
   stroke-linejoin: round;
 }
 
-.r:hover {
-  filter: brightness(1.12);
+/* Rannikko ja rajat piirretään maiden päälle; ne eivät ota klikkauksia. */
+#coast,
+#borders {
+  pointer-events: none;
+  fill: none;
 }
 
-.r.mine {
-  stroke-width: 1.5;
+#coast path,
+#borders path {
+  stroke: var(--line);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+#borders .b.off {
+  display: none;
+}
+
+#borders .b.hot {
+  stroke-width: 1.6;
+}
+
+.r:hover {
+  filter: brightness(1.12);
 }
 
 .r.sel {
