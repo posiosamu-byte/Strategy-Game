@@ -170,6 +170,14 @@ select {
   display: inline;
 }
 
+#cities.minor-cities-visible .city-label:not(.capital) {
+  display: block;
+}
+
+#cities.minor-cities-visible .city-dot:not(.capital) {
+  display: inline;
+}
+
 .r {
   stroke-width: 0.8;
   vector-effect: non-scaling-stroke;

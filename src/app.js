@@ -1,6 +1,8 @@
 const N=window.NATIONS,R=window.REGIONS;
 if(!N||!R)throw new Error('Nation and region data failed to load. Make sure country.js loads before app.js.');
 const MAPW=2600,MAPH=2540;
+const CAPITAL_MARKER_RADIUS=2.5,MINOR_CITY_MARKER_RADIUS=2.25;
+const CITY_SHRINK_START_WIDTH=400,CITY_SHRINK_END_WIDTH=50;
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
 const ids=Object.keys(R),$=i=>document.getElementById(i);
@@ -89,7 +91,7 @@ CITIES.forEach(({country,city,capital,x,y})=>{
   const marker=document.createElementNS(svgNamespace,'circle');
   marker.setAttribute('cx',x);
   marker.setAttribute('cy',y);
-  marker.setAttribute('r',capital?2.5:1.75);
+  marker.setAttribute('r',capital?CAPITAL_MARKER_RADIUS:MINOR_CITY_MARKER_RADIUS);
   marker.classList.add('city-dot');
   if(capital)marker.classList.add('capital');
 
@@ -108,6 +110,17 @@ CITIES.forEach(({country,city,capital,x,y})=>{
 });
 
 function updateCityLabelSizes(){
+  const cityZoomProgress=Math.max(0,Math.min(1,
+    (CITY_SHRINK_START_WIDTH-vb.w)/(CITY_SHRINK_START_WIDTH-CITY_SHRINK_END_WIDTH)
+  ));
+  const easedCityZoomProgress=cityZoomProgress*cityZoomProgress*(3-2*cityZoomProgress);
+  cityLayer.querySelectorAll('.city-dot').forEach(marker=>{
+    const baseRadius=marker.classList.contains('capital')?CAPITAL_MARKER_RADIUS:MINOR_CITY_MARKER_RADIUS;
+    const radius=vb.w<CITY_SHRINK_START_WIDTH
+      ?baseRadius*(vb.w/CITY_SHRINK_START_WIDTH)*(1-0.2*easedCityZoomProgress)
+      :baseRadius;
+    marker.setAttribute('r',radius);
+  });
   const scale=svg.getScreenCTM()?.a;
   if(!scale)return;
   cityLayer.querySelectorAll('.city-label').forEach(label=>{
@@ -737,6 +750,7 @@ const apply=()=>{
   vb.y=Math.max(0,Math.min(MAPH-vb.h,vb.y));
   svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   cityLayer.classList.toggle('labels-visible',vb.w<=650);
+  cityLayer.classList.toggle('minor-cities-visible',vb.w<=800);
   updateCityLabelSizes();
   layoutLabels();
 };
