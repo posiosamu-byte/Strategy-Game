@@ -222,6 +222,7 @@
       const heading = document.createElement('h2');
       heading.textContent = selected.name;
       details.appendChild(heading);
+      if (selected.homeName && selected.homeName !== selected.name) addParagraph(details, `Region of ${selected.homeName}`, 'mute');
       addParagraph(details, `Owner: ${selected.ownerName}`);
       renderBorders(selected);
 

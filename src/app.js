@@ -1,4 +1,6 @@
 const D=window.COUNTRIES;
+const MAPW=2600,MAPH=2540; // map canvas size in px (Europe + North Africa, Middle East, Persia, Central Asia)
+const home=id=>D[id].owner||id; // nation that holds a region at the start of the game
 // A nation with "virtual":true has no map shape of its own (e.g. Germany): it only owns the states
 // that carry "owner":"de". Only ids with a shape on the map take part in the territory logic.
 const nationIds=Object.keys(D);
@@ -58,12 +60,13 @@ function postControlState(){
   const selected=sel?{
     id:sel,
     name:D[sel].name,
+    homeName:D[home(sel)].name,
     ownerId:owner[sel],
     ownerName:D[owner[sel]].name,
     canAnnex:owner[sel]!==me&&D[sel].n.some(id=>owner[id]===me),
     neighbors:D[sel].n.map(id=>({
       id,
-      name:D[id].name,
+      name:D[id].name+(home(id)!==home(sel)?` (${D[home(id)].name})`:''),
       ownerName:D[owner[id]].name,
       color:col(id)
     }))
@@ -97,6 +100,7 @@ window.addEventListener('message',event=>{
       console.error('Control panel requested an invalid annexation.');
       return;
     }
+    dirtyLabels.add(owner[sel]);dirtyLabels.add(me);
     owner[sel]=me;
     render();
   }else if(action==='reset'){
@@ -106,51 +110,10 @@ window.addEventListener('message',event=>{
   }
 });
 
-function labelGeometry(path){
-  const b=path.getBBox(),cols=32,rows=32,p=svg.createSVGPoint(),samples=[];
-  let xTotal=0,yTotal=0;
-  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-    p.x=b.x+b.width*(col+.5)/cols;p.y=b.y+b.height*(row+.5)/rows;
-    if(path.isPointInFill(p)){samples.push({x:p.x,y:p.y});xTotal+=p.x;yTotal+=p.y}
-  }
-  if(!samples.length)return{path,point:{x:b.x+b.width/2,y:b.y+b.height/2},area:b.width*b.height};
-  const center={x:xTotal/samples.length,y:yTotal/samples.length};
-  p.x=center.x;p.y=center.y;
-  const point=path.isPointInFill(p)?center:samples.reduce((best,sample)=>
-    Math.hypot(sample.x-center.x,sample.y-center.y)<Math.hypot(best.x-center.x,best.y-center.y)?sample:best
-  );
-  return{path,point,area:b.width*b.height*samples.length/(cols*rows)};
-}
-
-function widestSouthernPoint(path){
-  const b=path.getBBox(),cols=160,rows=64,p=svg.createSVGPoint();
-  let widest=null;
-  const consider=(start,end,y)=>{
-    if(start!==null&&(!widest||end-start>widest.width))widest={x:(start+end)/2,y,width:end-start};
-  };
-  for(let row=0;row<=rows;row++){
-    const y=b.y+b.height*(.62+.28*row/rows);
-    let start=null,end=null;
-    for(let col=0;col<=cols;col++){
-      const x=b.x+b.width*col/cols;
-      p.x=x;p.y=y;
-      if(path.isPointInFill(p)){if(start===null)start=x;end=x}
-      else if(start!==null){consider(start,end,y);start=null}
-    }
-    if(start!==null)consider(start,end,y);
-  }
-  return widest?{x:widest.x,y:widest.y}:regionGeometry.get('no').point;
-}
-
-const regionGeometry=new Map(ids.map(id=>[id,{id,...labelGeometry(regions.get(id))}]));
-const norwayLabelPoint=widestSouthernPoint(regions.get('no'));
-function offsetRegionPoint(id,fraction){
-  const {path,point}=regionGeometry.get(id),bounds=path.getBBox(),candidate=svg.createSVGPoint();
-  candidate.x=point.x;candidate.y=point.y+bounds.height*fraction;
-  return path.isPointInFill(candidate)?{x:candidate.x,y:candidate.y}:point;
-}
-const croatiaLabelPoint=offsetRegionPoint('hr',-.08);
-const finlandLabelPoint=offsetRegionPoint('fi',.08);
+// Label anchor point and area of every region are precomputed in country.js ("lp" and "area").
+const regionGeometry=new Map(ids.map(id=>[id,{id,path:regions.get(id),point:{x:D[id].lp[0],y:D[id].lp[1]},area:D[id].area}]));
+const initialCount={};
+ids.forEach(id=>{initialCount[initialOwner[id]]=(initialCount[initialOwner[id]]||0)+1});
 const labelRecords=[];
 nationIds.filter(id=>!D[id].owner).forEach(id=>{
   const label=document.createElement('span');
@@ -161,9 +124,11 @@ nationIds.filter(id=>!D[id].owner).forEach(id=>{
   labelRecords.push({id,label,area:0,point:null,baseFontSize:9});
 });
 
+const dirtyLabels=new Set(labelRecords.map(record=>record.id));
 function updateLabelTerritories(){
   labelRecords.forEach(record=>{
     const {id,label}=record;
+    if(!dirtyLabels.has(id))return;
     const parts=ids.filter(regionId=>owner[regionId]===id).map(regionId=>regionGeometry.get(regionId));
     if(!parts.length){
       record.area=0;record.point=null;record.baseFontSize=9;
@@ -177,17 +142,14 @@ function updateLabelTerritories(){
     const nearest=containing||parts.reduce((best,part)=>
       Math.hypot(part.point.x-center.x,part.point.y-center.y)<Math.hypot(best.point.x-center.x,best.point.y-center.y)?part:best
     );
-    const hasOnlyInitialRegions=parts.every(part=>initialOwner[part.id]===id);
+    const holdsOnlyOwn=parts.length===initialCount[id]&&parts.every(part=>initialOwner[part.id]===id);
     let point=containing?center:nearest.point;
-    if(hasOnlyInitialRegions){
-      if(id==='no')point=norwayLabelPoint;
-      else if(id==='hr')point=croatiaLabelPoint;
-      else if(id==='fi')point=finlandLabelPoint;
-    }
+    if(holdsOnlyOwn&&D[id].lp)point={x:D[id].lp[0],y:D[id].lp[1]};
     record.area=area;
     record.point=point;
     record.baseFontSize=Math.max(9,Math.min(36,12*Math.sqrt(area/42000)));
   });
+  dirtyLabels.clear();
 }
 
 function layoutLabels(){
@@ -244,29 +206,29 @@ function render(){
 function select(id){sel=id;land.appendChild(regions.get(id));render()}
 
 // Palauttaa kaikki omistukset alkuasentoon.
-function resetGame(){ids.forEach(i=>owner[i]=D[i].owner||i);sel=null;render()}
+function resetGame(){ids.forEach(i=>owner[i]=D[i].owner||i);labelRecords.forEach(record=>dirtyLabels.add(record.id));sel=null;render()}
 
 updateNationFlag();
 
 // ---- Zoomaus, panorointi ja kartalla klikkaaminen ----
-const vb={x:0,y:0,w:2050,h:2030};
+const vb={x:0,y:0,w:MAPW,h:MAPH};
 // Muuttaa SVG:n näkyvää aluetta (viewBox).
 const apply=()=>{
-  vb.x=Math.max(0,Math.min(2050-vb.w,vb.x));
-  vb.y=Math.max(0,Math.min(2030-vb.h,vb.y));
+  vb.x=Math.max(0,Math.min(MAPW-vb.w,vb.x));
+  vb.y=Math.max(0,Math.min(MAPH-vb.h,vb.y));
   svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   cityLayer.classList.toggle('labels-visible',vb.w<=650);
   layoutLabels();
 };
 function zoom(f,cx,cy){
   const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
-  const nw=Math.min(2050,Math.max(40,vb.w*f));f=nw/vb.w;
+  const nw=Math.min(MAPW,Math.max(40,vb.w*f));f=nw/vb.w;
   vb.x=p.x-(p.x-vb.x)*f;vb.y=p.y-(p.y-vb.y)*f;vb.w=nw;vb.h*=f;apply();
 }
 svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
 document.querySelectorAll('#zoom button').forEach(b=>b.onclick=()=>{
   const z=+b.dataset.z,r=svg.getBoundingClientRect();
-  if(!z){Object.assign(vb,{x:0,y:0,w:2050,h:2030});apply()}else zoom(z,r.left+r.width/2,r.top+r.height/2)});
+  if(!z){Object.assign(vb,{x:0,y:0,w:MAPW,h:MAPH});apply()}else zoom(z,r.left+r.width/2,r.top+r.height/2)});
 
 // P tallentaa jokaisen aktiivisen hiiren tai sormen koordinaatit.
 const P=new Map();let moved=0,last=0;
@@ -278,7 +240,7 @@ svg.addEventListener('pointermove',e=>{
     // Hiirikohdistuksen päällä oleva maa näytetään pienenä vihjeenä.
     const t=e.target.closest('.r');
     if(!t){tip.hidden=true;return}
-    const id=t.id;tip.textContent=D[id].name+(owner[id]!==id?` (held by ${D[owner[id]].name})`:'');
+    const id=t.id;tip.textContent=D[id].name+(home(id)!==id?`, ${D[home(id)].name}`:'')+(owner[id]!==home(id)?` (held by ${D[owner[id]].name})`:'');
     tip.style.left=e.clientX+14+'px';tip.style.top=e.clientY+14+'px';tip.hidden=false;return;
   }
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
