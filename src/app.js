@@ -1,5 +1,8 @@
 const D=window.COUNTRIES;
-const ids=Object.keys(D),$=i=>document.getElementById(i);
+// A nation with "virtual":true has no map shape of its own (e.g. Germany): it only owns the states
+// that carry "owner":"de". Only ids with a shape on the map take part in the territory logic.
+const nationIds=Object.keys(D);
+const ids=nationIds.filter(id=>!D[id].virtual),$=i=>document.getElementById(i);
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const svgNamespace='http://www.w3.org/2000/svg';
 
@@ -30,6 +33,8 @@ const regions=new Map(ids.map(id=>[id,$(id)]));
 // Rajat: jokainen naapuriparin yhteinen reuna on oma polku. Reuna näkyy vain, kun omistajat eroavat.
 const edges=[...document.querySelectorAll('#borders .b')].map(el=>({el,a:el.dataset.a,b:el.dataset.b}));
 ids.forEach(id=>{owner[id]=initialOwner[id]=D[id].owner||id});
+// A virtual nation is never captured itself; it just keeps owning whatever states are left to it.
+nationIds.filter(id=>D[id].virtual).forEach(id=>{owner[id]=initialOwner[id]=id});
 const col=id=>D[owner[id]].color;
 const requestedCountry=new URLSearchParams(window.location.search).get('country');
 let me='de',sel=null;
@@ -147,7 +152,7 @@ function offsetRegionPoint(id,fraction){
 const croatiaLabelPoint=offsetRegionPoint('hr',-.08);
 const finlandLabelPoint=offsetRegionPoint('fi',.08);
 const labelRecords=[];
-ids.filter(id=>!D[id].owner).forEach(id=>{
+nationIds.filter(id=>!D[id].owner).forEach(id=>{
   const label=document.createElement('span');
   label.classList.add('map-label');
   label.dataset.id=id;
