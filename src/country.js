@@ -1,5 +1,5 @@
 window.COUNTRIES={
-  va:{"name":"Vatican City","n":["it"],"color":"#d0ff00"},
+  va:{"name":"Vatican City","flagTag":"vc","n":["it"],"color":"#d0ff00"},
   gb:{"name":"United Kingdom","n":[],"color":"#c25258"},
   ni:{"name":"Northern Ireland","n":["ie"],"owner":"gb","color":"#c25258"},
   je:{"name":"Jersey","n":[],"owner":"gb","color":"#c25258"},

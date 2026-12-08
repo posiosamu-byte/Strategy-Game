@@ -165,6 +165,18 @@ select {
   pointer-events: none;
 }
 
+#nation-gui {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  width: 190px;
+  height: 120px;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
 .map-label {
   position: absolute;
   display: block;

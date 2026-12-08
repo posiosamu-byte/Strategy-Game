@@ -31,6 +31,16 @@ const edges=[...document.querySelectorAll('#borders .b')].map(el=>({el,a:el.data
 ids.forEach(id=>{owner[id]=initialOwner[id]=D[id].owner||id});
 const col=id=>D[owner[id]].color;
 let me='de',sel=null;
+const nationGui=$('nation-gui');
+
+function updateNationFlag(){
+  nationGui.contentWindow.postMessage({
+    type:'controlled-nation',
+    flagTag:D[me].flagTag||me,
+    name:D[me].name
+  },'*');
+}
+nationGui.addEventListener('load',updateNationFlag);
 
 function labelGeometry(path){
   const b=path.getBBox(),cols=32,rows=32,p=svg.createSVGPoint(),samples=[];
@@ -198,7 +208,7 @@ $('reset').onclick=()=>{ids.forEach(i=>owner[i]=D[i].owner||i);sel=null;render()
 const meSel=$('player-country');
 [...ids].filter(id=>!D[id].owner).sort((a,b)=>D[a].name.localeCompare(D[b].name)).forEach(id=>{
   const o=document.createElement('option');o.value=id;o.textContent=D[id].name;meSel.appendChild(o)});
-meSel.value=me;meSel.onchange=()=>{me=meSel.value;render()};
+meSel.value=me;updateNationFlag();meSel.onchange=()=>{me=meSel.value;updateNationFlag();render()};
 
 // ---- Zoomaus, panorointi ja kartalla klikkaaminen ----
 const vb={x:0,y:0,w:2050,h:2030};
