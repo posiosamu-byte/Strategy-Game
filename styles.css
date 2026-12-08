@@ -1,7 +1,7 @@
 /* Väriteemat, jotka vaihtavat koko käyttöliittymän värit samalla kertaa. */
 :root {
-  --bg: #f4f1ea;
-  --sea: #cfdde6;
+  --bg: hsl(42, 31%, 94%);
+  --sea: #0c74b4;
   --panel: #fff;
   --ink: #1d2330;
   --mute: #5d6676;
@@ -18,7 +18,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #14181f;
-    --sea: #18222c;
+    --sea: #0f324d;
     --panel: #1c222c;
     --ink: #e6e9ef;
     --mute: #9aa3b2;
@@ -32,7 +32,7 @@
 
 :root[data-theme="dark"] {
   --bg: #14181f;
-  --sea: #18222c;
+  --sea: #125fac;
   --panel: #1c222c;
   --ink: #e6e9ef;
   --mute: #9aa3b2;

@@ -63,10 +63,14 @@ meSel.value=me;meSel.onchange=()=>{me=meSel.value;render()};
 // ---- Zoomaus, panorointi ja kartalla klikkaaminen ----
 const vb={x:0,y:0,w:2050,h:2030};
 // Muuttaa SVG:n näkyvää aluetta (viewBox).
-const apply=()=>svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+const apply=()=>{
+  vb.x=Math.max(0,Math.min(2050-vb.w,vb.x));
+  vb.y=Math.max(0,Math.min(2030-vb.h,vb.y));
+  svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+};
 function zoom(f,cx,cy){
   const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
-  const nw=Math.min(2600,Math.max(40,vb.w*f));f=nw/vb.w;
+  const nw=Math.min(2050,Math.max(40,vb.w*f));f=nw/vb.w;
   vb.x=p.x-(p.x-vb.x)*f;vb.y=p.y-(p.y-vb.y)*f;vb.w=nw;vb.h*=f;apply();
 }
 svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
