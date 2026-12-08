@@ -472,7 +472,7 @@
   <iframe id="game" title="Europe strategy game"></iframe>
   <script src="country.js"></script>
   <script>
-    const countries = window.COUNTRIES;
+    const countries = window.NATIONS;
     const countryFlags = window.COUNTRY_FLAGS;
     const countryGrid = document.getElementById('country-grid');
     const countrySearch = document.getElementById('country-search');
@@ -485,7 +485,6 @@
     const game = document.getElementById('game');
     const menu = document.getElementById('menu');
     const playableCountries = Object.entries(countries)
-      .filter(([, country]) => !country.owner)
       .sort(([, a], [, b]) => a.name.localeCompare(b.name));
     let selectedCountry = 'de';
 
@@ -569,7 +568,7 @@
 
     function selectCountry(id) {
       const country = countries[id];
-      if (!country || country.owner) return;
+      if (!country) return;
       selectedCountry = id;
       selectedName.replaceChildren(createCountryFlag(id), document.createTextNode(country.name));
       selectedCode.textContent = `Nation code · ${id.toUpperCase()}`;

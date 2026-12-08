@@ -372,10 +372,9 @@
 
   <script src="country.js"></script>
   <script>
-    const countries = window.COUNTRIES;
+    const countries = window.NATIONS;
     const countryFlags = window.COUNTRY_FLAGS;
     const playableCountries = Object.entries(countries)
-      .filter(([, country]) => !country.owner)
       .sort(([, a], [, b]) => a.name.localeCompare(b.name));
     const countryList = document.getElementById('country-list');
     const countrySearch = document.getElementById('country-search');
@@ -467,7 +466,7 @@
 
     function selectCountry(id) {
       const country = countries[id];
-      if (!country || country.owner) return;
+      if (!country) return;
       selectedCountry = id;
       previewFlag.replaceChildren(createCountryFlag(id));
       previewName.textContent = country.name;

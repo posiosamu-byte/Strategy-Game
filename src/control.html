@@ -224,6 +224,7 @@
       details.appendChild(heading);
       if (selected.homeName && selected.homeName !== selected.name) addParagraph(details, `Region of ${selected.homeName}`, 'mute');
       addParagraph(details, `Owner: ${selected.ownerName}`);
+      addParagraph(details, `Core nation: ${selected.coreName}`, 'mute');
       renderBorders(selected);
 
       if (isPlayerTerritory) {
