@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+#flag-frame {
+  display: grid;
+  width: 190px;
+  height: 120px;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid #26313b;
+  border-radius: 4px;
+  background: #17202a;
+}
+
+#flag-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+#flag-image[hidden],
+#flag-placeholder[hidden] {
+  display: none;
+}
+
+#flag-placeholder {
+  color: #fff2d2;
+  font: 700 26px/1 Georgia, "Palatino Linotype", serif;
+  letter-spacing: 0.08em;
+}
+</style>
+</head>
+<body>
+<div id="flag-frame">
+<img id="flag-image" alt="" hidden>
+<span id="flag-placeholder" aria-hidden="true">?</span>
+</div>
+<script>
+const flagImage=document.getElementById('flag-image');
+const flagPlaceholder=document.getElementById('flag-placeholder');
+let currentRequest=0;
+
+window.addEventListener('message',event=>{
+  if(event.source!==window.parent||!event.data||event.data.type!=='controlled-nation')return;
+  const {flagTag,name}=event.data;
+  if(typeof flagTag!=='string'||!/^[a-z0-9]+$/i.test(flagTag)||typeof name!=='string'){
+    console.error('Invalid controlled nation flag data.');
+    return;
+  }
+  const request=++currentRequest,extensions=['jpg','png'];
+  flagImage.alt=`${name} flag`;
+  flagPlaceholder.textContent=flagTag.toUpperCase();
+  flagPlaceholder.title=`Missing ${flagTag}_flag.jpg or ${flagTag}_flag.png`;
+  flagImage.hidden=true;
+  flagImage.title='';
+  flagPlaceholder.hidden=false;
+  const loadFlag=extensionIndex=>{
+    if(request!==currentRequest)return;
+    if(extensionIndex>=extensions.length){
+      flagImage.hidden=true;
+      flagPlaceholder.hidden=false;
+      return;
+    }
+    const flagPath=`flags/${flagTag}_flag.${extensions[extensionIndex]}`;
+    flagImage.onload=()=>{
+      if(request!==currentRequest)return;
+      flagImage.title=flagPath;
+      flagImage.hidden=false;
+      flagPlaceholder.hidden=true;
+    };
+    flagImage.onerror=()=>loadFlag(extensionIndex+1);
+    flagImage.src=flagPath;
+  };
+  loadFlag(0);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101713">
+  <title>Flag code reference | Europe</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #101713;
+      color: #f3f1e8;
+      --muted: #9da79f;
+      --line: rgba(215, 225, 209, .13);
+      --accent: #c4e08b;
+      --panel: rgba(25, 34, 28, .9);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background: #101713;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .page {
+      width: min(1120px, 100%);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 28px clamp(20px, 5vw, 64px) 40px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 750;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 35px;
+      height: 35px;
+      place-items: center;
+      border: 1px solid rgba(196, 224, 139, .5);
+      border-radius: 50%;
+      color: var(--accent);
+      font-size: 17px;
+    }
+
+    a {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    a:hover { text-decoration: underline; }
+    a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 3px;
+    }
+
+    .intro { padding: 42px 0 24px; }
+
+    .eyebrow {
+      margin: 0 0 10px;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(36px, 5vw, 54px);
+      font-weight: 500;
+      letter-spacing: -.035em;
+      line-height: 1.05;
+    }
+
+    .intro-copy {
+      max-width: 650px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .editor {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .roster, .code-panel {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(18, 25, 21, .72);
+    }
+
+    .roster { padding: 18px; }
+
+    .roster-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 15px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .count {
+      margin-left: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: normal;
+      text-transform: none;
+      white-space: nowrap;
+    }
+
+    .search {
+      width: min(220px, 50%);
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      outline: none;
+      background: #151d18;
+      color: #f3f1e8;
+    }
+
+    .search:focus-visible { border-color: var(--accent); }
+    .search::placeholder { color: #7f8a82; }
+
+    .country-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      max-height: min(56vh, 500px);
+      overflow: auto;
+      padding-right: 3px;
+      scrollbar-color: #445247 transparent;
+      scrollbar-width: thin;
+    }
+
+    .country-button {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .025);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .country-button:hover { border-color: rgba(196, 224, 139, .45); }
+
+    .country-button[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: rgba(196, 224, 139, .1);
+    }
+
+    .flag-icon {
+      display: inline-grid;
+      width: 27px;
+      height: 20px;
+      flex: 0 0 27px;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    .country-flag { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .country-emoji { font-size: 19px; line-height: 1; }
+
+    .country-name {
+      overflow: hidden;
+      font-size: 13px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty {
+      grid-column: 1 / -1;
+      padding: 22px 8px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .code-panel {
+      position: sticky;
+      top: 20px;
+      overflow: hidden;
+      background: var(--panel);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .16);
+    }
+
+    .panel-accent { height: 5px; background: var(--accent); }
+    .panel-content { padding: 20px; }
+
+    .panel-label {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+
+    .preview {
+      display: flex;
+      min-height: 104px;
+      align-items: center;
+      gap: 16px;
+      margin: 0 0 18px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, .025);
+    }
+
+    .preview-flag { display: grid; place-items: center; }
+    .preview-flag .flag-icon { width: 56px; height: 42px; flex-basis: 56px; }
+    .preview-flag .country-emoji { font-size: 44px; }
+
+    .preview-name {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.2;
+    }
+
+    .preview-code {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .help {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .source-path {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    pre {
+      overflow: auto;
+      margin: 0;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #111813;
+      color: var(--accent);
+      font: 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    .footer {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      color: #768178;
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 800px) {
+      .editor { grid-template-columns: minmax(0, 1fr) 280px; }
+      .country-list { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 620px) {
+      .page { padding: 18px 16px 28px; }
+      .intro { padding-top: 32px; }
+      .editor { grid-template-columns: 1fr; }
+      .code-panel { position: static; }
+      .country-list { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 38vh; }
+    }
+
+    @media (max-width: 400px) {
+      .roster { padding: 13px; }
+      .roster-head { align-items: start; flex-direction: column; }
+      .search { width: 100%; }
+      .country-list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> Europe</div>
+      <a href="menu.html">← Back to country selection</a>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">Source settings / Flags</p>
+      <h1 id="page-title">Flag code reference</h1>
+      <p class="intro-copy">Add a flag image to <code>flags/</code> using its country tag followed by <code>_flag</code>, then add its path to <code>window.COUNTRY_FLAGS</code> in <strong>country.js</strong>. JPG and PNG files are supported.</p>
+    </section>
+
+    <section class="editor" aria-label="Code-defined nation flags">
+      <div class="roster">
+        <div class="roster-head">
+          <h2>Nation flags <span class="count" id="country-count"></span></h2>
+          <input class="search" id="country-search" type="search" placeholder="Find a country…" autocomplete="off" aria-label="Search countries">
+        </div>
+        <div class="country-list" id="country-list" role="group" aria-label="Countries"></div>
+      </div>
+
+      <aside class="code-panel" aria-label="Selected flag source">
+        <div class="panel-accent" id="panel-accent"></div>
+        <div class="panel-content">
+          <p class="panel-label">Flag in source code</p>
+          <div class="preview">
+            <span class="preview-flag" id="preview-flag" aria-hidden="true"></span>
+            <div>
+              <h2 class="preview-name" id="preview-name"></h2>
+              <p class="preview-code" id="preview-code"></p>
+            </div>
+          </div>
+          <p class="help">Use <code>flags/&lt;tag&gt;_flag.jpg</code> or <code>flags/&lt;tag&gt;_flag.png</code>. For example, Vatican City uses <code>vc_flag.jpg</code>.</p>
+          <p class="source-path">Entry in <code>window.COUNTRY_FLAGS</code>:</p>
+          <pre id="flag-code"></pre>
+        </div>
+      </aside>
+    </section>
+
+    <footer class="footer">Flags are part of the game source code</footer>
+  </main>
+
+  <script src="country.js"></script>
+  <script>
+    const countries = window.NATIONS;
+    const countryFlags = window.COUNTRY_FLAGS;
+    const playableCountries = Object.entries(countries)
+      .sort(([, a], [, b]) => a.name.localeCompare(b.name));
+    const countryList = document.getElementById('country-list');
+    const countrySearch = document.getElementById('country-search');
+    const countryCount = document.getElementById('country-count');
+    const previewFlag = document.getElementById('preview-flag');
+    const previewName = document.getElementById('preview-name');
+    const previewCode = document.getElementById('preview-code');
+    const panelAccent = document.getElementById('panel-accent');
+    const flagCode = document.getElementById('flag-code');
+    let selectedCountry = 'de';
+
+    function flagFor(id) {
+      return countryFlags[id] || '';
+    }
+
+    function suggestedImagePath(id) {
+      const tag = countries[id].flagTag || id;
+      return `flags/${tag}_flag.jpg`;
+    }
+
+    function fallbackFlag(id) {
+      if (id === 'nc' || !/^[a-z]{2}$/.test(id)) return '🏳️';
+      return [...id.toUpperCase()]
+        .map(character => String.fromCodePoint(character.charCodeAt(0) + 127397))
+        .join('');
+    }
+
+    function createCountryFlag(id) {
+      const icon = document.createElement('span');
+      icon.className = 'flag-icon';
+      icon.setAttribute('aria-hidden', 'true');
+
+      const fallback = document.createElement('span');
+      fallback.className = 'country-emoji';
+      fallback.textContent = fallbackFlag(id);
+      icon.appendChild(fallback);
+
+      const source = flagFor(id);
+      if (source) {
+        const image = document.createElement('img');
+        image.className = 'country-flag';
+        image.alt = '';
+        image.hidden = true;
+        image.addEventListener('load', () => {
+          image.hidden = false;
+          fallback.hidden = true;
+        }, { once: true });
+        image.addEventListener('error', () => {
+          image.hidden = true;
+          fallback.hidden = false;
+        }, { once: true });
+        image.src = source;
+        icon.appendChild(image);
+      }
+
+      return icon;
+    }
+
+    function renderCountryList() {
+      const query = countrySearch.value.trim().toLocaleLowerCase();
+      const matches = playableCountries.filter(([, country]) =>
+        country.name.toLocaleLowerCase().includes(query)
+      );
+      countryList.replaceChildren();
+      countryCount.textContent = `(${matches.length})`;
+
+      if (!matches.length) {
+        const empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No countries match your search.';
+        countryList.appendChild(empty);
+        return;
+      }
+
+      matches.forEach(([id, country]) => {
+        const button = document.createElement('button');
+        button.className = 'country-button';
+        button.type = 'button';
+        button.dataset.country = id;
+        button.setAttribute('aria-pressed', String(id === selectedCountry));
+
+        const name = document.createElement('span');
+        name.className = 'country-name';
+        name.textContent = country.name;
+        button.append(createCountryFlag(id), name);
+        countryList.appendChild(button);
+      });
+    }
+
+    function selectCountry(id) {
+      const country = countries[id];
+      if (!country) return;
+      selectedCountry = id;
+      previewFlag.replaceChildren(createCountryFlag(id));
+      previewName.textContent = country.name;
+      previewCode.textContent = `Nation code · ${id.toUpperCase()}`;
+      panelAccent.style.backgroundColor = country.color;
+      flagCode.textContent = `${id}: "${flagFor(id) || suggestedImagePath(id)}",`;
+      renderCountryList();
+    }
+
+    countryList.addEventListener('click', event => {
+      const button = event.target.closest('[data-country]');
+      if (button) selectCountry(button.dataset.country);
+    });
+
+    countrySearch.addEventListener('input', renderCountryList);
+    selectCountry(selectedCountry);
+  </script>
+</body>
+</html>
