@@ -242,32 +242,16 @@ function playSuperEventMusic(){
       superEventMusicStatus.textContent=`The anthem is too short to start at ${startLabel}.`;
       return;
     }
-    if(!superEventAudio.seeking&&Math.abs(superEventAudio.currentTime-startSeconds)<0.05){
-      beginPlayback();
-      return;
-    }
-    const onSeeked=()=>{
-      if(!isCurrentAttempt())return;
-      if(Math.abs(superEventAudio.currentTime-startSeconds)>=0.05){
-        console.error(`Could not seek super-event music to ${startLabel}.`);
+    if(Math.abs(superEventAudio.currentTime-startSeconds)>=0.05){
+      try{
+        superEventAudio.currentTime=startSeconds;
+      }catch(error){
+        console.error(`Could not seek super-event music to ${startLabel}.`,error);
         superEventMusicStatus.textContent=`Could not seek the anthem to ${startLabel}.`;
         return;
       }
-      beginPlayback();
-    };
-    superEventAudio.addEventListener('seeked',onSeeked,{once:true});
-    try{
-      superEventAudio.currentTime=startSeconds;
-    }catch(error){
-      superEventAudio.removeEventListener('seeked',onSeeked);
-      console.error(`Could not seek super-event music to ${startLabel}.`,error);
-      superEventMusicStatus.textContent=`Could not seek the anthem to ${startLabel}.`;
-      return;
     }
-    if(!superEventAudio.seeking&&Math.abs(superEventAudio.currentTime-startSeconds)<0.05){
-      superEventAudio.removeEventListener('seeked',onSeeked);
-      beginPlayback();
-    }
+    beginPlayback();
   };
   if(superEventAudio.readyState>=1)seekAndPlay();
   else superEventAudio.addEventListener('loadedmetadata',seekAndPlay,{once:true});
