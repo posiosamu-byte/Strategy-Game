@@ -14,12 +14,15 @@ let sovietUnionFormed=false;
 const nationName=id=>id==='ru'&&sovietUnionFormed?'Soviet Union':N[id].name;
 const nationColor=id=>id==='ru'&&sovietUnionFormed?'#8b0000':N[id].color;
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
+const troopLayer=$('troops-layer');
+const troopInterfaceOverlay=$('troop-interface'),troopInterfaceFrame=$('troop-interface-frame');
 const superEventOverlay=$('super-event'),superEventTitle=$('super-event-title'),superEventSubtitle=$('super-event-subtitle');
 const superEventStory=$('super-event-story'),superEventVideo=$('super-event-video'),superEventVideoSource=$('super-event-video-source');
 const superEventVideoPlaceholder=$('super-event-video-placeholder');
 const superEventVideoPath=$('super-event-video-path'),superEventAudio=$('super-event-audio');
 const superEventMusicButton=$('super-event-music'),superEventMusicStatus=$('super-event-music-status');
 let activeSuperEvent=null,superEventMusicAttempt=0;
+let activeTroopRegion=null;
 const svgNamespace='http://www.w3.org/2000/svg';
 
 function validateMapData(borderElements){
@@ -121,6 +124,9 @@ function updateCityLabelSizes(){
 // Pelitila: jokaisella alueella on omistava valtio ja oma värisävy.
 const owner={},initialOwner={},initialCount={};
 const regionIdsByOwner=new Map(nationIds.map(id=>[id,new Set()]));
+const troopsByRegion=new Map(ids.map(id=>[id,[]]));
+let nextTroopId=1;
+let troopMoveSelection=null;
 ids.forEach(id=>{
   const initial=R[id].owner||id;
   owner[id]=initialOwner[id]=initial;
@@ -320,6 +326,7 @@ superEventMusicButton.addEventListener('click',()=>{
 });
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&!superEventOverlay.hidden)closeSuperEvent();
+  else if(event.key==='Escape'&&!troopInterfaceOverlay.hidden)closeTroopInterface();
 });
 
 function postControlState(){
@@ -336,6 +343,11 @@ function postControlState(){
     canAnnex:owner[sel]!==me&&hasAdjacentTerritory(sel,me),
     canAnnexNation:owner[sel]!==me,
     annexNationRegionCount:regionIdsByOwner.get(owner[sel]).size,
+    troops:troopsByRegion.get(sel),
+    movingTroopId:troopMoveSelection&&troopMoveSelection.fromRegionId===sel?troopMoveSelection.unitId:null,
+    moveTargets:owner[sel]===me
+      ?[...neighborsByRegion.get(sel)].filter(id=>owner[id]===me).map(id=>({id,name:R[id].name}))
+      :[],
     neighbors:selectedNeighbors.map(id=>({
       id,
       name:R[id].name+(home(id)!==home(sel)?` (${nationName(home(id))})`:'' ),
@@ -357,6 +369,50 @@ function postControlState(){
 }
 controlPanel.addEventListener('load',postControlState);
 window.addEventListener('message',event=>{
+  if(event.source===troopInterfaceFrame.contentWindow&&event.data&&event.data.type==='troop-interface-action'){
+    const {action,regionId,unitId}=event.data;
+    if(regionId!==activeTroopRegion||!regions.has(regionId)||owner[regionId]!==me){
+      console.error('Troop interface requested an action for a state the player does not control.');
+      return;
+    }
+    const troops=troopsByRegion.get(regionId);
+    const troop=troops.find(unit=>unit.id===unitId);
+    if(!troop){
+      console.error('Troop interface requested an action for a unit not stationed in this state.');
+      return;
+    }
+    if(action==='disband-unit'){
+      troops.splice(troops.indexOf(troop),1);
+      if(!troops.length)closeTroopInterface();
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+    }else if(action==='merge-units'){
+      const sameType=troops.filter(unit=>unit.type===troop.type);
+      if(sameType.length<2){
+        console.error('Troop interface requested a merge without another matching unit.');
+        return;
+      }
+      troop.count=sameType.reduce((total,unit)=>total+(unit.count||1),0);
+      const mergedUnits=new Set(sameType.filter(unit=>unit!==troop));
+      for(let index=troops.length-1;index>=0;index--){
+        if(mergedUnits.has(troops[index]))troops.splice(index,1);
+      }
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+    }else if(action==='begin-troop-move'){
+      const hasOwnedDestination=[...neighborsByRegion.get(regionId)].some(id=>owner[id]===me);
+      if(!hasOwnedDestination){
+        console.error('Troop interface requested a move with no adjacent owned state.');
+        return;
+      }
+      troopMoveSelection=null;
+      select(regionId);
+      troopMoveSelection={unitId:troop.id,fromRegionId:regionId};
+      closeTroopInterface();
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+    }else{
+      console.error(`Troop interface requested unknown action "${action}".`);
+    }
+    return;
+  }
   if(event.source!==controlPanel.contentWindow||!event.data)return;
   if(event.data.type==='control-ready'){
     postControlState();
@@ -389,6 +445,28 @@ window.addEventListener('message',event=>{
     dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     annexedRegions.forEach(id=>setRegionOwner(id,me));
     render({regionIds:annexedRegions});
+  }else if(action==='recruit-unit'){
+    if(!sel||id!==sel||owner[sel]!==me||event.data.unitId!=='infantry'||!GROUND_UNITS.infantry){
+      console.error('Control panel requested an invalid troop recruitment.');
+      return;
+    }
+    troopsByRegion.get(sel).push({id:nextTroopId++,type:'infantry'});
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='begin-troop-move'){
+    const troop=sel&&troopsByRegion.get(sel).find(unit=>unit.id===event.data.unitId);
+    if(!sel||id!==sel||owner[sel]!==me||!troop){
+      console.error('Control panel requested an invalid troop move.');
+      return;
+    }
+    troopMoveSelection={unitId:troop.id,fromRegionId:sel};
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='cancel-troop-move'){
+    if(!troopMoveSelection||id!==troopMoveSelection.fromRegionId||event.data.unitId!==troopMoveSelection.unitId){
+      console.error('Control panel requested an invalid troop-move cancellation.');
+      return;
+    }
+    troopMoveSelection=null;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='reset'){
     resetGame();
   }else if(action==='reform-soviet-union'){
@@ -477,6 +555,92 @@ function layoutLabels(){
   });
 }
 
+function renderTroopMarkers(){
+  troopLayer.replaceChildren();
+  troopsByRegion.forEach((troops,id)=>{
+    if(!troops.length)return;
+    const typeCounts=new Map();
+    troops.forEach(unit=>typeCounts.set(unit.type,(typeCounts.get(unit.type)||0)+(unit.count||1)));
+    const [x,y]=R[id].lp;
+    [...typeCounts].forEach(([type,count],index)=>{
+      if(!GROUND_UNITS[type]){
+        console.error(`Cannot render unknown troop type "${type}".`);
+        return;
+      }
+      const offset=(index-(typeCounts.size-1)/2)*19;
+      const marker=document.createElementNS(svgNamespace,'g');
+      marker.classList.add('troop-marker');
+      marker.setAttribute('transform',`translate(${x+offset} ${y})`);
+      marker.setAttribute('data-region',id);
+      marker.setAttribute('role','button');
+      marker.setAttribute('tabindex','0');
+      marker.setAttribute('aria-label',`Manage ${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} in ${R[id].name}`);
+      const title=document.createElementNS(svgNamespace,'title');
+      title.textContent=`${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} in ${R[id].name}`;
+      const hitArea=document.createElementNS(svgNamespace,'rect');
+      hitArea.classList.add('troop-hit-area');
+      hitArea.setAttribute('x','-13');
+      hitArea.setAttribute('y','-13');
+      hitArea.setAttribute('width','26');
+      hitArea.setAttribute('height','26');
+      const tile=document.createElementNS(svgNamespace,'rect');
+      tile.setAttribute('x','-8.5');
+      tile.setAttribute('y','-8.5');
+      tile.setAttribute('width','17');
+      tile.setAttribute('height','17');
+      tile.setAttribute('rx','4');
+      const image=document.createElementNS(svgNamespace,'image');
+      image.setAttribute('x','-7');
+      image.setAttribute('y','-7');
+      image.setAttribute('width','14');
+      image.setAttribute('height','14');
+      image.setAttribute('href',`troops/unit_sprite/${type}.png`);
+      image.setAttribute('preserveAspectRatio','xMidYMid meet');
+      marker.append(title,hitArea,tile,image);
+      if(count>1){
+        const quantity=document.createElementNS(svgNamespace,'text');
+        quantity.classList.add('troop-count');
+        quantity.setAttribute('x','8');
+        quantity.setAttribute('y','-5');
+        quantity.textContent=String(count);
+        marker.appendChild(quantity);
+      }
+      troopLayer.appendChild(marker);
+    });
+  });
+}
+
+function postTroopInterfaceState(){
+  if(!activeTroopRegion)return;
+  const troops=troopsByRegion.get(activeTroopRegion);
+  if(!troops)return;
+  troopInterfaceFrame.contentWindow.postMessage({
+    type:'troop-interface-state',
+    regionId:activeTroopRegion,
+    name:R[activeTroopRegion].name,
+    units:troops,
+    movingTroopId:troopMoveSelection&&troopMoveSelection.fromRegionId===activeTroopRegion
+      ?troopMoveSelection.unitId
+      :null,
+    moveTargets:[...neighborsByRegion.get(activeTroopRegion)]
+      .filter(id=>owner[id]===me)
+      .map(id=>({id,name:R[id].name}))
+  },'*');
+}
+
+function openTroopInterface(regionId){
+  if(!regions.has(regionId)||owner[regionId]!==me||!troopsByRegion.get(regionId).length)return;
+  activeTroopRegion=regionId;
+  troopInterfaceOverlay.hidden=false;
+  select(regionId);
+  postTroopInterfaceState();
+}
+
+function closeTroopInterface(){
+  troopInterfaceOverlay.hidden=true;
+  activeTroopRegion=null;
+}
+
 // ---- Pelitilan päivitys ja SVG:n piirtäminen ----
 function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
   regionIds.forEach(id=>{
@@ -495,7 +659,17 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
       el.classList.toggle('hot',oa!==ob&&(oa===me||ob===me));
     });
   }
+  ids.forEach(id=>{
+    regions.get(id).classList.toggle(
+      'move-target',
+      Boolean(troopMoveSelection
+        && owner[id]===me
+        && neighborsByRegion.get(troopMoveSelection.fromRegionId).has(id))
+    );
+  });
+  renderTroopMarkers();
   postControlState();
+  postTroopInterfaceState();
   if(updateLabels){
     updateLabelTerritories();
     layoutLabels();
@@ -504,6 +678,7 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
 
 // Nosta valittu maa kartalla päälimmäiseksi ja päivitä kaikki värit.
 function select(id){
+  if(troopMoveSelection&&id!==troopMoveSelection.fromRegionId)troopMoveSelection=null;
   const previous=sel;
   sel=id;
   land.appendChild(regions.get(id));
@@ -511,8 +686,32 @@ function select(id){
   render({regionIds,updateBorders:false,updateLabels:false});
 }
 
+function moveSelectedTroop(destinationId){
+  if(!troopMoveSelection
+    ||owner[destinationId]!==me
+    ||!neighborsByRegion.get(troopMoveSelection.fromRegionId).has(destinationId)){
+    return false;
+  }
+  const sourceTroops=troopsByRegion.get(troopMoveSelection.fromRegionId);
+  const troopIndex=sourceTroops.findIndex(unit=>unit.id===troopMoveSelection.unitId);
+  if(troopIndex<0){
+    console.error('Selected troop is no longer stationed in its source state.');
+    troopMoveSelection=null;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    return false;
+  }
+  const [troop]=sourceTroops.splice(troopIndex,1);
+  troopsByRegion.get(destinationId).push(troop);
+  troopMoveSelection=null;
+  select(destinationId);
+  return true;
+}
+
 // Palauttaa kaikki omistukset alkuasentoon.
 function resetGame(){
+  troopMoveSelection=null;
+  troopsByRegion.forEach(troops=>troops.length=0);
+  nextTroopId=1;
   regionIdsByOwner.forEach(regions=>regions.clear());
   ids.forEach(id=>{
     owner[id]=initialOwner[id];
@@ -578,8 +777,14 @@ svg.addEventListener('pointermove',e=>{
 const up=e=>{
   if(!P.has(e.pointerId))return;
   if(P.size===1&&moved<=6&&e.type==='pointerup'){
+    const marker=e.target.closest('.troop-marker');
     const t=e.target.closest('.r');
-    if(t)select(t.id);else{
+    if(troopMoveSelection){
+      const destinationId=marker?marker.dataset.region:t&&t.id;
+      if(destinationId)moveSelectedTroop(destinationId);
+    }else if(marker){
+      openTroopInterface(marker.dataset.region);
+    }else if(t)select(t.id);else{
       const previous=sel;
       sel=null;
       render({regionIds:previous?[previous]:[],updateBorders:false,updateLabels:false});
@@ -589,6 +794,18 @@ const up=e=>{
 };
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('pointerleave',()=>{tip.hidden=true});
+svg.addEventListener('keydown',event=>{
+  const marker=event.target.closest('.troop-marker');
+  if(marker&&(event.key==='Enter'||event.key===' ')){
+    event.preventDefault();
+    openTroopInterface(marker.dataset.region);
+  }
+});
+troopInterfaceFrame.addEventListener('load',postTroopInterfaceState);
+$('troop-interface-close').addEventListener('click',closeTroopInterface);
+troopInterfaceOverlay.addEventListener('click',event=>{
+  if(event.target===troopInterfaceOverlay)closeTroopInterface();
+});
 render();
 
 

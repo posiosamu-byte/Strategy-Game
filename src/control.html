@@ -155,6 +155,34 @@
       background: transparent;
     }
 
+    .unit-frame {
+      display: block;
+      width: 100%;
+      border: 0;
+      background: transparent;
+    }
+
+    #troop-frame { height: 250px; }
+    #recruit-frame { height: 285px; }
+
+    #recruit-panel {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+
+    #recruit-panel header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #recruit-panel h2 { margin: 0; font-size: 15px; }
+    #close-recruit { padding: 5px 9px; }
+
     @media (max-width: 700px) {
       #control {
         border-top: 1px solid var(--edge);
@@ -174,6 +202,16 @@
     <section id="details">
       <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
     </section>
+    <section id="troop-panel" hidden aria-label="Troops stationed in this state">
+      <iframe id="troop-frame" class="unit-frame" src="troops/troop.html" title="Troops stationed in selected state"></iframe>
+    </section>
+    <section id="recruit-panel" hidden aria-label="Recruit units">
+      <header>
+        <h2>Recruit units</h2>
+        <button id="close-recruit" class="act" type="button">Close</button>
+      </header>
+      <iframe id="recruit-frame" class="unit-frame" title="Recruit units in selected state"></iframe>
+    </section>
     <section id="nation-controls" hidden aria-label="National decisions">
       <iframe id="russia-control-frame" src="nation_control/rs_control.html" title="Russia national decisions"></iframe>
     </section>
@@ -187,7 +225,12 @@
     const control = document.getElementById('control');
     const nationControls = document.getElementById('nation-controls');
     const russiaControlFrame = document.getElementById('russia-control-frame');
+    const troopPanel = document.getElementById('troop-panel');
+    const troopFrame = document.getElementById('troop-frame');
+    const recruitPanel = document.getElementById('recruit-panel');
+    const recruitFrame = document.getElementById('recruit-frame');
     let latestState = null;
+    let recruitingStateId = null;
 
     function sendRussiaControlState() {
       if (!latestState || latestState.playerId !== 'ru') return;
@@ -197,6 +240,29 @@
         canReform: latestState.canReformSovietUnion,
         cores: latestState.sovietCoreProgress
       }, '*');
+    }
+
+    function sendTroopState() {
+      const selected = latestState && latestState.selected;
+      const isPlayerTerritory = selected && selected.ownerId === latestState.playerId;
+      troopPanel.hidden = !isPlayerTerritory;
+      if (!isPlayerTerritory) {
+        recruitPanel.hidden = true;
+        recruitingStateId = null;
+        return;
+      }
+      troopFrame.contentWindow.postMessage({
+        type: 'troop-state',
+        regionId: selected.id,
+        name: selected.name,
+        units: selected.troops || [],
+        movingTroopId: selected.movingTroopId || null,
+        moveTargets: selected.moveTargets || []
+      }, '*');
+      if (recruitingStateId && recruitingStateId !== selected.id) {
+        recruitPanel.hidden = true;
+        recruitingStateId = null;
+      }
     }
 
     function addParagraph(parent, text, className) {
@@ -236,6 +302,7 @@
 
     function render(state) {
       latestState = state;
+      sendTroopState();
       nationControls.hidden = state.playerId !== 'ru';
       if (!nationControls.hidden) sendRussiaControlState();
       playerName.textContent = state.playerName;
@@ -262,6 +329,12 @@
 
       if (isPlayerTerritory) {
         addParagraph(details, 'This territory is under your management.', 'mute');
+        const recruitButton = document.createElement('button');
+        recruitButton.className = 'act';
+        recruitButton.type = 'button';
+        recruitButton.dataset.action = 'open-recruit';
+        recruitButton.textContent = 'Recruit';
+        details.appendChild(recruitButton);
         return;
       }
 
@@ -287,14 +360,71 @@
     control.addEventListener('click', event => {
       const button = event.target.closest('button[data-action]');
       if (!button) return;
+      if (button.dataset.action === 'open-recruit') {
+        if (!latestState || !latestState.selected || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Recruitment can only be opened for a player-owned state.');
+          return;
+        }
+        recruitingStateId = latestState.selected.id;
+        recruitPanel.hidden = false;
+        if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
+          recruitFrame.src = `troops/recruit.html?state=${encodeURIComponent(recruitingStateId)}`;
+        }
+        return;
+      }
       window.parent.postMessage({
         type: 'control-action',
         action: button.dataset.action,
         id: button.dataset.id
       }, '*');
     });
+    document.getElementById('close-recruit').addEventListener('click', () => {
+      recruitPanel.hidden = true;
+      recruitingStateId = null;
+    });
 
     window.addEventListener('message', event => {
+      if (event.source === troopFrame.contentWindow && event.data && event.data.type === 'troop-action') {
+        const selected = latestState && latestState.selected;
+        if (!selected || selected.ownerId !== latestState.playerId
+          || selected.id !== event.data.stateId) {
+          console.error('Troop panel requested an action for a state the player does not control.');
+          return;
+        }
+        const action = event.data.action;
+        if (action !== 'begin-troop-move' && action !== 'cancel-troop-move') {
+          console.error(`Troop panel requested unknown action "${action}".`);
+          return;
+        }
+        if (!selected.troops.some(unit => unit.id === event.data.unitId)) {
+          console.error('Troop panel requested a move for a unit not stationed in this state.');
+          return;
+        }
+        window.parent.postMessage({
+          type: 'control-action',
+          action,
+          id: selected.id,
+          unitId: event.data.unitId
+        }, '*');
+        return;
+      }
+      if (event.source === recruitFrame.contentWindow && event.data && event.data.type === 'recruit-unit') {
+        if (!latestState || !latestState.selected
+          || latestState.selected.ownerId !== latestState.playerId
+          || latestState.selected.id !== recruitingStateId
+          || event.data.stateId !== recruitingStateId
+          || event.data.unitId !== 'infantry') {
+          console.error('Recruitment page requested an invalid troop recruitment.');
+          return;
+        }
+        window.parent.postMessage({
+          type: 'control-action',
+          action: 'recruit-unit',
+          id: recruitingStateId,
+          unitId: event.data.unitId
+        }, '*');
+        return;
+      }
       if (event.source === window.parent && event.data && event.data.type === 'control-state') {
         render(event.data);
         return;
@@ -314,6 +444,7 @@
     });
 
     russiaControlFrame.addEventListener('load', sendRussiaControlState);
+    troopFrame.addEventListener('load', sendTroopState);
     window.parent.postMessage({ type: 'control-ready' }, '*');
   </script>
 </body>
