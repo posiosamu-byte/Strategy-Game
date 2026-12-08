@@ -1,15 +1,114 @@
 const D=window.COUNTRIES;
 const ids=Object.keys(D),$=i=>document.getElementById(i);
-const svg=$('map'),land=$('land'),tip=$('tip');
+const svg=$('map'),land=$('land'),tip=$('tip'),labels=$('labels');
 
 // Pelitila: jokaisella alueella on omistava valtio ja oma värisävy.
-const owner={};
+const owner={},initialOwner={};
 const regions=new Map(ids.map(id=>[id,$(id)]));
 // Rajat: jokainen naapuriparin yhteinen reuna on oma polku. Reuna näkyy vain, kun omistajat eroavat.
 const edges=[...document.querySelectorAll('#borders .b')].map(el=>({el,a:el.dataset.a,b:el.dataset.b}));
-ids.forEach(id=>{owner[id]=D[id].owner||id});
+ids.forEach(id=>{owner[id]=initialOwner[id]=D[id].owner||id});
 const col=id=>D[owner[id]].color;
 let me='de',sel=null;
+
+function labelGeometry(path){
+  const b=path.getBBox(),cols=32,rows=32,p=svg.createSVGPoint(),samples=[];
+  let xTotal=0,yTotal=0;
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    p.x=b.x+b.width*(col+.5)/cols;p.y=b.y+b.height*(row+.5)/rows;
+    if(path.isPointInFill(p)){samples.push({x:p.x,y:p.y});xTotal+=p.x;yTotal+=p.y}
+  }
+  if(!samples.length)return{path,point:{x:b.x+b.width/2,y:b.y+b.height/2},area:b.width*b.height};
+  const center={x:xTotal/samples.length,y:yTotal/samples.length};
+  p.x=center.x;p.y=center.y;
+  const point=path.isPointInFill(p)?center:samples.reduce((best,sample)=>
+    Math.hypot(sample.x-center.x,sample.y-center.y)<Math.hypot(best.x-center.x,best.y-center.y)?sample:best
+  );
+  return{path,point,area:b.width*b.height*samples.length/(cols*rows)};
+}
+
+function widestSouthernPoint(path){
+  const b=path.getBBox(),cols=160,rows=64,p=svg.createSVGPoint();
+  let widest=null;
+  const consider=(start,end,y)=>{
+    if(start!==null&&(!widest||end-start>widest.width))widest={x:(start+end)/2,y,width:end-start};
+  };
+  for(let row=0;row<=rows;row++){
+    const y=b.y+b.height*(.62+.28*row/rows);
+    let start=null,end=null;
+    for(let col=0;col<=cols;col++){
+      const x=b.x+b.width*col/cols;
+      p.x=x;p.y=y;
+      if(path.isPointInFill(p)){if(start===null)start=x;end=x}
+      else if(start!==null){consider(start,end,y);start=null}
+    }
+    if(start!==null)consider(start,end,y);
+  }
+  return widest?{x:widest.x,y:widest.y}:regionGeometry.get('no').point;
+}
+
+const regionGeometry=new Map(ids.map(id=>[id,{id,...labelGeometry(regions.get(id))}]));
+const norwayLabelPoint=widestSouthernPoint(regions.get('no'));
+const labelRecords=[];
+ids.filter(id=>!D[id].owner).forEach(id=>{
+  const label=document.createElement('span');
+  label.classList.add('map-label');
+  label.dataset.id=id;
+  label.textContent=id==='ba'?'Bosnia':D[id].name;
+  labels.appendChild(label);
+  labelRecords.push({id,label,area:0,point:null});
+});
+
+function updateLabelTerritories(){
+  labelRecords.forEach(record=>{
+    const {id,label}=record;
+    const parts=ids.filter(regionId=>owner[regionId]===id).map(regionId=>regionGeometry.get(regionId));
+    if(!parts.length){
+      record.area=0;record.point=null;label.style.fontSize='9px';
+      return;
+    }
+    const area=parts.reduce((sum,part)=>sum+part.area,0);
+    const center=parts.reduce((sum,part)=>({x:sum.x+part.point.x*part.area/area,y:sum.y+part.point.y*part.area/area}),{x:0,y:0});
+    const candidate=svg.createSVGPoint();
+    candidate.x=center.x;candidate.y=center.y;
+    const containing=parts.find(part=>part.path.isPointInFill(candidate));
+    const nearest=containing||parts.reduce((best,part)=>
+      Math.hypot(part.point.x-center.x,part.point.y-center.y)<Math.hypot(best.point.x-center.x,best.point.y-center.y)?part:best
+    );
+    const point=id==='no'&&parts.every(part=>initialOwner[part.id]===id)?norwayLabelPoint:containing?center:nearest.point;
+    label.style.fontSize=`${Math.max(9,Math.min(36,12*Math.sqrt(area/42000)))}px`;
+    record.area=area;record.point=point;
+  });
+}
+
+function layoutLabels(){
+  const stage=svg.getBoundingClientRect(),placed=[];
+  const matrix=svg.getScreenCTM();
+  if(!matrix)return;
+  labelRecords.slice().sort((a,b)=>b.area-a.area).forEach(({id,label,point})=>{
+    if(owner[id]!==id||!point){
+      label.style.display='none';
+      return;
+    }
+    const screen=svg.createSVGPoint();
+    screen.x=point.x;screen.y=point.y;
+    const position=screen.matrixTransform(matrix);
+    label.style.display='block';
+    label.style.left=`${position.x-stage.left}px`;
+    label.style.top=`${position.y-stage.top}px`;
+    const r=label.getBoundingClientRect();
+    if(!r.width||r.right<stage.left||r.left>stage.right||r.bottom<stage.top||r.top>stage.bottom){
+      label.style.display='none';
+      return;
+    }
+    const bounds={left:r.left-2,right:r.right+2,top:r.top-1,bottom:r.bottom+1};
+    if(placed.some(p=>bounds.left<p.right&&bounds.right>p.left&&bounds.top<p.bottom&&bounds.bottom>p.top)){
+      label.style.display='none';
+      return;
+    }
+    placed.push(bounds);
+  });
+}
 
 // ---- Pelitilan päivitys ja SVG:n piirtäminen ----
 function render(){
@@ -28,6 +127,8 @@ function render(){
   });
   $('stat').textContent=`You hold ${mine} of ${ids.length} regions.`;
   info();
+  updateLabelTerritories();
+  layoutLabels();
 }
 
 // Päivitää valitun maan tiedot ja liitosmaiden napit.
@@ -69,6 +170,7 @@ const apply=()=>{
   vb.x=Math.max(0,Math.min(2050-vb.w,vb.x));
   vb.y=Math.max(0,Math.min(2030-vb.h,vb.y));
   svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  layoutLabels();
 };
 function zoom(f,cx,cy){
   const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
@@ -114,4 +216,5 @@ const up=e=>{
 };
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('pointerleave',()=>{tip.hidden=true});
+window.addEventListener('resize',layoutLabels);
 render();

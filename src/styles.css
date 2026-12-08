@@ -121,6 +121,24 @@ select {
   stroke-width: 1.6;
 }
 
+#labels {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.map-label {
+  position: absolute;
+  display: block;
+  transform: translate(-50%, -50%);
+  color: var(--ink);
+  font: 700 12px/1.1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  white-space: nowrap;
+  text-shadow: -1px -1px 0 var(--panel), 1px -1px 0 var(--panel), -1px 1px 0 var(--panel), 1px 1px 0 var(--panel), 0 0 3px var(--panel);
+}
+
 .r:hover {
   filter: brightness(1.12);
 }
