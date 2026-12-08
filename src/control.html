@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: hsl(42, 31%, 94%);
+      --panel: #fff;
+      --ink: #1d2330;
+      --mute: #5d6676;
+      --line: #3a4252;
+      --edge: #d9d5ca;
+      --btn: #2c5fd6;
+      --btnink: #fff;
+      box-sizing: border-box;
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #14181f;
+        --panel: #1c222c;
+        --ink: #e6e9ef;
+        --mute: #9aa3b2;
+        --line: #0d1117;
+        --edge: #2c3441;
+        --btn: #6b95ff;
+        --btnink: #0d1117;
+      }
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: inherit;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      background: var(--panel);
+      color: var(--ink);
+    }
+
+    #control {
+      height: 100%;
+      min-height: 0;
+      overflow: auto;
+      padding: 16px;
+      border-left: 1px solid var(--edge);
+    }
+
+    .eyebrow {
+      margin: 0 0 4px;
+      color: var(--mute);
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 15px;
+    }
+
+    .player-name {
+      margin: 0;
+      font-weight: 600;
+    }
+
+    h2 {
+      margin: 14px 0 4px;
+      font-size: 18px;
+    }
+
+    p {
+      margin: 4px 0;
+    }
+
+    .mute {
+      color: var(--mute);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 12px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border: 1px solid var(--edge);
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--ink);
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .chip-color {
+      width: 10px;
+      height: 10px;
+      flex: 0 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+    }
+
+    .act {
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--btn);
+      color: var(--btnink);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 600;
+    }
+
+    .act:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    #reset {
+      margin-top: 16px;
+      border: 1px solid var(--edge);
+      background: none;
+      color: var(--ink);
+      font-weight: 400;
+    }
+
+    @media (max-width: 700px) {
+      #control {
+        border-top: 1px solid var(--edge);
+        border-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="control" aria-live="polite">
+    <header>
+      <p class="eyebrow">Nation command</p>
+      <h1 id="mode-title">Management</h1>
+      <p id="player-name" class="player-name"></p>
+      <p id="stat" class="mute"></p>
+    </header>
+    <section id="details">
+      <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
+    </section>
+    <button id="reset" class="act" type="button" data-action="reset">Reset game</button>
+  </main>
+  <script>
+    const modeTitle = document.getElementById('mode-title');
+    const playerName = document.getElementById('player-name');
+    const stat = document.getElementById('stat');
+    const details = document.getElementById('details');
+    const control = document.getElementById('control');
+
+    function addParagraph(parent, text, className) {
+      const paragraph = document.createElement('p');
+      if (className) paragraph.className = className;
+      paragraph.textContent = text;
+      parent.appendChild(paragraph);
+      return paragraph;
+    }
+
+    function renderBorders(selected) {
+      addParagraph(details, `Land borders (${selected.neighbors.length})`, 'mute');
+      if (!selected.neighbors.length) {
+        addParagraph(details, 'None by land', 'mute');
+        return;
+      }
+
+      const chips = document.createElement('div');
+      chips.className = 'chips';
+      selected.neighbors.forEach(neighbor => {
+        const button = document.createElement('button');
+        button.className = 'chip';
+        button.type = 'button';
+        button.dataset.action = 'select';
+        button.dataset.id = neighbor.id;
+        button.title = `Owned by ${neighbor.ownerName}`;
+
+        const color = document.createElement('span');
+        color.className = 'chip-color';
+        color.style.backgroundColor = neighbor.color;
+        color.setAttribute('aria-hidden', 'true');
+        button.append(color, document.createTextNode(neighbor.name));
+        chips.appendChild(button);
+      });
+      details.appendChild(chips);
+    }
+
+    function render(state) {
+      playerName.textContent = state.playerName;
+      stat.textContent = `You hold ${state.heldCount} of ${state.totalRegions} regions.`;
+      details.replaceChildren();
+
+      if (!state.selected) {
+        modeTitle.textContent = 'Management';
+        addParagraph(details, 'Select one of your territories to manage it, or a foreign territory for diplomacy.', 'mute');
+        return;
+      }
+
+      const selected = state.selected;
+      const isPlayerTerritory = selected.ownerId === state.playerId;
+      modeTitle.textContent = isPlayerTerritory ? 'Management' : 'Diplomacy';
+
+      const heading = document.createElement('h2');
+      heading.textContent = selected.name;
+      details.appendChild(heading);
+      addParagraph(details, `Owner: ${selected.ownerName}`);
+      renderBorders(selected);
+
+      if (isPlayerTerritory) {
+        addParagraph(details, 'This territory is under your management.', 'mute');
+        return;
+      }
+
+      const annex = document.createElement('button');
+      annex.className = 'act';
+      annex.type = 'button';
+      annex.dataset.action = 'annex';
+      annex.disabled = !selected.canAnnex;
+      annex.textContent = 'Annex';
+      details.appendChild(annex);
+      addParagraph(details, selected.canAnnex ? '' : 'Needs a land border with your territory.', 'mute');
+    }
+
+    control.addEventListener('click', event => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      window.parent.postMessage({
+        type: 'control-action',
+        action: button.dataset.action,
+        id: button.dataset.id
+      }, '*');
+    });
+
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || !event.data || event.data.type !== 'control-state') return;
+      render(event.data);
+    });
+
+    window.parent.postMessage({ type: 'control-ready' }, '*');
+  </script>
+</body>
+</html>

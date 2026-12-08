@@ -339,7 +339,7 @@
     <section class="intro" aria-labelledby="page-title">
       <p class="eyebrow">Source settings / Flags</p>
       <h1 id="page-title">Flag code reference</h1>
-      <p class="intro-copy">Add a flag image beside <strong>country.js</strong>, then add its filename to <code>window.COUNTRY_FLAGS</code> in that file. Select a nation below to see its current or example code entry. Refresh the menu to see your image.</p>
+      <p class="intro-copy">Add a flag image to <code>flags/</code> using its country tag followed by <code>_flag</code>, then add its path to <code>window.COUNTRY_FLAGS</code> in <strong>country.js</strong>. JPG and PNG files are supported.</p>
     </section>
 
     <section class="editor" aria-label="Code-defined nation flags">
@@ -362,7 +362,7 @@
               <p class="preview-code" id="preview-code"></p>
             </div>
           </div>
-          <p class="help">Put the photo beside <code>menu.html</code>. PNG, JPG, and WebP files work; add its filename to <code>window.COUNTRY_FLAGS</code> in <code>country.js</code>.</p>
+          <p class="help">Use <code>flags/&lt;tag&gt;_flag.jpg</code> or <code>flags/&lt;tag&gt;_flag.png</code>. For example, Vatican City uses <code>vc_flag.jpg</code>.</p>
           <p class="source-path">Entry in <code>window.COUNTRY_FLAGS</code>:</p>
           <pre id="flag-code"></pre>
         </div>
@@ -394,11 +394,8 @@
     }
 
     function suggestedImagePath(id) {
-      const name = countries[id].name.normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-zA-Z0-9]+/g, '_')
-        .replace(/^_|_$/g, '');
-      return `Flag_of_${name}.jpg`;
+      const tag = countries[id].flagTag || id;
+      return `flags/${tag}_flag.jpg`;
     }
 
     function fallbackFlag(id) {

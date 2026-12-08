@@ -69,15 +69,16 @@ window.COUNTRIES={
 
 // Add image files beside this script and map each country code to its image path.
 window.COUNTRY_FLAGS = {
-  fi:"Flag_of_Finland.jpg",
-  no:"Flag_of_Norway.jpg",
-  at:"Flag_of_Austria.jpg",
-  az:"Flag_of_Azerbaijan.jpg",
-  by:"Flag_of_Belarus.jpg",
-  be:"Flag_of_Belgium.jpg",
-  ba:"Flag_of_Bosnia.jpg",
-  bg:"Flag_of_Bulgaria.jpg",
-  ad:"Flag_of_Andorra.jpg",
-  al:"Flag_of_Albania.jpg",
-  am:"Flag_of_Armenia.jpg"
+  de:"flags/de_flag.jpg",
+  fi:"flags/fi_flag.jpg",
+  no:"flags/no_flag.jpg",
+  at:"flags/at_flag.jpg",
+  az:"flags/az_flag.jpg",
+  by:"flags/by_flag.jpg",
+  be:"flags/be_flag.jpg",
+  ba:"flags/ba_flag.jpg",
+  bg:"flags/bg_flag.jpg",
+  ad:"flags/ad_flag.jpg",
+  al:"flags/al_flag.jpg",
+  am:"flags/am_flag.jpg"
 };

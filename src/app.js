@@ -15,6 +15,7 @@ CITIES.forEach(({country,city,capital,x,y})=>{
   label.setAttribute('x',x+8);
   label.setAttribute('y',y+5);
   label.classList.add('city-label');
+  if(capital)label.classList.add('capital');
   label.textContent=city;
 
   const title=document.createElementNS(svgNamespace,'title');
@@ -30,8 +31,14 @@ const regions=new Map(ids.map(id=>[id,$(id)]));
 const edges=[...document.querySelectorAll('#borders .b')].map(el=>({el,a:el.dataset.a,b:el.dataset.b}));
 ids.forEach(id=>{owner[id]=initialOwner[id]=D[id].owner||id});
 const col=id=>D[owner[id]].color;
+const requestedCountry=new URLSearchParams(window.location.search).get('country');
 let me='de',sel=null;
+if(requestedCountry){
+  if(D[requestedCountry]&&!D[requestedCountry].owner)me=requestedCountry;
+  else console.error(`Unknown playable country "${requestedCountry}".`);
+}
 const nationGui=$('nation-gui');
+const controlPanel=$('control-panel');
 
 function updateNationFlag(){
   nationGui.contentWindow.postMessage({
@@ -41,6 +48,58 @@ function updateNationFlag(){
   },'*');
 }
 nationGui.addEventListener('load',updateNationFlag);
+
+function postControlState(){
+  const selected=sel?{
+    id:sel,
+    name:D[sel].name,
+    ownerId:owner[sel],
+    ownerName:D[owner[sel]].name,
+    canAnnex:owner[sel]!==me&&D[sel].n.some(id=>owner[id]===me),
+    neighbors:D[sel].n.map(id=>({
+      id,
+      name:D[id].name,
+      ownerName:D[owner[id]].name,
+      color:col(id)
+    }))
+  }:null;
+  controlPanel.contentWindow.postMessage({
+    type:'control-state',
+    playerId:me,
+    playerName:D[me].name,
+    heldCount:ids.filter(id=>owner[id]===me).length,
+    totalRegions:ids.length,
+    selected
+  },'*');
+}
+controlPanel.addEventListener('load',postControlState);
+window.addEventListener('message',event=>{
+  if(event.source!==controlPanel.contentWindow||!event.data)return;
+  if(event.data.type==='control-ready'){
+    postControlState();
+    return;
+  }
+  if(event.data.type!=='control-action')return;
+  const {action,id}=event.data;
+  if(action==='select'){
+    if(typeof id!=='string'||!regions.has(id)){
+      console.error('Control panel requested an unknown region.');
+      return;
+    }
+    select(id);
+  }else if(action==='annex'){
+    if(!sel||owner[sel]===me||!D[sel].n.some(neighbor=>owner[neighbor]===me)){
+      console.error('Control panel requested an invalid annexation.');
+      return;
+    }
+    owner[sel]=me;
+    render();
+  }else if(action==='reset'){
+    resetGame();
+  }else{
+    console.error(`Unknown control panel action "${action}".`);
+  }
+});
 
 function labelGeometry(path){
   const b=path.getBBox(),cols=32,rows=32,p=svg.createSVGPoint(),samples=[];
@@ -159,56 +218,30 @@ function layoutLabels(){
 
 // ---- Pelitilan päivitys ja SVG:n piirtäminen ----
 function render(){
-  let mine=0;
   ids.forEach(id=>{
     const e=regions.get(id);
     e.style.fill=col(owner[id]);
     e.style.stroke=id===sel?'':col(owner[id]); // peittää maiden välisen hiusraon
     e.classList.toggle('sel',id===sel);
-    const m=owner[id]===me;if(m)mine++;e.classList.toggle('mine',m);
+    e.classList.toggle('mine',owner[id]===me);
   });
   edges.forEach(({el,a,b})=>{
     const oa=owner[a],ob=owner[b];
     el.classList.toggle('off',oa===ob);
     el.classList.toggle('hot',oa!==ob&&(oa===me||ob===me));
   });
-  $('stat').textContent=`You hold ${mine} of ${ids.length} regions.`;
-  info();
+  postControlState();
   updateLabelTerritories();
   layoutLabels();
-}
-
-// Päivitää valitun maan tiedot ja liitosmaiden napit.
-function info(){
-  const el=$('info');
-  if(!sel){el.innerHTML='<p class="mute">Click a country to inspect it. You can annex any region that borders your territory.</p>';return}
-  const o=owner[sel],nb=D[sel].n,can=o!==me&&nb.some(n=>owner[n]===me);
-  el.innerHTML=`<h2>${D[sel].name}</h2><p>Owner: <b>${D[o].name}</b></p>
-  <p class="mute">Land borders (${nb.length})</p>
-  <div class="chips">${nb.map(n=>`<button class="chip" data-id="${n}"><i style="background:${col(owner[n])}"></i>${D[n].name}</button>`).join('')||'<span class="mute">None by land</span>'}</div>
-  <button class="act" id="annex" ${can?'':'disabled'}>Annex</button>
-  <p class="mute">${o===me?'Already yours.':can?'':'Needs a land border with your territory.'}</p>`;
 }
 
 // Nosta valittu maa kartalla päälimmäiseksi ja päivitä kaikki värit.
 function select(id){sel=id;land.appendChild(regions.get(id));render()}
 
-// Käyttää tapahtumadelegointia: napit löytyvät info-osion sisällä.
-$('info').addEventListener('click',e=>{
-  const c=e.target.closest('.chip');
-  if(c)return select(c.dataset.id);
-  if(e.target.id==='annex'&&sel){owner[sel]=me;render()}
-});
-
 // Palauttaa kaikki omistukset alkuasentoon.
-$('reset').onclick=()=>{ids.forEach(i=>owner[i]=D[i].owner||i);sel=null;render()};
+function resetGame(){ids.forEach(i=>owner[i]=D[i].owner||i);sel=null;render()}
 
-// Järjestää pelaajavalikon maan nimien mukaan.
-// player-country on valikon oma ID; kartan Montenegron ID on myös me.
-const meSel=$('player-country');
-[...ids].filter(id=>!D[id].owner).sort((a,b)=>D[a].name.localeCompare(D[b].name)).forEach(id=>{
-  const o=document.createElement('option');o.value=id;o.textContent=D[id].name;meSel.appendChild(o)});
-meSel.value=me;updateNationFlag();meSel.onchange=()=>{me=meSel.value;updateNationFlag();render()};
+updateNationFlag();
 
 // ---- Zoomaus, panorointi ja kartalla klikkaaminen ----
 const vb={x:0,y:0,w:2050,h:2030};

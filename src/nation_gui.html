@@ -55,7 +55,7 @@ body {
 <script>
 const flagImage=document.getElementById('flag-image');
 const flagPlaceholder=document.getElementById('flag-placeholder');
-let currentTag='';
+let currentRequest=0;
 
 window.addEventListener('message',event=>{
   if(event.source!==window.parent||!event.data||event.data.type!=='controlled-nation')return;
@@ -64,26 +64,31 @@ window.addEventListener('message',event=>{
     console.error('Invalid controlled nation flag data.');
     return;
   }
-  currentTag=flagTag;
-  const flagPath=`flags/${flagTag}_flag.png`;
+  const request=++currentRequest,extensions=['jpg','png'];
   flagImage.alt=`${name} flag`;
-  flagImage.title=flagPath;
-  flagImage.dataset.flagTag=flagTag;
   flagPlaceholder.textContent=flagTag.toUpperCase();
-  flagPlaceholder.title=flagPath;
+  flagPlaceholder.title=`Missing ${flagTag}_flag.jpg or ${flagTag}_flag.png`;
   flagImage.hidden=true;
+  flagImage.title='';
   flagPlaceholder.hidden=false;
-  flagImage.onload=()=>{
-    if(flagImage.dataset.flagTag!==currentTag)return;
-    flagImage.hidden=false;
-    flagPlaceholder.hidden=true;
+  const loadFlag=extensionIndex=>{
+    if(request!==currentRequest)return;
+    if(extensionIndex>=extensions.length){
+      flagImage.hidden=true;
+      flagPlaceholder.hidden=false;
+      return;
+    }
+    const flagPath=`flags/${flagTag}_flag.${extensions[extensionIndex]}`;
+    flagImage.onload=()=>{
+      if(request!==currentRequest)return;
+      flagImage.title=flagPath;
+      flagImage.hidden=false;
+      flagPlaceholder.hidden=true;
+    };
+    flagImage.onerror=()=>loadFlag(extensionIndex+1);
+    flagImage.src=flagPath;
   };
-  flagImage.onerror=()=>{
-    if(flagImage.dataset.flagTag!==currentTag)return;
-    flagImage.hidden=true;
-    flagPlaceholder.hidden=false;
-  };
-  flagImage.src=flagPath;
+  loadFlag(0);
 });
 </script>
 </body>
