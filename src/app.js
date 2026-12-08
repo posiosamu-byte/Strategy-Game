@@ -5,10 +5,9 @@ const svg=$('map'),land=$('land'),tip=$('tip');
 // Pelitila: jokaisella alueella on omistava valtio ja oma värisävy.
 const owner={};
 const regions=new Map(ids.map(id=>[id,$(id)]));
-const attachedRegions=[...document.querySelectorAll('#land .r[data-country]')];
 // Rajat: jokainen naapuriparin yhteinen reuna on oma polku. Reuna näkyy vain, kun omistajat eroavat.
 const edges=[...document.querySelectorAll('#borders .b')].map(el=>({el,a:el.dataset.a,b:el.dataset.b}));
-ids.forEach(id=>{owner[id]=id});
+ids.forEach(id=>{owner[id]=D[id].owner||id});
 const col=id=>D[owner[id]].color;
 let me='de',sel=null;
 
@@ -21,13 +20,6 @@ function render(){
     e.style.stroke=id===sel?'':col(owner[id]); // peittää maiden välisen hiusraon
     e.classList.toggle('sel',id===sel);
     const m=owner[id]===me;if(m)mine++;e.classList.toggle('mine',m);
-  });
-  attachedRegions.forEach(e=>{
-    const id=e.dataset.country;
-    e.style.fill=col(owner[id]);
-    e.style.stroke=id===sel?'':col(owner[id]);
-    e.classList.toggle('sel',id===sel);
-    e.classList.toggle('mine',owner[id]===me);
   });
   edges.forEach(({el,a,b})=>{
     const oa=owner[a],ob=owner[b];
@@ -61,12 +53,12 @@ $('info').addEventListener('click',e=>{
 });
 
 // Palauttaa kaikki omistukset alkuasentoon.
-$('reset').onclick=()=>{ids.forEach(i=>owner[i]=i);sel=null;render()};
+$('reset').onclick=()=>{ids.forEach(i=>owner[i]=D[i].owner||i);sel=null;render()};
 
 // Järjestää pelaajavalikon maan nimien mukaan.
 // player-country on valikon oma ID; kartan Montenegron ID on myös me.
 const meSel=$('player-country');
-[...ids].sort((a,b)=>D[a].name.localeCompare(D[b].name)).forEach(id=>{
+[...ids].filter(id=>!D[id].owner).sort((a,b)=>D[a].name.localeCompare(D[b].name)).forEach(id=>{
   const o=document.createElement('option');o.value=id;o.textContent=D[id].name;meSel.appendChild(o)});
 meSel.value=me;meSel.onchange=()=>{me=meSel.value;render()};
 
@@ -98,7 +90,7 @@ svg.addEventListener('pointermove',e=>{
     // Hiirikohdistuksen päällä oleva maa näytetään pienenä vihjeenä.
     const t=e.target.closest('.r');
     if(!t){tip.hidden=true;return}
-    const id=t.dataset.country||t.id;tip.textContent=D[id].name+(owner[id]!==id?` (held by ${D[owner[id]].name})`:'');
+    const id=t.id;tip.textContent=D[id].name+(owner[id]!==id?` (held by ${D[owner[id]].name})`:'');
     tip.style.left=e.clientX+14+'px';tip.style.top=e.clientY+14+'px';tip.hidden=false;return;
   }
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
@@ -116,7 +108,7 @@ const up=e=>{
   if(!P.has(e.pointerId))return;
   if(P.size===1&&moved<=6&&e.type==='pointerup'){
     const t=e.target.closest('.r');
-    if(t)select(t.dataset.country||t.id);else{sel=null;render()}
+    if(t)select(t.id);else{sel=null;render()}
   }
   P.delete(e.pointerId);
 };
