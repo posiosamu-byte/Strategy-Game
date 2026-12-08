@@ -1,28 +1,15 @@
-const D={"va":{"name":"Vatican City","n":["it"]},"je":{"name":"Jersey","n":[]},"gg":{"name":"Guernsey","n":[]},"im":{"name":"Isle of Man","n":[]},"gb":{"name":"United Kingdom","n":["ie"]},"ua":{"name":"Ukraine","n":["by","hu","md","pl","ro","ru","sk"]},"tr":{"name":"Türkiye","n":["am","az","bg","ge","gr"]},"ch":{"name":"Switzerland","n":["at","de","fr","it","li"]},"se":{"name":"Sweden","n":["fi","no"]},"es":{"name":"Spain","n":["ad","fr","pt"]},"sk":{"name":"Slovakia","n":["at","cz","hu","pl","ua"]},"si":{"name":"Slovenia","n":["at","hr","hu","it"]},"rs":{"name":"Serbia","n":["ba","bg","hr","hu","me","mk","ro","xk"]},"sm":{"name":"San Marino","n":["it"]},"ru":{"name":"Russia","n":["az","by","ee","fi","ge","lt","lv","no","pl","ua"]},"ro":{"name":"Romania","n":["bg","hu","md","rs","ua"]},"pt":{"name":"Portugal","n":["es"]},"pl":{"name":"Poland","n":["by","cz","de","lt","ru","sk","ua"]},"no":{"name":"Norway","n":["fi","ru","se"]},"nl":{"name":"Netherlands","n":["be","de"]},"me":{"name":"Montenegro","n":["al","ba","hr","rs","xk"]},"md":{"name":"Moldova","n":["ro","ua"]},"mc":{"name":"Monaco","n":["fr","it"]},"mt":{"name":"Malta","n":[]},"mk":{"name":"North Macedonia","n":["al","bg","gr","rs","xk"]},"lu":{"name":"Luxembourg","n":["be","de","fr"]},"lt":{"name":"Lithuania","n":["by","lv","pl","ru"]},"li":{"name":"Liechtenstein","n":["at","ch"]},"lv":{"name":"Latvia","n":["by","ee","lt","ru"]},"xk":{"name":"Kosovo","n":["al","me","mk","rs"]},"it":{"name":"Italy","n":["at","ch","fr","mc","si","sm","va"]},"ie":{"name":"Ireland","n":["gb"]},"is":{"name":"Iceland","n":[]},"hu":{"name":"Hungary","n":["at","hr","ro","rs","si","sk","ua"]},"gr":{"name":"Greece","n":["al","bg","mk","tr"]},"de":{"name":"Germany","n":["at","be","ch","cz","dk","fr","lu","nl","pl"]},"ge":{"name":"Georgia","n":["am","az","ru","tr"]},"fr":{"name":"France","n":["ad","be","ch","de","es","it","lu","mc"]},"ax":{"name":"Åland","n":[]},"fi":{"name":"Finland","n":["no","ru","se"]},"ee":{"name":"Estonia","n":["lv","ru"]},"fo":{"name":"Faroe Islands","n":[]},"dk":{"name":"Denmark","n":["de"]},"cz":{"name":"Czechia","n":["at","de","pl","sk"]},"nc":{"name":"Northern Cyprus","n":["cy"]},"cy":{"name":"Cyprus","n":["nc"]},"hr":{"name":"Croatia","n":["ba","hu","me","rs","si"]},"bg":{"name":"Bulgaria","n":["gr","mk","ro","rs","tr"]},"ba":{"name":"Bosnia and Herzegovina","n":["hr","me","rs"]},"be":{"name":"Belgium","n":["de","fr","lu","nl"]},"by":{"name":"Belarus","n":["lt","lv","pl","ru","ua"]},"az":{"name":"Azerbaijan","n":["am","ge","ru","tr"]},"at":{"name":"Austria","n":["ch","cz","de","hu","it","li","si","sk"]},"am":{"name":"Armenia","n":["az","ge","tr"]},"ad":{"name":"Andorra","n":["es","fr"]},"al":{"name":"Albania","n":["gr","me","mk","xk"]}};
+const D=window.COUNTRIES;
 const ids=Object.keys(D),$=i=>document.getElementById(i);
 const svg=$('map'),land=$('land'),tip=$('tip');
 
 // Pelitila: jokaisella alueella on omistava valtio ja oma värisävy.
 const owner={};
 const regions=new Map(ids.map(id=>[id,$(id)]));
-const countryColors={
-  va:'#ef9a9a',je:'#e57373',gg:'#f48fb1',im:'#f06292',gb:'#ba68c8',
-  ua:'#7e57c2',tr:'#9575cd',ch:'#7986cb',se:'#64b5f6',es:'#4fc3f7',
-  sk:'#4dd0e1',si:'#4db6ac',rs:'#81c784',sm:'#aed581',ru:'#dce775',
-  ro:'#fff176',pt:'#ffd54f',pl:'#ffb74d',no:'#ff8a65',nl:'#a1887f',
-  me:'#bcaaa4',md:'#90a4ae',mc:'#f5a6a6',mt:'#ffab91',mk:'#ffcc80',
-  lu:'#d4e157',lt:'#9ccc65',li:'#80cbc4',lv:'#80deea',xk:'#80d8ff',
-  it:'#82b1ff',ie:'#b388ff',is:'#ea80fc',hu:'#f8bbd0',gr:'#ff9e80',
-  de:'#c5e1a5',ge:'#ffe082',fr:'#b0bec5',ax:'#ec407a',fi:'#a5d6a7',
-  ee:'#26a69a',fo:'#90caf9',dk:'#673ab7',cz:'#ad1457',nc:'#ff7043',
-  cy:'#00acc1',hr:'#c0ca33',bg:'#fff59d',ba:'#ffa726',be:'#8d6e63',
-  by:'#9fa8da',az:'#29b6f6',at:'#66bb6a',am:'#ce93d8',ad:'#d84315',
-  al:'#00897b'
-};
+const attachedRegions=[...document.querySelectorAll('#land .r[data-country]')];
 // Rajat: jokainen naapuriparin yhteinen reuna on oma polku. Reuna näkyy vain, kun omistajat eroavat.
 const edges=[...document.querySelectorAll('#borders .b')].map(el=>({el,a:el.dataset.a,b:el.dataset.b}));
 ids.forEach(id=>{owner[id]=id});
-const col=id=>countryColors[owner[id]];
+const col=id=>D[owner[id]].color;
 let me='de',sel=null;
 
 // ---- Pelitilan päivitys ja SVG:n piirtäminen ----
@@ -34,6 +21,13 @@ function render(){
     e.style.stroke=id===sel?'':col(owner[id]); // peittää maiden välisen hiusraon
     e.classList.toggle('sel',id===sel);
     const m=owner[id]===me;if(m)mine++;e.classList.toggle('mine',m);
+  });
+  attachedRegions.forEach(e=>{
+    const id=e.dataset.country;
+    e.style.fill=col(owner[id]);
+    e.style.stroke=id===sel?'':col(owner[id]);
+    e.classList.toggle('sel',id===sel);
+    e.classList.toggle('mine',owner[id]===me);
   });
   edges.forEach(({el,a,b})=>{
     const oa=owner[a],ob=owner[b];
@@ -104,7 +98,7 @@ svg.addEventListener('pointermove',e=>{
     // Hiirikohdistuksen päällä oleva maa näytetään pienenä vihjeenä.
     const t=e.target.closest('.r');
     if(!t){tip.hidden=true;return}
-    const id=t.id;tip.textContent=D[id].name+(owner[id]!==id?` (held by ${D[owner[id]].name})`:'');
+    const id=t.dataset.country||t.id;tip.textContent=D[id].name+(owner[id]!==id?` (held by ${D[owner[id]].name})`:'');
     tip.style.left=e.clientX+14+'px';tip.style.top=e.clientY+14+'px';tip.hidden=false;return;
   }
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
@@ -122,7 +116,7 @@ const up=e=>{
   if(!P.has(e.pointerId))return;
   if(P.size===1&&moved<=6&&e.type==='pointerup'){
     const t=e.target.closest('.r');
-    if(t)select(t.id);else{sel=null;render()}
+    if(t)select(t.dataset.country||t.id);else{sel=null;render()}
   }
   P.delete(e.pointerId);
 };
