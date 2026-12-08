@@ -56,6 +56,7 @@ html {
 
 body {
   height: 100%;
+  min-width: 1000px;
   margin: 0;
   background: var(--bg);
   color: var(--ink);
@@ -71,6 +72,7 @@ select {
   /* Kartta käyttää jäljellä olevan tilan ja tiedot ovat kiinteän levyisessä paneelissa. */
   display: grid;
   grid-template-columns: minmax(0, 1fr) 310px;
+  min-width: 1000px;
   height: 100%;
 }
 
@@ -244,16 +246,3 @@ select {
   white-space: nowrap;
 }
 
-@media (max-width: 700px) {
-  /* Pienillä näytöillä paneeli siirtyy kartan alle vaakasarakkeiden sijaan. */
-  #app {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto;
-  }
-
-  #control-panel {
-    height: 42vh;
-    max-height: 42vh;
-    border-top: 1px solid var(--edge);
-  }
-}
