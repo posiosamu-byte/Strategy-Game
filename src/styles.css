@@ -91,6 +91,42 @@ select {
   user-select: none;
 }
 
+#cities {
+  pointer-events: none;
+}
+
+.city-dot {
+  display: none;
+  fill: #111;
+  stroke: #fff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.city-dot.capital {
+  display: inline;
+  fill: #ffca28;
+}
+
+.city-label {
+  display: none;
+  fill: #17202a;
+  stroke: #fff;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#cities.labels-visible .city-label {
+  display: block;
+}
+
+#cities.labels-visible .city-dot:not(.capital) {
+  display: inline;
+}
+
 .r {
   stroke-width: 0.8;
   vector-effect: non-scaling-stroke;

@@ -1,5 +1,27 @@
 const D=window.COUNTRIES;
 const ids=Object.keys(D),$=i=>document.getElementById(i);
+const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities');
+const svgNamespace='http://www.w3.org/2000/svg';
+
+CITIES.forEach(({country,city,capital,x,y})=>{
+  const marker=document.createElementNS(svgNamespace,'circle');
+  marker.setAttribute('cx',x);
+  marker.setAttribute('cy',y);
+  marker.setAttribute('r',capital?5:3.5);
+  marker.classList.add('city-dot');
+  if(capital)marker.classList.add('capital');
+
+  const label=document.createElementNS(svgNamespace,'text');
+  label.setAttribute('x',x+8);
+  label.setAttribute('y',y+5);
+  label.classList.add('city-label');
+  label.textContent=city;
+
+  const title=document.createElementNS(svgNamespace,'title');
+  title.textContent=`${city}, ${country}`;
+
+  cityLayer.append(title,marker,label);
+});
 const svg=$('map'),land=$('land'),tip=$('tip'),labels=$('labels');
 
 // Pelitila: jokaisella alueella on omistava valtio ja oma värisävy.
@@ -186,6 +208,7 @@ const apply=()=>{
   vb.x=Math.max(0,Math.min(2050-vb.w,vb.x));
   vb.y=Math.max(0,Math.min(2030-vb.h,vb.y));
   svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  cityLayer.classList.toggle('labels-visible',vb.w<=650);
   layoutLabels();
 };
 function zoom(f,cx,cy){
@@ -232,5 +255,25 @@ const up=e=>{
 };
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('pointerleave',()=>{tip.hidden=true});
+render();
+
+
+// VÄLIAIKANEN KOODI !!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+svg.addEventListener('click', (event) => {
+  const svgEl = /** @type {SVGSVGElement} */ (svg);
+  const pt = svgEl.createSVGPoint();
+  pt.x = event.clientX;
+  pt.y = event.clientY;
+
+  const svgCoords = pt.matrixTransform(svgEl.getScreenCTM().inverse());
+  const x = Math.round(svgCoords.x);
+  const y = Math.round(svgCoords.y);
+
+  const text = `${x}, ${y}`; // jos haluat ilman pilkkua, käytä `${x} ${y}`
+  navigator.clipboard?.writeText(text).catch(() => {});
+  console.log('Kopioitu:', text);
+});
+
 window.addEventListener('resize',layoutLabels);
 render();
