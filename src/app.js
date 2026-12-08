@@ -1,5 +1,9 @@
-const D=window.COUNTRIES;
-const ids=Object.keys(D),$=i=>document.getElementById(i);
+const N=window.NATIONS,R=window.REGIONS;
+if(!N||!R)throw new Error('Nation and region data failed to load. Make sure country.js loads before app.js.');
+const MAPW=2600,MAPH=2540;
+const home=id=>R[id].owner||id;
+const nationIds=Object.keys(N);
+const ids=Object.keys(R),$=i=>document.getElementById(i);
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const svgNamespace='http://www.w3.org/2000/svg';
 
