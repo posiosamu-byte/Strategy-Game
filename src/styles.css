@@ -162,12 +162,8 @@ select {
   font-size: 14px;
 }
 
-#cities.labels-visible .city-label {
+#cities.labels-visible .city-label.capital {
   display: block;
-}
-
-#cities.labels-visible .city-dot:not(.capital) {
-  display: inline;
 }
 
 #cities.minor-cities-visible .city-label:not(.capital) {

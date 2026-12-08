@@ -1,8 +1,10 @@
 const N=window.NATIONS,R=window.REGIONS;
 if(!N||!R)throw new Error('Nation and region data failed to load. Make sure country.js loads before app.js.');
 const MAPW=2600,MAPH=2540;
+const MIN_MAP_ZOOM_WIDTH=40;
 const CAPITAL_MARKER_RADIUS=2.5,MINOR_CITY_MARKER_RADIUS=2.25;
 const CITY_SHRINK_START_WIDTH=400,CITY_SHRINK_END_WIDTH=50;
+const COUNTRY_LABEL_CLOSE_ZOOM_SHRINK=0.15;
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
 const ids=Object.keys(R),$=i=>document.getElementById(i);
@@ -525,10 +527,15 @@ function layoutLabels(){
   const stage=svg.getBoundingClientRect(),placed=[];
   const matrix=svg.getScreenCTM();
   if(!matrix)return;
-  const zoomScale=2050/vb.w;
+  const zoomScale=2050/Math.max(vb.w,CITY_SHRINK_START_WIDTH);
+  const labelZoomProgress=Math.max(0,Math.min(1,
+    (CITY_SHRINK_START_WIDTH-vb.w)/(CITY_SHRINK_START_WIDTH-CITY_SHRINK_END_WIDTH)
+  ));
+  const easedLabelZoomProgress=labelZoomProgress*labelZoomProgress*(3-2*labelZoomProgress);
+  const labelZoomFactor=1-COUNTRY_LABEL_CLOSE_ZOOM_SHRINK*easedLabelZoomProgress;
   labelRecords.slice().sort((a,b)=>b.area-a.area).forEach(({id,label,point,baseFontSize})=>{
-    label.style.fontSize=`${Math.min(96,baseFontSize*zoomScale)}px`;
-    if(owner[id]!==id||!point){
+    label.style.fontSize=`${Math.min(96,baseFontSize*zoomScale)*labelZoomFactor}px`;
+    if(vb.w<=MIN_MAP_ZOOM_WIDTH||owner[id]!==id||!point){
       label.style.display='none';
       return;
     }
@@ -734,13 +741,13 @@ const apply=()=>{
   vb.y=Math.max(0,Math.min(MAPH-vb.h,vb.y));
   svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   cityLayer.classList.toggle('labels-visible',vb.w<=650);
-  cityLayer.classList.toggle('minor-cities-visible',vb.w<=800);
+  cityLayer.classList.toggle('minor-cities-visible',vb.w<=500);
   updateCityLabelSizes();
   layoutLabels();
 };
 function zoom(f,cx,cy){
   const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
-  const nw=Math.min(MAPW,Math.max(40,vb.w*f));f=nw/vb.w;
+  const nw=Math.min(MAPW,Math.max(MIN_MAP_ZOOM_WIDTH,vb.w*f));f=nw/vb.w;
   vb.x=p.x-(p.x-vb.x)*f;vb.y=p.y-(p.y-vb.y)*f;vb.w=nw;vb.h*=f;apply();
 }
 svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
@@ -807,9 +814,24 @@ troopInterfaceOverlay.addEventListener('click',event=>{
 render();
 
 
-// VÄLIAIKANEN KOODI !!!!!!!!!!!!!!!!!!!!!!!!!!!
+// === VÄLIAIKAINEN KOORDINAATTITYÖKALU: poista koko lohko, kun kaupungit on lisätty ===
 
-svg.addEventListener('click', (event) => {
+function copyCoordinatesFallback(text){
+  const textarea=document.createElement('textarea');
+  textarea.value=text;
+  textarea.setAttribute('readonly','');
+  textarea.style.position='fixed';
+  textarea.style.left='-9999px';
+  document.body.appendChild(textarea);
+  try{
+    textarea.select();
+    if(!document.execCommand('copy'))throw new Error('The browser could not copy coordinates.');
+  }finally{
+    textarea.remove();
+  }
+}
+
+async function copyMapCoordinates(event){
   const svgEl = /** @type {SVGSVGElement} */ (svg);
   const pt = svgEl.createSVGPoint();
   pt.x = event.clientX;
@@ -820,9 +842,30 @@ svg.addEventListener('click', (event) => {
   const y = Math.round(svgCoords.y);
 
   const text = `${x}, ${y}`; // jos haluat ilman pilkkua, käytä `${x} ${y}`
-  navigator.clipboard?.writeText(text).catch(() => {});
+  let copied=false;
+  if(navigator.clipboard?.writeText){
+    try{
+      await navigator.clipboard.writeText(text);
+      copied=true;
+    }catch(error){
+      console.warn('Clipboard API failed; trying coordinate-copy fallback.',error);
+    }
+  }
+  if(!copied){
+    try{
+      copyCoordinatesFallback(text);
+    }catch(error){
+      console.error('Could not copy map coordinates.',error);
+      return;
+    }
+  }
   console.log('Kopioitu:', text);
-});
+}
+
+svg.addEventListener('pointerup',event=>{
+  if(P.has(event.pointerId)&&P.size===1&&moved<=6)void copyMapCoordinates(event);
+},true);
+// === VÄLIAIKAISEN KOORDINAATTITYÖKALUN LOPPU ===
 
 window.addEventListener('resize',()=>{
   updateCityLabelSizes();
