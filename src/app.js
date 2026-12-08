@@ -1,6 +1,27 @@
 const D={"va":{"name":"Vatican City","n":["it"]},"je":{"name":"Jersey","n":[]},"gg":{"name":"Guernsey","n":[]},"im":{"name":"Isle of Man","n":[]},"gb":{"name":"United Kingdom","n":["ie"]},"ua":{"name":"Ukraine","n":["by","hu","md","pl","ro","ru","sk"]},"tr":{"name":"Türkiye","n":["am","az","bg","ge","gr"]},"ch":{"name":"Switzerland","n":["at","de","fr","it","li"]},"se":{"name":"Sweden","n":["fi","no"]},"es":{"name":"Spain","n":["ad","fr","pt"]},"sk":{"name":"Slovakia","n":["at","cz","hu","pl","ua"]},"si":{"name":"Slovenia","n":["at","hr","hu","it"]},"rs":{"name":"Serbia","n":["ba","bg","hr","hu","me","mk","ro","xk"]},"sm":{"name":"San Marino","n":["it"]},"ru":{"name":"Russia","n":["az","by","ee","fi","ge","lt","lv","no","pl","ua"]},"ro":{"name":"Romania","n":["bg","hu","md","rs","ua"]},"pt":{"name":"Portugal","n":["es"]},"pl":{"name":"Poland","n":["by","cz","de","lt","ru","sk","ua"]},"no":{"name":"Norway","n":["fi","ru","se"]},"nl":{"name":"Netherlands","n":["be","de"]},"me":{"name":"Montenegro","n":["al","ba","hr","rs","xk"]},"md":{"name":"Moldova","n":["ro","ua"]},"mc":{"name":"Monaco","n":["fr","it"]},"mt":{"name":"Malta","n":[]},"mk":{"name":"North Macedonia","n":["al","bg","gr","rs","xk"]},"lu":{"name":"Luxembourg","n":["be","de","fr"]},"lt":{"name":"Lithuania","n":["by","lv","pl","ru"]},"li":{"name":"Liechtenstein","n":["at","ch"]},"lv":{"name":"Latvia","n":["by","ee","lt","ru"]},"xk":{"name":"Kosovo","n":["al","me","mk","rs"]},"it":{"name":"Italy","n":["at","ch","fr","mc","si","sm","va"]},"ie":{"name":"Ireland","n":["gb"]},"is":{"name":"Iceland","n":[]},"hu":{"name":"Hungary","n":["at","hr","ro","rs","si","sk","ua"]},"gr":{"name":"Greece","n":["al","bg","mk","tr"]},"de":{"name":"Germany","n":["at","be","ch","cz","dk","fr","lu","nl","pl"]},"ge":{"name":"Georgia","n":["am","az","ru","tr"]},"fr":{"name":"France","n":["ad","be","ch","de","es","it","lu","mc"]},"ax":{"name":"Åland","n":[]},"fi":{"name":"Finland","n":["no","ru","se"]},"ee":{"name":"Estonia","n":["lv","ru"]},"fo":{"name":"Faroe Islands","n":[]},"dk":{"name":"Denmark","n":["de"]},"cz":{"name":"Czechia","n":["at","de","pl","sk"]},"nc":{"name":"Northern Cyprus","n":["cy"]},"cy":{"name":"Cyprus","n":["nc"]},"hr":{"name":"Croatia","n":["ba","hu","me","rs","si"]},"bg":{"name":"Bulgaria","n":["gr","mk","ro","rs","tr"]},"ba":{"name":"Bosnia and Herzegovina","n":["hr","me","rs"]},"be":{"name":"Belgium","n":["de","fr","lu","nl"]},"by":{"name":"Belarus","n":["lt","lv","pl","ru","ua"]},"az":{"name":"Azerbaijan","n":["am","ge","ru","tr"]},"at":{"name":"Austria","n":["ch","cz","de","hu","it","li","si","sk"]},"am":{"name":"Armenia","n":["az","ge","tr"]},"ad":{"name":"Andorra","n":["es","fr"]},"al":{"name":"Albania","n":["gr","me","mk","xk"]}};
 const ids=Object.keys(D),$=i=>document.getElementById(i);
-const svg=$('map'),land=$('land'),tip=$('tip');
+const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities');
+const svgNamespace='http://www.w3.org/2000/svg';
+
+CITIES.forEach(({country,city,capital,x,y})=>{
+  const marker=document.createElementNS(svgNamespace,'circle');
+  marker.setAttribute('cx',x);
+  marker.setAttribute('cy',y);
+  marker.setAttribute('r',capital?5:3.5);
+  marker.classList.add('city-dot');
+  if(capital)marker.classList.add('capital');
+
+  const label=document.createElementNS(svgNamespace,'text');
+  label.setAttribute('x',x+8);
+  label.setAttribute('y',y+5);
+  label.classList.add('city-label');
+  label.textContent=city;
+
+  const title=document.createElementNS(svgNamespace,'title');
+  title.textContent=`${city}, ${country}`;
+
+  cityLayer.append(title,marker,label);
+});
 
 // Pelitila: jokaisella alueella on omistava valtio ja oma värisävy.
 const owner={};
@@ -83,6 +104,7 @@ const apply=()=>{
   vb.x=Math.max(0,Math.min(2050-vb.w,vb.x));
   vb.y=Math.max(0,Math.min(2030-vb.h,vb.y));
   svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  cityLayer.classList.toggle('labels-visible',vb.w<=650);
 };
 function zoom(f,cx,cy){
   const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
@@ -129,3 +151,22 @@ const up=e=>{
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('pointerleave',()=>{tip.hidden=true});
 render();
+
+
+// VÄLIAIKANEN KOODI !!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+svg.addEventListener('click', (event) => {
+  const svgEl = /** @type {SVGSVGElement} */ (svg);
+  const pt = svgEl.createSVGPoint();
+  pt.x = event.clientX;
+  pt.y = event.clientY;
+
+  const svgCoords = pt.matrixTransform(svgEl.getScreenCTM().inverse());
+  const x = Math.round(svgCoords.x);
+  const y = Math.round(svgCoords.y);
+
+  const text = `${x}, ${y}`; // jos haluat ilman pilkkua, käytä `${x} ${y}`
+  navigator.clipboard?.writeText(text).catch(() => {});
+  console.log('Kopioitu:', text);
+});
+
