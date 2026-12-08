@@ -105,18 +105,22 @@ select {
 
 .city-dot.capital {
   display: inline;
-  fill: #ffca28;
+  fill: #d32f2f;
 }
 
 .city-label {
   display: none;
   fill: #17202a;
   stroke: #fff;
-  stroke-width: 2px;
+  stroke-width: 1px;
   stroke-linejoin: round;
   paint-order: stroke;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
+}
+
+.city-label.capital {
+  font-size: 14px;
 }
 
 #cities.labels-visible .city-label {
