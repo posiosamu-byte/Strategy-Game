@@ -157,6 +157,27 @@ select {
   stroke-width: 1.6;
 }
 
+#labels {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.map-label {
+  position: absolute;
+  display: block;
+  transform: translate(-50%, -50%);
+  color: #fff2d2;
+  font: 700 28px/1.1 Georgia, "Palatino Linotype", serif;
+  font-variant: small-caps;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+  -webkit-text-stroke: 0.6px #26313b;
+  text-shadow: -1px -1px 0 #26313b, 1px -1px 0 #26313b, -1px 1px 0 #26313b, 1px 1px 0 #26313b, 0 2px 2px rgba(0, 0, 0, 0.55);
+}
+
 .r:hover {
   filter: brightness(1.12);
 }
