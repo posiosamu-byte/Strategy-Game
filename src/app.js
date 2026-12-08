@@ -1,6 +1,6 @@
 const D=window.COUNTRIES;
 const ids=Object.keys(D),$=i=>document.getElementById(i);
-const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities');
+const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const svgNamespace='http://www.w3.org/2000/svg';
 
 CITIES.forEach(({country,city,capital,x,y})=>{
@@ -22,7 +22,6 @@ CITIES.forEach(({country,city,capital,x,y})=>{
 
   cityLayer.append(title,marker,label);
 });
-const svg=$('map'),land=$('land'),tip=$('tip'),labels=$('labels');
 
 // Pelitila: jokaisella alueella on omistava valtio ja oma värisävy.
 const owner={},initialOwner={};
@@ -255,25 +254,5 @@ const up=e=>{
 };
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('pointerleave',()=>{tip.hidden=true});
-render();
-
-
-// VÄLIAIKANEN KOODI !!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-svg.addEventListener('click', (event) => {
-  const svgEl = /** @type {SVGSVGElement} */ (svg);
-  const pt = svgEl.createSVGPoint();
-  pt.x = event.clientX;
-  pt.y = event.clientY;
-
-  const svgCoords = pt.matrixTransform(svgEl.getScreenCTM().inverse());
-  const x = Math.round(svgCoords.x);
-  const y = Math.round(svgCoords.y);
-
-  const text = `${x}, ${y}`; // jos haluat ilman pilkkua, käytä `${x} ${y}`
-  navigator.clipboard?.writeText(text).catch(() => {});
-  console.log('Kopioitu:', text);
-});
-
 window.addEventListener('resize',layoutLabels);
 render();
