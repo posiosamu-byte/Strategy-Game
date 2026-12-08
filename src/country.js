@@ -66,3 +66,18 @@ window.COUNTRIES={
   ad:{"name":"Andorra","n":["es","fr"],"color":"#9c32ff"},
   al:{"name":"Albania","n":["gr","me","mk","xk"],"color":"#c75412"}
 };
+
+// Add image files beside this script and map each country code to its image path.
+window.COUNTRY_FLAGS = {
+  fi:"Flag_of_Finland.jpg",
+  no:"Flag_of_Norway.jpg",
+  at:"Flag_of_Austria.jpg",
+  az:"Flag_of_Azerbaijan.jpg",
+  by:"Flag_of_Belarus.jpg",
+  be:"Flag_of_Belgium.jpg",
+  ba:"Flag_of_Bosnia.jpg",
+  bg:"Flag_of_Bulgaria.jpg",
+  ad:"Flag_of_Andorra.jpg",
+  al:"Flag_of_Albania.jpg",
+  am:"Flag_of_Armenia.jpg"
+};

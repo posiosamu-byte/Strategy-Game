@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101713">
+  <title>Choose your nation | Europe</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #101713;
+      color: #f3f1e8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --muted: #9da79f;
+      --line: rgba(215, 225, 209, .13);
+      --accent: #c4e08b;
+      --panel: rgba(25, 34, 28, .9);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 75% 4%, rgba(119, 146, 97, .17), transparent 38rem),
+        linear-gradient(135deg, #121a15 0%, #101713 55%, #172019 100%);
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .menu {
+      width: min(1320px, 100%);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 28px clamp(20px, 5vw, 72px) 40px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 750;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 35px;
+      height: 35px;
+      place-items: center;
+      border: 1px solid rgba(196, 224, 139, .5);
+      border-radius: 50%;
+      color: var(--accent);
+      font-size: 17px;
+    }
+
+    .edition {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      text-decoration: none;
+    }
+
+    .edition:hover { color: var(--accent); }
+
+    .intro {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 45px 0 25px;
+    }
+
+    .eyebrow {
+      margin: 0 0 10px;
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(36px, 5vw, 58px);
+      font-weight: 500;
+      letter-spacing: -.035em;
+      line-height: 1.05;
+    }
+
+    .intro-copy {
+      max-width: 380px;
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .setup {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 276px;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .roster {
+      min-width: 0;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(18, 25, 21, .66);
+    }
+
+    .roster-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .roster-title {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .country-count {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .search {
+      width: min(240px, 55%);
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      outline: none;
+      background: #151d18;
+      color: #f3f1e8;
+    }
+
+    .search:focus-visible { border-color: var(--accent); }
+    .search::placeholder { color: #7f8a82; }
+
+    .country-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+      max-height: min(53vh, 480px);
+      overflow: auto;
+      padding-right: 3px;
+      scrollbar-color: #445247 transparent;
+      scrollbar-width: thin;
+    }
+
+    .country-card {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 8px;
+      padding: 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, .025);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color .15s ease, background .15s ease, transform .15s ease;
+    }
+
+    .country-card:hover {
+      transform: translateY(-1px);
+      border-color: rgba(196, 224, 139, .45);
+      background: rgba(255, 255, 255, .055);
+    }
+
+    .country-card[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: rgba(196, 224, 139, .1);
+      box-shadow: inset 0 0 0 1px rgba(196, 224, 139, .12);
+    }
+
+    .swatch {
+      width: 4px;
+      height: 22px;
+      flex: 0 0 4px;
+      border-radius: 3px;
+    }
+
+    .flag-icon {
+      display: inline-grid;
+      width: 27px;
+      height: 20px;
+      flex: 0 0 27px;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    .country-flag { display: block; width: 100%; height: 100%; object-fit: contain; }
+    .country-emoji { font-size: 19px; line-height: 1; }
+
+    .country-name {
+      overflow: hidden;
+      font-size: 13px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      padding: 26px 8px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .selection {
+      position: sticky;
+      top: 20px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .16);
+    }
+
+    .selected-color {
+      height: 5px;
+      background: var(--accent);
+      transition: background .15s ease;
+    }
+
+    .selection-content { padding: 20px; }
+
+    .selection-label {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+
+    .selected-name {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 62px;
+      margin: 0 0 6px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 27px;
+      font-weight: 500;
+      line-height: 1.15;
+    }
+
+    .selected-name .flag-icon {
+      width: 34px;
+      height: 26px;
+      flex-basis: 34px;
+    }
+
+    .selected-name .country-emoji { font-size: 25px; }
+
+    .selected-code {
+      margin: 0 0 19px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .selection-note {
+      min-height: 42px;
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .start-button {
+      display: flex;
+      width: 100%;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 1px solid #d2e8a5;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #192116;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      transition: background .15s ease, transform .15s ease;
+    }
+
+    .start-button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: #d3eba1;
+    }
+
+    .start-button:disabled {
+      cursor: wait;
+      opacity: .7;
+    }
+
+    .start-button:focus-visible,
+    .country-card:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 3px;
+    }
+
+    .arrow { font-size: 16px; }
+
+    .status {
+      min-height: 18px;
+      margin: 10px 0 0;
+      color: #f0ad9e;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 21px;
+      color: #768178;
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    #game {
+      position: fixed;
+      z-index: 2;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #0c74b4;
+    }
+
+    [hidden] { display: none !important; }
+
+    @media (max-width: 900px) {
+      .setup { grid-template-columns: minmax(0, 1fr) 240px; }
+      .country-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 680px) {
+      .menu { padding: 18px 16px 28px; }
+      .edition { font-size: 9px; }
+      .intro {
+        align-items: start;
+        flex-direction: column;
+        gap: 12px;
+        padding: 32px 0 20px;
+      }
+      .intro-copy { max-width: 480px; }
+      .setup { grid-template-columns: 1fr; }
+      .roster { padding: 14px; }
+      .country-grid { max-height: 44vh; }
+      .selection { position: static; }
+      .selection-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(150px, .7fr);
+        column-gap: 16px;
+        align-items: center;
+        padding: 16px;
+      }
+      .selection-label, .selected-name, .selected-code, .selection-note { grid-column: 1; }
+      .selection-label { margin-bottom: 6px; }
+      .selected-name { min-height: unset; }
+      .selected-code { margin-bottom: 8px; }
+      .selection-note { min-height: 0; margin-bottom: 0; }
+      .start-button { grid-column: 2; grid-row: 1 / span 4; }
+    }
+
+    @media (max-width: 420px) {
+      .country-grid { grid-template-columns: 1fr; }
+      .roster-head { align-items: start; flex-direction: column; }
+      .search { width: 100%; }
+      .selection-content { grid-template-columns: 1fr; }
+      .selection-label, .selected-name, .selected-code, .selection-note, .start-button {
+        grid-column: 1;
+        grid-row: auto;
+      }
+      .start-button { margin-top: 14px; }
+      .footer { font-size: 9px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="menu" id="menu">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> Europe</div>
+      <a class="edition" href="flag.html">View flag image paths ↗</a>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Campaign setup / 01</p>
+        <h1 id="page-title">Choose your nation</h1>
+      </div>
+      <p class="intro-copy">Take command of a country and shape the future of Europe. Choose your starting nation to begin.</p>
+    </section>
+
+    <section class="setup" aria-label="Choose a country">
+      <div class="roster">
+        <div class="roster-head">
+          <div>
+            <h2 class="roster-title">Available nations</h2>
+            <span class="country-count" id="country-count"></span>
+          </div>
+          <input class="search" id="country-search" type="search" placeholder="Find a country…" autocomplete="off" aria-label="Search countries">
+        </div>
+        <div class="country-grid" id="country-grid" role="group" aria-label="Countries"></div>
+      </div>
+
+      <aside class="selection" aria-label="Selected country">
+        <div class="selected-color" id="selected-color"></div>
+        <div class="selection-content">
+          <p class="selection-label">Your nation</p>
+          <h2 class="selected-name" id="selected-name"></h2>
+          <p class="selected-code" id="selected-code"></p>
+          <p class="selection-note">Your campaign begins with this nation under your command.</p>
+          <button class="start-button" id="start-button" type="button">
+            <span>Start campaign</span><span class="arrow" aria-hidden="true">→</span>
+          </button>
+          <p class="status" id="status" role="status" aria-live="polite"></p>
+        </div>
+      </aside>
+    </section>
+
+    <footer class="footer"><span>Select a nation to continue</span><span>Every move shapes the map</span></footer>
+  </main>
+
+  <iframe id="game" title="Europe strategy game" hidden></iframe>
+  <script src="country.js"></script>
+  <script>
+    const countries = window.COUNTRIES;
+    const countryFlags = window.COUNTRY_FLAGS;
+    const countryGrid = document.getElementById('country-grid');
+    const countrySearch = document.getElementById('country-search');
+    const selectedName = document.getElementById('selected-name');
+    const selectedCode = document.getElementById('selected-code');
+    const selectedColor = document.getElementById('selected-color');
+    const countryCount = document.getElementById('country-count');
+    const startButton = document.getElementById('start-button');
+    const status = document.getElementById('status');
+    const game = document.getElementById('game');
+    const menu = document.getElementById('menu');
+    const playableCountries = Object.entries(countries)
+      .filter(([, country]) => !country.owner)
+      .sort(([, a], [, b]) => a.name.localeCompare(b.name));
+    let selectedCountry = 'de';
+
+    function flagFor(id) {
+      return countryFlags[id];
+    }
+
+    function fallbackFlag(id) {
+      if (id === 'nc' || !/^[a-z]{2}$/.test(id)) return '🏳️';
+      return [...id.toUpperCase()]
+        .map(character => String.fromCodePoint(character.charCodeAt(0) + 127397))
+        .join('');
+    }
+
+    function createCountryFlag(id) {
+      const icon = document.createElement('span');
+      icon.className = 'flag-icon';
+      icon.setAttribute('aria-hidden', 'true');
+
+      const fallback = document.createElement('span');
+      fallback.className = 'country-emoji';
+      fallback.textContent = fallbackFlag(id);
+      icon.appendChild(fallback);
+
+      const source = flagFor(id);
+      if (typeof source !== 'string' || !source) return icon;
+
+      const image = document.createElement('img');
+      image.className = 'country-flag';
+      image.alt = '';
+      image.hidden = true;
+      image.addEventListener('load', () => {
+        image.hidden = false;
+        fallback.hidden = true;
+      }, { once: true });
+      image.addEventListener('error', () => {
+        image.hidden = true;
+        fallback.hidden = false;
+      }, { once: true });
+      image.src = source;
+      icon.appendChild(image);
+      return icon;
+    }
+
+    function renderCountries() {
+      const query = countrySearch.value.trim().toLocaleLowerCase();
+      const matches = playableCountries.filter(([, country]) =>
+        country.name.toLocaleLowerCase().includes(query)
+      );
+      countryGrid.replaceChildren();
+      countryCount.textContent = `${matches.length} ${matches.length === 1 ? 'nation' : 'nations'}`;
+
+      if (!matches.length) {
+        const empty = document.createElement('p');
+        empty.className = 'empty-state';
+        empty.textContent = 'No countries match your search.';
+        countryGrid.appendChild(empty);
+        return;
+      }
+
+      matches.forEach(([id, country]) => {
+        const card = document.createElement('button');
+        card.className = 'country-card';
+        card.type = 'button';
+        card.dataset.country = id;
+        card.setAttribute('aria-pressed', String(id === selectedCountry));
+
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.backgroundColor = country.color;
+        swatch.setAttribute('aria-hidden', 'true');
+
+        const name = document.createElement('span');
+        name.className = 'country-name';
+        name.textContent = country.name;
+
+        card.append(createCountryFlag(id), swatch, name);
+        countryGrid.appendChild(card);
+      });
+    }
+
+    function selectCountry(id) {
+      const country = countries[id];
+      if (!country || country.owner) return;
+      selectedCountry = id;
+      selectedName.replaceChildren(createCountryFlag(id), document.createTextNode(country.name));
+      selectedCode.textContent = `Nation code · ${id.toUpperCase()}`;
+      selectedColor.style.backgroundColor = country.color;
+      status.textContent = '';
+      renderCountries();
+    }
+
+    countryGrid.addEventListener('click', event => {
+      const card = event.target.closest('[data-country]');
+      if (card) selectCountry(card.dataset.country);
+    });
+
+    countrySearch.addEventListener('input', renderCountries);
+    startButton.addEventListener('click', () => {
+      startButton.disabled = true;
+      startButton.querySelector('span').textContent = 'Loading campaign…';
+      status.textContent = '';
+      game.addEventListener('load', () => {
+        let countrySelect;
+        try {
+          countrySelect = game.contentDocument.getElementById('player-country');
+        } catch (error) {
+          console.error('Unable to access the game map from the menu.', error);
+          startButton.disabled = false;
+          startButton.querySelector('span').textContent = 'Start campaign';
+          status.textContent = 'Open this menu from the same web server as the map to start.';
+          return;
+        }
+        if (!countrySelect || ![...countrySelect.options].some(option => option.value === selectedCountry)) {
+          startButton.disabled = false;
+          startButton.querySelector('span').textContent = 'Start campaign';
+          status.textContent = 'The map could not be loaded. Please try again.';
+          return;
+        }
+        countrySelect.value = selectedCountry;
+        countrySelect.dispatchEvent(new Event('change', { bubbles: true }));
+        menu.hidden = true;
+        game.hidden = false;
+      }, { once: true });
+      game.src = 'Map.html';
+    });
+
+    selectCountry(selectedCountry);
+  </script>
+</body>
+</html>
