@@ -1484,6 +1484,9 @@ Object.assign(window.REGIONS,{
   tr_bayburt:{"name":"Bayburt","n":["tr_erzincan","tr_erzurum","tr_gumushane","tr_trabzon"],"owner":"tr","color":"#ff6868","lp":[1459.6,1749.3],"area":280.13},
   tr_gumushane:{"name":"Gümüshane","n":["tr_bayburt","tr_erzincan","tr_giresun","tr_trabzon"],"owner":"tr","color":"#ff6868","lp":[1439.9,1750.9],"area":500.36}
 });
+Object.values(window.REGIONS).forEach(region=>{
+  region.core=region.owner;
+});
 
 // Add image files beside this script and map each country code to its image path.
 window.COUNTRY_FLAGS = {

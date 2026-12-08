@@ -33,6 +33,8 @@ function validateMapData(borderElements){
   for(const [id,region] of Object.entries(R)){
     if(typeof region.name!=='string'||!region.name.trim())errors.push(`Region "${id}" has no name.`);
     if(!nationIdSet.has(region.owner))errors.push(`Region "${id}" has unknown owner "${region.owner}".`);
+    if(!nationIdSet.has(region.core))errors.push(`Region "${id}" has unknown core nation "${region.core}".`);
+    if(region.core!==region.owner)errors.push(`Region "${id}" must be cored by its original owner.`);
     if(!Array.isArray(region.n))errors.push(`Region "${id}" has no neighbor list.`);
     else for(const neighbor of region.n)if(!regionIdSet.has(neighbor))errors.push(`Region "${id}" references unknown region neighbor "${neighbor}".`);
     if(!Array.isArray(region.lp)||region.lp.length!==2||!region.lp.every(Number.isFinite))errors.push(`Region "${id}" has an invalid label anchor.`);
@@ -137,6 +139,7 @@ function postControlState(){
     id:sel,
     name:R[sel].name,
     homeName:N[home(sel)].name,
+    coreName:N[R[sel].core].name,
     ownerId:owner[sel],
     ownerName:N[owner[sel]].name,
     canAnnex:owner[sel]!==me&&hasAdjacentTerritory(sel,me),
