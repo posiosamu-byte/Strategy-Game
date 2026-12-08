@@ -4,13 +4,29 @@ const MAPW=2600,MAPH=2540;
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
 const ids=Object.keys(R),$=i=>document.getElementById(i);
+const SOVIET_CORE_NATIONS=['ua','md','by','ee','lv','lt','am','ge','az','kz','kg','uz','tm','tj'];
+const regionsByCoreNation=new Map(SOVIET_CORE_NATIONS.map(id=>[id,[]]));
+ids.forEach(id=>{
+  const coreRegions=regionsByCoreNation.get(R[id].core);
+  if(coreRegions)coreRegions.push(id);
+});
+let sovietUnionFormed=false;
+const nationName=id=>id==='ru'&&sovietUnionFormed?'Soviet Union':N[id].name;
+const nationColor=id=>id==='ru'&&sovietUnionFormed?'#8b0000':N[id].color;
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
+const superEventOverlay=$('super-event'),superEventTitle=$('super-event-title'),superEventSubtitle=$('super-event-subtitle');
+const superEventStory=$('super-event-story'),superEventVideo=$('super-event-video'),superEventVideoSource=$('super-event-video-source');
+const superEventVideoPlaceholder=$('super-event-video-placeholder');
+const superEventVideoPath=$('super-event-video-path'),superEventAudio=$('super-event-audio');
+const superEventMusicButton=$('super-event-music'),superEventMusicStatus=$('super-event-music-status');
+let activeSuperEvent=null,superEventMusicAttempt=0;
 const svgNamespace='http://www.w3.org/2000/svg';
 
 function validateMapData(borderElements){
   const errors=[];
   const regionIdSet=new Set(ids);
   const nationIdSet=new Set(nationIds);
+  for(const id of SOVIET_CORE_NATIONS)if(!nationIdSet.has(id))errors.push(`Required Soviet core nation "${id}" is missing.`);
   const paths=[...land.querySelectorAll('.r')];
   const pathIds=paths.map(path=>path.id);
   const pathIdSet=new Set(pathIds);
@@ -42,10 +58,15 @@ function validateMapData(borderElements){
     if(!Number.isFinite(region.area)||region.area<=0)errors.push(`Region "${id}" has an invalid area.`);
   }
   const regionCounts={};
-  for(const region of Object.values(R))regionCounts[region.owner]=(regionCounts[region.owner]||0)+1;
+  const coreCounts={};
+  for(const region of Object.values(R)){
+    regionCounts[region.owner]=(regionCounts[region.owner]||0)+1;
+    coreCounts[region.core]=(coreCounts[region.core]||0)+1;
+  }
   for(const [id,nation] of Object.entries(N)){
     if(nation.count!==undefined&&nation.count!==regionCounts[id])errors.push(`Nation "${id}" has an incorrect region count.`);
   }
+  for(const id of SOVIET_CORE_NATIONS)if(!coreCounts[id])errors.push(`Required Soviet core nation "${id}" has no core regions.`);
 
   for(const edge of borderElements){
     if(!regionIdSet.has(edge.dataset.a))errors.push(`Border references unknown region "${edge.dataset.a}".`);
@@ -121,9 +142,19 @@ function hasAdjacentTerritory(id,nationId){
   for(const neighbor of neighborsByRegion.get(id))if(owner[neighbor]===nationId)return true;
   return false;
 }
+function getSovietCoreProgress(){
+  return SOVIET_CORE_NATIONS.map(id=>{
+    const coreRegions=regionsByCoreNation.get(id);
+    const owned=coreRegions.filter(regionId=>owner[regionId]==='ru').length;
+    return {id,name:nationName(id),owned,total:coreRegions.length,complete:owned===coreRegions.length};
+  });
+}
+function canReformSovietUnion(){
+  return me==='ru'&&!sovietUnionFormed&&getSovietCoreProgress().every(core=>core.complete);
+}
 // A virtual nation is never captured itself; it just keeps owning whatever states are left to it.
 nationIds.filter(id=>N[id].virtual).forEach(id=>{owner[id]=initialOwner[id]=id});
-const col=id=>N[owner[id]].color;
+const col=id=>nationColor(owner[id]);
 function setRegionOwner(id,nextOwner){
   const previousOwner=owner[id];
   if(previousOwner===nextOwner)return;
@@ -143,35 +174,184 @@ const controlPanel=$('control-panel');
 function updateNationFlag(){
   nationGui.contentWindow.postMessage({
     type:'controlled-nation',
-    flagTag:N[me].flagTag||me,
-    name:N[me].name
+    flagTag:me==='ru'&&sovietUnionFormed?'rs_sov':N[me].flagTag||me,
+    name:nationName(me)
   },'*');
 }
 nationGui.addEventListener('load',updateNationFlag);
 
+function playSuperEventMusic(){
+  const event=activeSuperEvent;
+  if(!event)return;
+  const attempt=++superEventMusicAttempt;
+  const isCurrentAttempt=()=>activeSuperEvent===event&&superEventMusicAttempt===attempt;
+  const startSeconds=event.musicStartSeconds===undefined?0:event.musicStartSeconds;
+  if(!Number.isFinite(startSeconds)||startSeconds<0){
+    console.error('Super-event music has an invalid start time.');
+    superEventMusicStatus.textContent='Event music has an invalid start time.';
+    return;
+  }
+  const startLabel=`${Math.floor(startSeconds/60)}:${String(Math.floor(startSeconds%60)).padStart(2,'0')}`;
+  superEventMusicButton.hidden=true;
+  const beginPlayback=()=>{
+    if(!isCurrentAttempt())return;
+    const playback=superEventAudio.play();
+    if(!playback||typeof playback.then!=='function'){
+      superEventMusicButton.hidden=false;
+      superEventMusicStatus.textContent=`Select Start music to play the soundtrack from ${startLabel}.`;
+      return;
+    }
+    playback.then(()=>{
+      if(!isCurrentAttempt())return;
+      superEventMusicStatus.textContent=`Event music is playing from ${startLabel}.`;
+    }).catch(error=>{
+      console.warn('Super-event music could not start automatically.',error);
+      if(!isCurrentAttempt())return;
+      if(superEventAudio.error){
+        superEventMusicStatus.textContent=`Music unavailable. Add src/${event.musicSrc}.`;
+        return;
+      }
+      superEventMusicButton.hidden=false;
+      superEventMusicButton.textContent='Start music';
+      superEventMusicStatus.textContent=`Your browser blocked automatic playback. Select Start music to play from ${startLabel}.`;
+    });
+  };
+  const seekAndPlay=()=>{
+    if(!isCurrentAttempt()||superEventAudio.error)return;
+    if(Number.isFinite(superEventAudio.duration)&&superEventAudio.duration<=startSeconds){
+      console.error(`Super-event music is too short to start at ${startLabel}.`);
+      superEventMusicStatus.textContent=`The anthem is too short to start at ${startLabel}.`;
+      return;
+    }
+    if(!superEventAudio.seeking&&Math.abs(superEventAudio.currentTime-startSeconds)<0.05){
+      beginPlayback();
+      return;
+    }
+    const onSeeked=()=>{
+      if(!isCurrentAttempt())return;
+      if(Math.abs(superEventAudio.currentTime-startSeconds)>=0.05){
+        console.error(`Could not seek super-event music to ${startLabel}.`);
+        superEventMusicStatus.textContent=`Could not seek the anthem to ${startLabel}.`;
+        return;
+      }
+      beginPlayback();
+    };
+    superEventAudio.addEventListener('seeked',onSeeked,{once:true});
+    try{
+      superEventAudio.currentTime=startSeconds;
+    }catch(error){
+      superEventAudio.removeEventListener('seeked',onSeeked);
+      console.error(`Could not seek super-event music to ${startLabel}.`,error);
+      superEventMusicStatus.textContent=`Could not seek the anthem to ${startLabel}.`;
+      return;
+    }
+    if(!superEventAudio.seeking&&Math.abs(superEventAudio.currentTime-startSeconds)<0.05){
+      superEventAudio.removeEventListener('seeked',onSeeked);
+      beginPlayback();
+    }
+  };
+  if(superEventAudio.readyState>=1)seekAndPlay();
+  else superEventAudio.addEventListener('loadedmetadata',seekAndPlay,{once:true});
+}
+
+function closeSuperEvent(){
+  superEventMusicAttempt++;
+  activeSuperEvent=null;
+  superEventOverlay.hidden=true;
+  superEventVideo.pause();
+  superEventVideoSource.removeAttribute('src');
+  superEventVideo.load();
+  superEventAudio.pause();
+  superEventAudio.removeAttribute('src');
+  superEventAudio.load();
+}
+
+function showSuperEvent(event){
+  if(!event||['title','subtitle','story','videoSrc','musicSrc'].some(key=>typeof event[key]!=='string'||!event[key].trim())){
+    console.error('Cannot show the Soviet Union event because its content or media paths are invalid.');
+    return;
+  }
+  activeSuperEvent=event;
+  superEventTitle.textContent=event.title;
+  superEventSubtitle.textContent=event.subtitle;
+  superEventStory.textContent=event.story;
+  superEventVideo.hidden=false;
+  superEventVideo.muted=true;
+  superEventVideo.defaultMuted=true;
+  superEventVideo.volume=0;
+  superEventVideoPlaceholder.hidden=true;
+  superEventVideoPath.textContent=`Add src/${event.videoSrc} to enable the event video.`;
+  superEventMusicButton.hidden=true;
+  superEventMusicButton.disabled=false;
+  superEventMusicButton.textContent='Start music';
+  const startSeconds=event.musicStartSeconds===undefined?0:event.musicStartSeconds;
+  const startLabel=`${Math.floor(startSeconds/60)}:${String(Math.floor(startSeconds%60)).padStart(2,'0')}`;
+  superEventMusicStatus.textContent=`Starting event music at ${startLabel}...`;
+  superEventAudio.autoplay=false;
+  superEventAudio.muted=false;
+  superEventAudio.volume=1;
+  superEventVideo.onerror=()=>{
+    if(!activeSuperEvent)return;
+    superEventVideo.hidden=true;
+    superEventVideoPlaceholder.hidden=false;
+  };
+  superEventAudio.onerror=()=>{
+    if(!activeSuperEvent)return;
+    superEventMusicButton.disabled=true;
+    superEventMusicStatus.textContent=`Music unavailable. Add src/${activeSuperEvent.musicSrc}.`;
+  };
+  superEventOverlay.hidden=false;
+  superEventVideoSource.src=event.videoSrc;
+  superEventAudio.src=event.musicSrc;
+  superEventVideo.load();
+  superEventAudio.load();
+  const videoPlayback=superEventVideo.play();
+  if(videoPlayback&&typeof videoPlayback.catch==='function'){
+    videoPlayback.catch(error=>console.warn('Super-event video autoplay could not start.',error));
+  }
+  playSuperEventMusic();
+  $('super-event-continue').focus();
+}
+
+$('super-event-close').addEventListener('click',closeSuperEvent);
+$('super-event-continue').addEventListener('click',closeSuperEvent);
+superEventMusicButton.addEventListener('click',()=>{
+  playSuperEventMusic();
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!superEventOverlay.hidden)closeSuperEvent();
+});
+
 function postControlState(){
   const selectedNeighbors=sel?[...neighborsByRegion.get(sel)]:[];
+  const sovietCoreProgress=me==='ru'?getSovietCoreProgress():[];
+  const canReform=me==='ru'&&!sovietUnionFormed&&sovietCoreProgress.every(core=>core.complete);
   const selected=sel?{
     id:sel,
     name:R[sel].name,
-    homeName:N[home(sel)].name,
-    coreName:N[R[sel].core].name,
+    homeName:nationName(home(sel)),
+    coreName:nationName(R[sel].core),
     ownerId:owner[sel],
-    ownerName:N[owner[sel]].name,
+    ownerName:nationName(owner[sel]),
     canAnnex:owner[sel]!==me&&hasAdjacentTerritory(sel,me),
+    canAnnexNation:owner[sel]!==me,
+    annexNationRegionCount:regionIdsByOwner.get(owner[sel]).size,
     neighbors:selectedNeighbors.map(id=>({
       id,
-      name:R[id].name+(home(id)!==home(sel)?` (${N[home(id)].name})`:''),
-      ownerName:N[owner[id]].name,
+      name:R[id].name+(home(id)!==home(sel)?` (${nationName(home(id))})`:'' ),
+      ownerName:nationName(owner[id]),
       color:col(id)
     }))
   }:null;
   controlPanel.contentWindow.postMessage({
     type:'control-state',
     playerId:me,
-    playerName:N[me].name,
+    playerName:nationName(me),
     heldCount:regionIdsByOwner.get(me).size,
     totalRegions:ids.length,
+    sovietUnionFormed,
+    canReformSovietUnion:canReform,
+    sovietCoreProgress,
     selected
   },'*');
 }
@@ -195,11 +375,32 @@ window.addEventListener('message',event=>{
       console.error('Control panel requested an invalid annexation.');
       return;
     }
-    dirtyLabels.add(owner[sel]);dirtyLabels.add(me);
+    const formerOwner=owner[sel];
+    dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     setRegionOwner(sel,me);
     render({regionIds:[sel]});
+  }else if(action==='annex-nation'){
+    if(!sel||owner[sel]===me){
+      console.error('Control panel requested an invalid nation annexation.');
+      return;
+    }
+    const formerOwner=owner[sel];
+    const annexedRegions=[...regionIdsByOwner.get(formerOwner)];
+    dirtyLabels.add(formerOwner);dirtyLabels.add(me);
+    annexedRegions.forEach(id=>setRegionOwner(id,me));
+    render({regionIds:annexedRegions});
   }else if(action==='reset'){
     resetGame();
+  }else if(action==='reform-soviet-union'){
+    if(!canReformSovietUnion()){
+      console.error('Control panel requested an invalid Soviet Union reform.');
+      return;
+    }
+    sovietUnionFormed=true;
+    labelRecords.forEach(record=>{record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get('ru')]});
+    showSuperEvent(window.RS_SUPER_EVENT);
   }else{
     console.error(`Unknown control panel action "${action}".`);
   }
@@ -212,7 +413,7 @@ nationIds.forEach(id=>{
   const label=document.createElement('span');
   label.classList.add('map-label');
   label.dataset.id=id;
-  label.textContent=id==='ba'?'Bosnia':N[id].name;
+  label.textContent=id==='ba'?'Bosnia':nationName(id);
   labels.appendChild(label);
   labelRecords.push({id,label,area:0,point:null,baseFontSize:9});
 });
@@ -317,8 +518,13 @@ function resetGame(){
     owner[id]=initialOwner[id];
     regionIdsByOwner.get(owner[id]).add(id);
   });
-  labelRecords.forEach(record=>dirtyLabels.add(record.id));
+  sovietUnionFormed=false;
+  labelRecords.forEach(record=>{
+    record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id);
+    dirtyLabels.add(record.id);
+  });
   sel=null;
+  updateNationFlag();
   render();
 }
 
@@ -355,7 +561,7 @@ svg.addEventListener('pointermove',e=>{
     // Hiirikohdistuksen päällä oleva maa näytetään pienenä vihjeenä.
     const t=e.target.closest('.r');
     if(!t){tip.hidden=true;return}
-    const id=t.id;tip.textContent=R[id].name+(home(id)!==id?`, ${N[home(id)].name}`:'')+(owner[id]!==home(id)?` (held by ${N[owner[id]].name})`:'');
+    const id=t.id;tip.textContent=R[id].name+(home(id)!==id?`, ${nationName(home(id))}`:'')+(owner[id]!==home(id)?` (held by ${nationName(owner[id])})`:'');
     tip.style.left=e.clientX+14+'px';tip.style.top=e.clientY+14+'px';tip.hidden=false;return;
   }
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;

@@ -32,7 +32,7 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: fill;
 }
 
 #flag-image[hidden],
@@ -60,7 +60,7 @@ let currentRequest=0;
 window.addEventListener('message',event=>{
   if(event.source!==window.parent||!event.data||event.data.type!=='controlled-nation')return;
   const {flagTag,name}=event.data;
-  if(typeof flagTag!=='string'||!/^[a-z0-9]+$/i.test(flagTag)||typeof name!=='string'){
+  if(typeof flagTag!=='string'||!/^[a-z0-9_]+$/i.test(flagTag)||typeof name!=='string'){
     console.error('Invalid controlled nation flag data.');
     return;
   }
