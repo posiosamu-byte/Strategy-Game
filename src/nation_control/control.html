@@ -42,6 +42,7 @@
     body {
       width: 100%;
       height: 100%;
+      min-width: 310px;
       margin: 0;
     }
 
@@ -147,7 +148,8 @@
       border-top: 1px solid var(--edge);
     }
 
-    #russia-control-frame {
+    #russia-control-frame,
+    #german-control-frame {
       display: block;
       width: 100%;
       height: 440px;
@@ -189,6 +191,7 @@
         border-left: 0;
       }
     }
+>>>>>>> 2abf455b6a412d04364653fa110d39b5a4d2e1b4:src/nation_control/control.html
   </style>
 </head>
 <body>
@@ -215,6 +218,9 @@
     <section id="nation-controls" hidden aria-label="National decisions">
       <iframe id="russia-control-frame" src="rs_control.html" title="Russia national decisions"></iframe>
     </section>
+    <section id="german-controls" hidden aria-label="German national decisions">
+      <iframe id="german-control-frame" src="de.control.html" title="German national decisions"></iframe>
+    </section>
     <button id="reset" class="act" type="button" data-action="reset">Reset game</button>
   </main>
   <script>
@@ -225,6 +231,8 @@
     const control = document.getElementById('control');
     const nationControls = document.getElementById('nation-controls');
     const russiaControlFrame = document.getElementById('russia-control-frame');
+    const germanControls = document.getElementById('german-controls');
+    const germanControlFrame = document.getElementById('german-control-frame');
     const troopPanel = document.getElementById('troop-panel');
     const troopFrame = document.getElementById('troop-frame');
     const recruitPanel = document.getElementById('recruit-panel');
@@ -239,6 +247,16 @@
         formed: latestState.sovietUnionFormed,
         canReform: latestState.canReformSovietUnion,
         cores: latestState.sovietCoreProgress
+      }, '*');
+    }
+
+    function sendGermanControlState() {
+      if (!latestState || latestState.playerId !== 'de') return;
+      germanControlFrame.contentWindow.postMessage({
+        type: 'germany-control-state',
+        formed: latestState.germanReichFormed,
+        canReform: latestState.canReformGermanReich,
+        cores: latestState.germanCoreProgress
       }, '*');
     }
 
@@ -305,6 +323,8 @@
       sendTroopState();
       nationControls.hidden = state.playerId !== 'ru';
       if (!nationControls.hidden) sendRussiaControlState();
+      germanControls.hidden = state.playerId !== 'de';
+      if (!germanControls.hidden) sendGermanControlState();
       playerName.textContent = state.playerName;
       stat.textContent = `You hold ${state.heldCount} of ${state.totalRegions} regions.`;
       details.replaceChildren();
@@ -429,6 +449,22 @@
         render(event.data);
         return;
       }
+      if (event.source === window.parent && event.data && event.data.type === 'recruitment-result') {
+        recruitFrame.contentWindow.postMessage(event.data, '*');
+        return;
+      }
+      if (event.source === germanControlFrame.contentWindow && event.data && event.data.type === 'germany-control-ready') {
+        sendGermanControlState();
+        return;
+      }
+      if (event.source === germanControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || latestState.playerId !== 'de' || event.data.action !== 'reform-german-reich') {
+          console.error('German control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
       if (event.source !== russiaControlFrame.contentWindow || !event.data) return;
       if (event.data.type === 'russia-control-ready') {
         sendRussiaControlState();
@@ -444,6 +480,7 @@
     });
 
     russiaControlFrame.addEventListener('load', sendRussiaControlState);
+    germanControlFrame.addEventListener('load', sendGermanControlState);
     troopFrame.addEventListener('load', sendTroopState);
     window.parent.postMessage({ type: 'control-ready' }, '*');
   </script>

@@ -5,7 +5,7 @@ const AIR_UNITS = {
         AirDefence: 200,
         speed: 20,
         AirMaxHealth: 5000,
-        cost: 8000
+        money: 8000
     },
     Stealth_Fighter: {
         name: "Stealth Fighter",
@@ -13,7 +13,7 @@ const AIR_UNITS = {
         AirDefence: 500,
         speed: 25,
         AirMaxHealth: 6000,
-        cost: 12000
+        money: 12000
     },
     Bomber: {
         name: "Bomber",
@@ -21,7 +21,7 @@ const AIR_UNITS = {
         AirDefence: 100,
         speed: 15,
         AirMaxHealth: 10000,
-        cost: 2000
+        money: 2000
     },
     GroundAttack: {
         name: "Ground Attack Aircraft",
@@ -29,7 +29,7 @@ const AIR_UNITS = {
         AirDefence: 150,
         speed: 18,
         AirMaxHealth: 8000,
-        cost: 1000
+        money: 1000
     },
     Transport: {
         name: "Transport Aircraft",
@@ -37,6 +37,6 @@ const AIR_UNITS = {
         AirDefence: 50,
         speed: 10,
         AirMaxHealth: 5000,
-        cost: 500
+        money: 500
     }, 
 }

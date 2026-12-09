@@ -76,14 +76,27 @@
     } else {
       document.getElementById('unit-name').textContent = infantry.name;
       document.getElementById('unit-stats').textContent =
-        `Attack ${infantry.attack} · Defence ${infantry.defence} · Speed ${infantry.speed} · Health ${infantry.maxHealth} · Cost ${infantry.cost}`;
+        `Attack ${infantry.attack} · Defence ${infantry.defence} · Speed ${infantry.speed} · Health ${infantry.maxHealth} · Cost €${infantry.money}`;
       recruitButton.addEventListener('click', () => {
+        recruitButton.disabled = true;
         window.parent.postMessage({
           type: 'recruit-unit',
           stateId,
           unitId: 'infantry'
         }, '*');
         status.textContent = 'Recruitment request sent. Check the state troop panel.';
+      });
+      window.addEventListener('message', event => {
+        if (event.source !== window.parent || !event.data || event.data.type !== 'recruitment-result') return;
+        recruitButton.disabled = false;
+        if (event.data.success) {
+          status.textContent = `${infantry.name} recruited for €${event.data.cost}. Remaining money: €${event.data.balance}.`;
+        } else if (event.data.reason === 'insufficient-funds') {
+          status.textContent = `Not enough money. This unit costs €${event.data.cost}; you have €${event.data.balance}.`;
+        } else {
+          console.error('Recruitment failed with an unknown result.');
+          status.textContent = 'Recruitment failed.';
+        }
       });
     }
   </script>

@@ -56,6 +56,7 @@ html {
 
 body {
   height: 100%;
+  min-width: 1000px;
   margin: 0;
   background: var(--bg);
   color: var(--ink);
@@ -71,6 +72,7 @@ select {
   /* Kartta käyttää jäljellä olevan tilan ja tiedot ovat kiinteän levyisessä paneelissa. */
   display: grid;
   grid-template-columns: minmax(0, 1fr) 310px;
+  min-width: 1000px;
   height: 100%;
 }
 
@@ -212,16 +214,41 @@ select {
   pointer-events: none;
 }
 
-#nation-gui {
+#top-hud {
   position: absolute;
   top: 12px;
   left: 12px;
   z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+}
+
+#nation-gui {
+  position: static;
   width: 190px;
   height: 120px;
   border: 0;
   background: transparent;
   pointer-events: none;
+}
+
+#economy-gui {
+  width: 144px;
+  height: 68px;
+  margin-top: 2px;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+#time-gui {
+  width: 170px;
+  height: 72px;
+  margin-top: 2px;
+  border: 0;
+  background: transparent;
 }
 
 .map-label {
@@ -293,6 +320,8 @@ select {
   white-space: nowrap;
 }
 
+<<<<<<< HEAD
+=======
 #troop-interface[hidden] {
   display: none;
 }
@@ -467,12 +496,6 @@ select {
   cursor: not-allowed;
 }
 
-#super-event-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-}
-
 #super-event-continue {
   background: #5a4524;
 }
@@ -502,4 +525,9 @@ select {
     max-height: 42vh;
     border-top: 1px solid var(--edge);
   }
+
+  #top-hud {
+    flex-wrap: wrap;
+  }
 }
+>>>>>>> 2abf455b6a412d04364653fa110d39b5a4d2e1b4
