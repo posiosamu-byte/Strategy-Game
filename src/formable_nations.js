@@ -7,7 +7,7 @@ window.FORMABLE_NATIONS = Object.freeze({
   }),
   germanReich: Object.freeze({
     name: 'German Reich',
-    color: '#000000',
+    color: '#252525',
     flagTag: 'de_nzi',
     coreNations: Object.freeze(['de', 'at', 'pl', 'cz'])
   })
