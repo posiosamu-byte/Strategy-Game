@@ -34,6 +34,13 @@ const CONSTRUCTION_TYPES=Object.freeze({
   airport:{name:'Airport',scope:'city',cost:600000,days:30,monthlyIncome:3000,effect:'Enables fast troop movement between airports.',maxLevel:10},
   port:{name:'Port',scope:'city',cost:500000,days:25,monthlyIncome:5000,effect:'Enables fast troop movement between ports.',maxLevel:10}
 });
+const CONSTRUCTION_ICONS=Object.freeze({
+  factory:'factory.jpg.jpg',farm:'farm.jpg',development:'developement.jpg',
+  market:'market.jpg',mine:'mine.jpg',solar:'solarpowerplant.jpg',
+  barracks:'barracks.jpg',railway:'railway.jpg',nuclear:'nuclearpowerplant.jpg',
+  commercial:'Commercialdistrict.webp',bank:'bank,jpg.jpg',hospital:'hospital.jpg',
+  airport:'airport.jpg',port:'port.svg'
+});
 const isMapPreview=new URLSearchParams(window.location.search).get('preview')==='1';
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
@@ -77,6 +84,12 @@ function getNationFlagPath(nationId){
 }
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const troopLayer=$('troops-layer');
+const constructionLayer=$('construction-layer'),constructionOverlay=$('construction-interface');
+const constructionMarkers=new Map();
+const constructionPositions=new Map(),constructionPurchases=new Map();
+const CONSTRUCTION_MOVE_COST=500000;
+let activeConstruction=null,constructionReturnFocus=null;
+let pendingConstructionPlacement=null;
 const combatToast=$('combat-toast');
 const timeGui=$('time-gui');
 const lawsOverlay=$('laws-overlay'),lawsFrame=$('laws-frame');
@@ -820,6 +833,14 @@ function setRegionOwner(id,nextOwner){
   regionIdsByOwner.get(nextOwner).add(id);
   owner[id]=nextOwner;
   refreshAllBorders();
+  if(pendingConstructionPlacement&&pendingConstructionPlacement.regionId===id&&nextOwner!==me){
+    cancelConstructionPlacement();
+    reportConstructionResult(false,'Placement cancelled because you no longer control this territory.');
+  }
+  constructionMarkers.forEach(marker=>{
+    if(marker.dataset.region===id)syncConstructionMarker(id,marker.dataset.building,marker.dataset.cityId||null);
+  });
+  updateConstructionInterface();
 }
 function refreshAllBorders(){
   edges.forEach(({el,a,b})=>{
@@ -1035,8 +1056,9 @@ function getConstructionData(regionId){
 function reportConstructionResult(success,message){
   console[success?'info':'error'](message);
   controlPanel.contentWindow.postMessage({type:'construction-result',success,message},'*');
+  if(!success&&pendingConstructionPlacement)$('construction-placement-message').textContent=message;
 }
-function startConstruction(regionId,buildingId,cityId){
+function startConstruction(regionId,buildingId,cityId,position=null){
   const definition=CONSTRUCTION_TYPES[buildingId];
   if(!definition||!regions.has(regionId)||regionId!==sel||owner[regionId]!==me){
     reportConstructionResult(false,'Construction is only available in your selected territory.');
@@ -1067,33 +1089,63 @@ function startConstruction(regionId,buildingId,cityId){
     return;
   }
   const cost=definition.cost*(level+queued+1);
+  if(treasury.total(me)<cost){
+    reportConstructionResult(false,`Not enough money. ${definition.name} costs €${window.ECONOMY.formatMoney(cost)}.`);
+    return false;
+  }
+  const key=constructionMarkerKey(regionId,buildingId,cityId);
+  if(!constructionPositions.has(key)&&!position){
+    if(pendingConstructionPlacement){
+      reportConstructionResult(false,'Finish or cancel the current placement first.');
+      return false;
+    }
+    beginConstructionPlacement({mode:'build',regionId,buildingId,cityId});
+    reportConstructionResult(true,`Choose a location for ${definition.name} in ${R[regionId].name}.`);
+    return false;
+  }
   if(!treasury.spend(me,cost)){
     reportConstructionResult(false,`Not enough money. ${definition.name} costs €${window.ECONOMY.formatMoney(cost)}.`);
     return;
   }
 
+  if(position)constructionPositions.set(key,position);
   constructionQueue.push({
     id:nextConstructionId++,
     regionId,
     buildingId,
     cityId:city?city.id:null,
+    cost,
     remainingDays:definition.days,
     totalDays:definition.days
   });
+  syncConstructionMarker(regionId,buildingId,cityId);
   reportConstructionResult(true,`${definition.name} construction started (${definition.days} days).`);
   postEconomyState();
   postControlState();
+  return true;
 }
 function advanceConstruction(){
   for(let index=constructionQueue.length-1;index>=0;index--){
     const project=constructionQueue[index];
     project.remainingDays-=1;
-    if(project.remainingDays>0)continue;
+    if(project.remainingDays>0){
+      syncConstructionMarker(project.regionId,project.buildingId,project.cityId);
+      continue;
+    }
     const buildings=project.cityId
       ?cityBuildings.get(project.cityId)
       :regionBuildings.get(project.regionId);
     buildings[project.buildingId]+=1;
+    const key=constructionMarkerKey(project.regionId,project.buildingId,project.cityId);
+    if(!constructionPurchases.has(key))constructionPurchases.set(key,[]);
+    constructionPurchases.get(key).push({id:project.id,cost:project.cost});
+    constructionPurchases.get(key).sort((a,b)=>a.id-b.id);
     constructionQueue.splice(index,1);
+    syncConstructionMarker(project.regionId,project.buildingId,project.cityId);
+    if(activeConstruction&&activeConstruction.regionId===project.regionId
+      &&activeConstruction.buildingId===project.buildingId&&activeConstruction.cityId===project.cityId){
+      $('construction-notice').textContent=`${CONSTRUCTION_TYPES[project.buildingId].name} upgrade completed.`;
+    }
     reportConstructionResult(true,`${CONSTRUCTION_TYPES[project.buildingId].name} completed.`);
   }
 }
@@ -1106,6 +1158,12 @@ function resetConstruction(){
   });
   constructionQueue.length=0;
   nextConstructionId=1;
+  cancelConstructionPlacement();
+  constructionPositions.clear();
+  constructionPurchases.clear();
+  constructionMarkers.forEach(marker=>marker.remove());
+  constructionMarkers.clear();
+  closeConstructionInterface();
 }
 initializeTroopGarrisons();
 const nationGui=$('nation-gui');
@@ -1114,6 +1172,7 @@ const controlPanel=$('control-panel');
 function postEconomyState(){
   postTimeState();
   postLawsState();
+  updateConstructionInterface();
 }
 
 function updateNationFlag(){
@@ -1187,6 +1246,7 @@ window.addEventListener('message',event=>{
   }
   postLawsState();
   postTimeState();
+  updateConstructionInterface();
 });
 GameTime.onDay(date=>{
   const hasConstruction=constructionQueue.length>0;
@@ -1923,6 +1983,233 @@ function renderTroopMarkers(){
   });
 }
 
+const constructionMarkerKey=(regionId,buildingId,cityId)=>JSON.stringify([regionId,buildingId,cityId]);
+function getConstructionLocation(regionId,cityId){
+  if(!cityId)return R[regionId].name;
+  const city=cityById.get(cityId).city,region=R[regionId].name;
+  return city===region?`${city} (city)`:`${city}, ${region}`;
+}
+
+function updateConstructionMarkerSizes(){
+  if(!constructionMarkers.size)return;
+  const matrix=svg.getScreenCTM();
+  if(!matrix||!matrix.a)return;
+  const scale=1/Math.abs(matrix.a);
+  const zoomProgress=Math.max(0,Math.min(1,1-vb.w/getMaxViewWidth()));
+  const markerScale=1+1.1*zoomProgress;
+  constructionMarkers.forEach((marker,key)=>{
+    const {x,y}=constructionPositions.get(key);
+    marker.setAttribute('transform',`translate(${x} ${y}) scale(${scale*markerScale})`);
+  });
+}
+
+function getConstructionProjects(regionId,buildingId,cityId){
+  return constructionQueue.filter(project=>project.regionId===regionId
+    &&project.buildingId===buildingId&&project.cityId===cityId);
+}
+
+function syncConstructionMarker(regionId,buildingId,cityId=null){
+  const option=getConstructionOption(regionId,buildingId,cityId);
+  const key=constructionMarkerKey(regionId,buildingId,cityId);
+  const projects=getConstructionProjects(regionId,buildingId,cityId);
+  let marker=constructionMarkers.get(key);
+  if((!option.level&&!projects.length)||isMapPreview){
+    if(marker)marker.remove();
+    constructionMarkers.delete(key);
+    updateConstructionMarkerSizes();
+    return;
+  }
+  if(!marker){
+    marker=document.createElementNS(svgNamespace,'g');
+    marker.classList.add('construction-marker');
+    marker.dataset.region=regionId;
+    marker.dataset.building=buildingId;
+    if(cityId)marker.dataset.cityId=cityId;
+    marker.setAttribute('role','button');
+    marker.setAttribute('tabindex','0');
+    const title=document.createElementNS(svgNamespace,'title');
+    const tile=document.createElementNS(svgNamespace,'rect');
+    tile.setAttribute('x','-10');
+    tile.setAttribute('y','-10');
+    tile.setAttribute('width','20');
+    tile.setAttribute('height','20');
+    tile.setAttribute('rx','3');
+    const image=document.createElementNS(svgNamespace,'image');
+    image.setAttribute('x','-8');
+    image.setAttribute('y','-8');
+    image.setAttribute('width','16');
+    image.setAttribute('height','16');
+    image.setAttribute('href',`../construction icons/${CONSTRUCTION_ICONS[buildingId]}`);
+    const count=document.createElementNS(svgNamespace,'text');
+    count.classList.add('construction-count');
+    count.setAttribute('x','7');
+    count.setAttribute('y','-7');
+    const progress=document.createElementNS(svgNamespace,'text');
+    progress.classList.add('construction-progress');
+    progress.setAttribute('x','12');
+    progress.setAttribute('y','3');
+    marker.append(title,tile,image,count,progress);
+    constructionLayer.appendChild(marker);
+    constructionMarkers.set(key,marker);
+  }
+  const location=getConstructionLocation(regionId,cityId);
+  const percent=projects.length?Math.max(...projects.map(project=>
+    Math.floor(100*(project.totalDays-project.remainingDays)/project.totalDays))):null;
+  const label=`${option.name} level ${option.level} in ${location}, owned by ${nationName(owner[regionId])}`
+    +(percent===null?'':`, construction ${percent}% complete`);
+  marker.setAttribute('aria-label',label);
+  marker.querySelector('title').textContent=label;
+  marker.querySelector('.construction-count').textContent=`×${option.level}`;
+  marker.querySelector('.construction-progress').textContent=percent===null?'':`${percent}%`;
+  updateConstructionMarkerSizes();
+}
+
+function beginConstructionPlacement(placement){
+  pendingConstructionPlacement=placement;
+  if(troopMoveSelection){
+    troopMoveSelection=null;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }
+  svg.classList.add('placing-construction');
+  $('construction-placement').hidden=false;
+  $('construction-placement-message').textContent=`Click a location in ${R[placement.regionId].name} for ${CONSTRUCTION_TYPES[placement.buildingId].name}.`;
+  $('construction-placement-cancel').focus();
+}
+
+function cancelConstructionPlacement(notify=false){
+  const wasPending=Boolean(pendingConstructionPlacement);
+  pendingConstructionPlacement=null;
+  svg.classList.remove('placing-construction');
+  $('construction-placement').hidden=true;
+  if(notify&&wasPending)reportConstructionResult(true,'Placement cancelled. No money was spent.');
+}
+
+function finishConstructionPlacement(point){
+  const placement=pendingConstructionPlacement;
+  if(!placement)return;
+  const {mode,regionId,buildingId,cityId}=placement;
+  if(owner[regionId]!==me){
+    reportConstructionResult(false,'You no longer control this territory.');
+    cancelConstructionPlacement();
+    return;
+  }
+  if(!regions.get(regionId).isPointInFill(point)){
+    $('construction-placement-message').textContent=`Choose a location inside ${R[regionId].name}, or cancel.`;
+    return;
+  }
+  const position={x:point.x,y:point.y};
+  if(mode==='build'){
+    if(sel!==regionId||selectedCityId!==cityId)select(regionId,cityId);
+    if(!startConstruction(regionId,buildingId,cityId,position))return;
+  }else{
+    const key=constructionMarkerKey(regionId,buildingId,cityId);
+    if(!constructionPositions.has(key)){
+      reportConstructionResult(false,'This building no longer exists.');
+      cancelConstructionPlacement();
+      return;
+    }
+    if(!treasury.spend(me,CONSTRUCTION_MOVE_COST)){
+      reportConstructionResult(false,'Not enough money to move this building (€500k).');
+      return;
+    }
+    constructionPositions.set(key,position);
+    syncConstructionMarker(regionId,buildingId,cityId);
+    reportConstructionResult(true,`${CONSTRUCTION_TYPES[buildingId].name} moved for €500k.`);
+    postEconomyState();
+    postControlState();
+  }
+  cancelConstructionPlacement();
+}
+
+function sellConstructionLevel(){
+  if(!activeConstruction)return;
+  const {regionId,buildingId,cityId}=activeConstruction;
+  const option=getConstructionOption(regionId,buildingId,cityId);
+  const key=constructionMarkerKey(regionId,buildingId,cityId);
+  const purchases=constructionPurchases.get(key);
+  if(owner[regionId]!==me||!option.level||!purchases||!purchases.length){
+    const message='Cannot sell this building: ownership or purchase records have changed.';
+    reportConstructionResult(false,message);
+    $('construction-notice').textContent=message;
+    updateConstructionInterface();
+    return;
+  }
+  const refund=Math.floor(purchases[purchases.length-1].cost*0.4);
+  treasury.credit(new Map([[cityId||`region:${regionId}`,refund]]));
+  purchases.pop();
+  if(!purchases.length)constructionPurchases.delete(key);
+  const buildings=cityId?cityBuildings.get(cityId):regionBuildings.get(regionId);
+  buildings[buildingId]-=1;
+  if(!buildings[buildingId]&&!getConstructionProjects(regionId,buildingId,cityId).length){
+    constructionPositions.delete(key);
+  }
+  syncConstructionMarker(regionId,buildingId,cityId);
+  const message=`Sold one ${option.name} level for €${window.ECONOMY.formatMoney(refund)}.`;
+  reportConstructionResult(true,message);
+  if(constructionMarkers.has(key))$('construction-notice').textContent=message;
+  else closeConstructionInterface();
+  postEconomyState();
+  postControlState();
+}
+
+function updateConstructionInterface(){
+  if(!activeConstruction)return;
+  const {regionId,buildingId,cityId}=activeConstruction;
+  const option=getConstructionOption(regionId,buildingId,cityId);
+  const controlled=owner[regionId]===me;
+  const development=regionBuildings.get(regionId).development*10;
+  const penalty=CONSCRIPTION_LEVELS.get(controlled?laws.conscription:3);
+  const base=option.level*option.monthlyIncome;
+  const estimated=Math.round(base*(1+development/100)*(1-penalty/100));
+  const money=value=>`€${value.toLocaleString('en-US')}`;
+  const projects=getConstructionProjects(regionId,buildingId,cityId);
+  const location=getConstructionLocation(regionId,cityId);
+  $('construction-title').textContent=option.name;
+  $('construction-location').textContent=`${location} · ${nationName(owner[regionId])}`;
+  $('construction-effect').textContent=option.effect;
+  $('construction-level').textContent=`${option.level} / ${option.maxLevel}`;
+  $('construction-base-income').textContent=`${money(base)} / month`;
+  $('construction-adjusted-income').textContent=`≈${money(estimated)} / month`;
+  $('construction-modifiers').textContent=`+${development}% / −${penalty}%`;
+  $('construction-treasury').textContent=controlled?money(treasury.total(me)):'Not controlled';
+  $('construction-projects').textContent=projects.length
+    ?`Upgrades in progress: ${projects.map(project=>`${project.remainingDays} days left`).join(', ')}`
+    :'No upgrades in progress.';
+  const upgrade=$('construction-upgrade');
+  upgrade.disabled=!controlled||option.disabled||treasury.total(me)<option.cost;
+  upgrade.textContent=option.disabled?'Maximum level reached'
+    :`Upgrade for ${money(option.cost)} (${option.days} days)`;
+  const purchases=constructionPurchases.get(constructionMarkerKey(regionId,buildingId,cityId));
+  const sell=$('construction-sell');
+  sell.disabled=!controlled||!option.level||!purchases||!purchases.length;
+  sell.textContent=purchases&&purchases.length
+    ?`Sell one level · ${money(Math.floor(purchases[purchases.length-1].cost*0.4))}`
+    :'Sell one level';
+  $('construction-move').disabled=!controlled||treasury.total(me)<CONSTRUCTION_MOVE_COST;
+  $('construction-availability').textContent=!controlled?'You can only upgrade buildings in your territory.'
+    :option.disabled?'':treasury.total(me)<option.cost?'Not enough money for the next upgrade.':'';
+}
+
+function openConstructionInterface(regionId,buildingId,cityId=null){
+  if(!regions.has(regionId))return;
+  const marker=constructionMarkers.get(constructionMarkerKey(regionId,buildingId,cityId));
+  if(!marker)return;
+  constructionReturnFocus=marker;
+  activeConstruction={regionId,buildingId,cityId};
+  select(regionId,cityId);
+  $('construction-notice').textContent='';
+  updateConstructionInterface();
+  constructionOverlay.hidden=false;
+  $('construction-close').focus();
+}
+
+function closeConstructionInterface(){
+  constructionOverlay.hidden=true;
+  activeConstruction=null;
+  if(constructionReturnFocus&&constructionReturnFocus.isConnected)constructionReturnFocus.focus();
+  constructionReturnFocus=null;
+}
+
 function postTroopInterfaceState(){
   if(!activeTroopRegion)return;
   const troops=troopsByRegion.get(activeTroopRegion);
@@ -2107,6 +2394,32 @@ updateNationFlag();
 
 // ---- Zoomaus, panorointi ja kartalla klikkaaminen ----
 const vb={x:0,y:0,w:MAPW,h:MAPH};
+function getMapAspect(){
+  const {width,height}=svg.getBoundingClientRect();
+  return width>0&&height>0?width/height:MAPW/MAPH;
+}
+function getMaxViewWidth(aspect=getMapAspect()){
+  return Math.min(MAPW,MAPH*aspect);
+}
+function resetMapView(){
+  const aspect=getMapAspect();
+  vb.w=getMaxViewWidth(aspect);
+  vb.h=vb.w/aspect;
+  vb.x=(MAPW-vb.w)/2;
+  vb.y=(MAPH-vb.h)/2;
+  apply();
+}
+function resizeMapView(){
+  const centerX=vb.x+vb.w/2,centerY=vb.y+vb.h/2;
+  const wasFullyZoomedOut=Math.abs(vb.w-getMaxViewWidth(vb.w/vb.h))<0.001;
+  const aspect=getMapAspect();
+  const maxWidth=getMaxViewWidth(aspect);
+  vb.w=wasFullyZoomedOut?maxWidth:Math.min(vb.w,maxWidth);
+  vb.h=vb.w/aspect;
+  vb.x=centerX-vb.w/2;
+  vb.y=centerY-vb.h/2;
+  apply();
+}
 // Muuttaa SVG:n näkyvää aluetta (viewBox).
 const apply=()=>{
   vb.x=Math.max(0,Math.min(MAPW-vb.w,vb.x));
@@ -2115,6 +2428,7 @@ const apply=()=>{
   cityLayer.classList.toggle('labels-visible',vb.w<=650);
   cityLayer.classList.toggle('minor-cities-visible',vb.w<=500);
   updateCityLabelSizes();
+  updateConstructionMarkerSizes();
   layoutLabels();
 };
 function updatePreviewCountry(countryId){
@@ -2159,13 +2473,14 @@ function updatePreviewCountry(countryId){
 }
 function zoom(f,cx,cy){
   const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
-  const nw=Math.min(MAPW,Math.max(MIN_MAP_ZOOM_WIDTH,vb.w*f));f=nw/vb.w;
+  const maxWidth=getMaxViewWidth();
+  const nw=Math.min(maxWidth,Math.max(Math.min(MIN_MAP_ZOOM_WIDTH,maxWidth),vb.w*f));f=nw/vb.w;
   vb.x=p.x-(p.x-vb.x)*f;vb.y=p.y-(p.y-vb.y)*f;vb.w=nw;vb.h*=f;apply();
 }
 svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
 document.querySelectorAll('#zoom button').forEach(b=>b.onclick=()=>{
   const z=+b.dataset.z,r=svg.getBoundingClientRect();
-  if(!z){Object.assign(vb,{x:0,y:0,w:MAPW,h:MAPH});apply()}else zoom(z,r.left+r.width/2,r.top+r.height/2)});
+  if(!z)resetMapView();else zoom(z,r.left+r.width/2,r.top+r.height/2)});
 
 // P tallentaa jokaisen aktiivisen hiiren tai sormen koordinaatit.
 const P=new Map();let moved=0,last=0;
@@ -2205,19 +2520,28 @@ svg.addEventListener('pointermove',e=>{
 const up=e=>{
   if(!P.has(e.pointerId))return;
   if(P.size===1&&moved<=6&&e.type==='pointerup'){
+    if(pendingConstructionPlacement){
+      const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      finishConstructionPlacement(point);
+      P.delete(e.pointerId);
+      return;
+    }
     const cityTarget=e.target.closest('.city-dot,.city-label');
     const marker=e.target.closest('.troop-marker');
+    const construction=e.target.closest('.construction-marker');
     const t=e.target.closest('.r');
     if(troopMoveSelection){
       const destinationId=cityTarget
         ?cityById.get(cityTarget.dataset.cityId).regionId
-        :marker?marker.dataset.region:t&&t.id;
+        :marker?marker.dataset.region:construction?construction.dataset.region:t&&t.id;
       if(destinationId)moveSelectedTroop(destinationId);
     }else if(cityTarget){
       const city=cityById.get(cityTarget.dataset.cityId);
       if(city)select(city.regionId,city.id);
     }else if(marker){
       openTroopInterface(marker.dataset.region);
+    }else if(construction){
+      openConstructionInterface(construction.dataset.region,construction.dataset.building,construction.dataset.cityId||null);
     }else if(t)select(t.id);else{
       const previous=sel;
       sel=null;
@@ -2230,6 +2554,7 @@ const up=e=>{
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('pointerleave',()=>{tip.hidden=true;setHoveredRegion(null)});
 svg.addEventListener('keydown',event=>{
+  if(pendingConstructionPlacement)return;
   const city=event.target.closest('.city-dot,.city-label');
   if(city&&(event.key==='Enter'||event.key===' ')){
     event.preventDefault();
@@ -2241,6 +2566,67 @@ svg.addEventListener('keydown',event=>{
   if(marker&&(event.key==='Enter'||event.key===' ')){
     event.preventDefault();
     openTroopInterface(marker.dataset.region);
+    return;
+  }
+  const construction=event.target.closest('.construction-marker');
+  if(construction&&(event.key==='Enter'||event.key===' ')){
+    event.preventDefault();
+    if(troopMoveSelection)moveSelectedTroop(construction.dataset.region);
+    else openConstructionInterface(construction.dataset.region,construction.dataset.building,construction.dataset.cityId||null);
+  }
+});
+$('construction-upgrade').addEventListener('click',()=>{
+  if(!activeConstruction)return;
+  const {regionId,buildingId,cityId}=activeConstruction;
+  if(owner[regionId]===me&&(sel!==regionId||selectedCityId!==cityId))select(regionId,cityId);
+  const success=startConstruction(regionId,buildingId,cityId);
+  $('construction-notice').textContent=success?`${CONSTRUCTION_TYPES[buildingId].name} upgrade started.`
+    :'Unable to start the upgrade. Check ownership, level and available money.';
+  updateConstructionInterface();
+});
+$('construction-close').addEventListener('click',closeConstructionInterface);
+$('construction-sell').addEventListener('click',sellConstructionLevel);
+$('construction-move').addEventListener('click',()=>{
+  if(!activeConstruction)return;
+  const {regionId,buildingId,cityId}=activeConstruction;
+  if(owner[regionId]!==me||treasury.total(me)<CONSTRUCTION_MOVE_COST){
+    $('construction-notice').textContent='You must control this building and have €500k to move it.';
+    console.error('Cannot move construction: ownership or available money changed.');
+    updateConstructionInterface();
+    return;
+  }
+  if(pendingConstructionPlacement){
+    $('construction-notice').textContent='Finish or cancel the current placement first.';
+    console.error('Cannot move construction while another placement is pending.');
+    return;
+  }
+  closeConstructionInterface();
+  beginConstructionPlacement({mode:'move',regionId,buildingId,cityId});
+});
+$('construction-placement-cancel').addEventListener('click',()=>cancelConstructionPlacement(true));
+constructionOverlay.addEventListener('click',event=>{
+  if(event.target===constructionOverlay)closeConstructionInterface();
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&pendingConstructionPlacement){
+    event.preventDefault();
+    cancelConstructionPlacement(true);
+    return;
+  }
+  if(constructionOverlay.hidden)return;
+  if(event.key==='Escape'){
+    event.preventDefault();
+    closeConstructionInterface();
+  }else if(event.key==='Tab'){
+    const buttons=['construction-close','construction-upgrade','construction-sell','construction-move']
+      .map($).filter(button=>!button.disabled);
+    if(event.shiftKey&&document.activeElement===buttons[0]){
+      event.preventDefault();
+      buttons[buttons.length-1].focus();
+    }else if(!event.shiftKey&&document.activeElement===buttons[buttons.length-1]){
+      event.preventDefault();
+      buttons[0].focus();
+    }
   }
 });
 troopInterfaceFrame.addEventListener('load',postTroopInterfaceState);
@@ -2265,7 +2651,7 @@ if(isMapPreview){
     updatePreviewCountry(message.country);
     render();
   });
-}
+}else resetMapView();
 render();
 
 
@@ -2322,8 +2708,5 @@ svg.addEventListener('pointerup',event=>{
 },true);
 // === VÄLIAIKAISEN KOORDINAATTITYÖKALUN LOPPU ===
 
-window.addEventListener('resize',()=>{
-  updateCityLabelSizes();
-  layoutLabels();
-});
+window.addEventListener('resize',resizeMapView);
 render();

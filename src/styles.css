@@ -186,6 +186,56 @@ select {
   pointer-events: all;
 }
 
+.construction-marker {
+  cursor: pointer;
+  outline: none;
+  pointer-events: none;
+}
+
+.construction-marker rect {
+  fill: #fff;
+  stroke: #1d2330;
+  stroke-width: 1.5;
+  pointer-events: all;
+}
+
+.construction-marker:focus rect {
+  stroke: #ffe66d;
+  stroke-width: 2;
+}
+
+.construction-marker image,
+.construction-marker text {
+  pointer-events: none;
+}
+
+.construction-marker text {
+  fill: #1d2330;
+  stroke: #fff;
+  stroke-width: 2px;
+  paint-order: stroke;
+  font: 700 7px system-ui, sans-serif;
+}
+
+#construction-placement[hidden] { display: none; }
+#construction-placement {
+  position: absolute;
+  z-index: 4;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+#construction-placement-cancel { cursor: pointer; }
+#map.placing-construction { cursor: crosshair; }
+
 .troop-marker:focus rect {
   stroke: #ffe66d;
   stroke-width: 2;
@@ -451,6 +501,57 @@ select {
 #troop-interface[hidden] {
   display: none;
 }
+
+#construction-interface[hidden] {
+  display: none;
+}
+
+#construction-interface {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 8, 12, .72);
+}
+
+#construction-interface-card {
+  width: min(460px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+#construction-interface-card h2 { margin: 0 0 8px; }
+#construction-interface-card dl { margin: 16px 0; }
+#construction-interface-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--edge);
+}
+#construction-interface-card dd { margin: 0; text-align: right; }
+#construction-close { float: right; }
+#construction-close, #construction-upgrade, #construction-sell, #construction-move {
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--btn);
+  color: var(--btnink);
+  cursor: pointer;
+  font: inherit;
+}
+#construction-upgrade:disabled, #construction-sell:disabled, #construction-move:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+#construction-notice { min-height: 1.5em; }
 
 #laws-overlay[hidden] {
   display: none;
