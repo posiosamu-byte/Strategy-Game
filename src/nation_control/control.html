@@ -648,7 +648,7 @@
         warJustification.hidden = true;
         const tabs = document.createElement('div');
         tabs.className = 'management-tabs';
-        [['overview', 'Overview'], ['construction', 'Construction']].forEach(([tab, label]) => {
+        [['overview', 'Overview'], ['military', 'Military'], ['construction', 'Construction']].forEach(([tab, label]) => {
           const button = document.createElement('button');
           button.className = 'act';
           button.type = 'button';
@@ -661,6 +661,30 @@
         details.appendChild(tabs);
         if (activeTab === 'construction') {
           renderConstruction(details, selected.construction);
+        } else if (activeTab === 'military') {
+          addParagraph(details, 'National military management.', 'mute');
+          const military = state.military || {totalUnits:0,selectedUnits:0};
+          addParagraph(details, `Units in the nation: ${military.totalUnits}`);
+          addParagraph(details, `Selected units: ${military.selectedUnits}`);
+          const selectAllButton = document.createElement('button');
+          selectAllButton.className = 'act';
+          selectAllButton.type = 'button';
+          selectAllButton.dataset.action = 'select-all-units';
+          selectAllButton.textContent = 'Select all units';
+          selectAllButton.disabled = military.totalUnits === 0;
+          details.appendChild(selectAllButton);
+          const militaryActions = document.createElement('div');
+          militaryActions.className = 'management-tabs';
+          [['merge-selected-units', 'Merge selected'], ['move-selected-units', 'Move selected']].forEach(([action, label]) => {
+            const button = document.createElement('button');
+            button.className = 'act';
+            button.type = 'button';
+            button.dataset.action = action;
+            button.textContent = label;
+            button.disabled = military.selectedUnits === 0;
+            militaryActions.appendChild(button);
+          });
+          details.appendChild(militaryActions);
         } else {
           addParagraph(details, 'This territory is under your management.', 'mute');
           const recruitButton = document.createElement('button');
