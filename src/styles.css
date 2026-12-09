@@ -258,6 +258,12 @@ select {
   stroke-width: 2.5;
 }
 
+.troop-marker.selected .troop-tile {
+  stroke: #35a7ff;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 3px #35a7ff);
+}
+
 .troop-marker.battling .troop-tile {
   stroke: #ef4444;
   stroke-width: 2.5;
