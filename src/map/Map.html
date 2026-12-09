@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="../styles.css">
 </head>
 <body>
 <div id="app">
@@ -5008,16 +5008,16 @@
 <g id="cities"></g>
 </svg>
 <div id="labels" aria-hidden="true"></div>
-<iframe id="nation-gui" src="nation_gui.html" title="Controlled nation flag"></iframe>
+<iframe id="nation-gui" src="../nation_control/nation_gui.html" title="Controlled nation flag"></iframe>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
-<iframe id="control-panel" src="control.html" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/control.html" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="troop-interface" hidden>
   <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
     <button id="troop-interface-close" type="button">Close</button>
-    <iframe id="troop-interface-frame" src="troops/troopinterface.html" title="Manage units in selected state"></iframe>
+    <iframe id="troop-interface-frame" src="../troops/troopinterface.html" title="Manage units in selected state"></iframe>
   </section>
 </div>
 <div id="super-event" hidden>
@@ -5050,8 +5050,8 @@
 </div>
 <script src="cities.js" defer></script>
 <script src="country.js" defer></script>
-<script src="troops/troops.js" defer></script>
-<script src="news/rs_event.js" defer></script>
-<script src="app.js" defer></script>
+<script src="../troops/troops.js" defer></script>
+<script src="../news/rs_event.js" defer></script>
+<script src="../app.js" defer></script>
 </body>
 </html>

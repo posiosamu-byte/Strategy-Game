@@ -598,7 +598,7 @@ function renderTroopMarkers(){
       image.setAttribute('y','-7');
       image.setAttribute('width','14');
       image.setAttribute('height','14');
-      image.setAttribute('href',`troops/unit_sprite/${type}.png`);
+      image.setAttribute('href',`../troops/unit_sprite/${type}.png`);
       image.setAttribute('preserveAspectRatio','xMidYMid meet');
       marker.append(title,hitArea,tile,image);
       if(count>1){

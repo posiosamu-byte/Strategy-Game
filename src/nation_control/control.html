@@ -203,7 +203,7 @@
       <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
     </section>
     <section id="troop-panel" hidden aria-label="Troops stationed in this state">
-      <iframe id="troop-frame" class="unit-frame" src="troops/troop.html" title="Troops stationed in selected state"></iframe>
+      <iframe id="troop-frame" class="unit-frame" src="../troops/troop.html" title="Troops stationed in selected state"></iframe>
     </section>
     <section id="recruit-panel" hidden aria-label="Recruit units">
       <header>
@@ -213,7 +213,7 @@
       <iframe id="recruit-frame" class="unit-frame" title="Recruit units in selected state"></iframe>
     </section>
     <section id="nation-controls" hidden aria-label="National decisions">
-      <iframe id="russia-control-frame" src="nation_control/rs_control.html" title="Russia national decisions"></iframe>
+      <iframe id="russia-control-frame" src="rs_control.html" title="Russia national decisions"></iframe>
     </section>
     <button id="reset" class="act" type="button" data-action="reset">Reset game</button>
   </main>
@@ -368,7 +368,7 @@
         recruitingStateId = latestState.selected.id;
         recruitPanel.hidden = false;
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
-          recruitFrame.src = `troops/recruit.html?state=${encodeURIComponent(recruitingStateId)}`;
+          recruitFrame.src = `../troops/recruit.html?state=${encodeURIComponent(recruitingStateId)}`;
         }
         return;
       }
