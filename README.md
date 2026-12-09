@@ -12,23 +12,6 @@ Then open [http://localhost:8082](http://localhost:8082). The root page opens th
 nation-selection menu; choose a nation and select **Start campaign** to load the
 map.
 
-## Construction
-
-Select an owned state or city and open **Construction**. Buildings cost money
-up front and finish after the listed number of game days. A state's
-development bonus also increases its building income.
-
-- **Nuclear power plant** (state): €2,500 and 45 days for the first level;
-  adds €350 monthly income per level, up to three levels.
-- **Commercial district** (city): €700 and 20 days for the first level;
-  adds €125 monthly income per level, up to five levels.
-- **Hospital** (city): €900 and 25 days for the first level; reduces the
-  city's expected daily deaths by 5% per level, up to five levels.
-
-The cost of each further level increases by the first-level cost. Buildings
-remain in their state or city when its ownership changes and are cleared on
-game reset.
-
 ## Adding a formable nation, decision, and event
 
 1. Add the nation’s name, color, flag tag, and core nation IDs to

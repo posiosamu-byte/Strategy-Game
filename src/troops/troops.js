@@ -2,50 +2,75 @@ const GROUND_UNITS = {
     infantry: {
         name: "Infantry",
         attack: 100,
-        defence: 80,
+        defence: 110,
         speed: 4,
-        maxHealth: 5000,
-        money: 200
+        maxHealth: 1200,
+        money: 1000,
+        upkeep: 40,
+        manpower: 10000,
+        sprite: "infantry.png",
+        role: "Versatile and economical front-line infantry."
     },
-    Motorized: {
+    motorized: {
         name: "Motorized Infantry",
-        attack: 120,
-        defence: 90,
+        attack: 125,
+        defence: 85,
         speed: 8,
-        maxHealth: 4000,
-        money: 400
+        maxHealth: 1000,
+        money: 1750,
+        upkeep: 96,
+        manpower: 10000,
+        sprite: "infantry.png",
+        role: "Fast infantry suited to reinforcing distant fronts."
     },
     tank: {
         name: "Tank",
-        attack: 240,
-        defence: 180,
+        attack: 250,
+        defence: 210,
         speed: 8,
-        maxHealth: 4000,
-        money: 600
+        maxHealth: 1600,
+        money: 3000,
+        upkeep: 200,
+        manpower: 5000,
+        sprite: "infantry.png",
+        role: "Armored breakthrough unit with high attack and defense."
     },
     artillery: {
         name: "Artillery",
-        attack: 400,
-        defence: 40,
+        attack: 320,
+        defence: 45,
         speed: 3,
-        maxHealth: 2900,
-        money: 450
+        maxHealth: 700,
+        money: 2250,
+        upkeep: 120,
+        manpower: 5000,
+        sprite: "infantry.png",
+        role: "Powerful but fragile fire support."
     },
     spa: {
         name: "Self-Propelled Artillery",
-        attack: 400,
-        defence: 50,
+        attack: 280,
+        defence: 80,
         speed: 5,
-        maxHealth: 3000,
-        money: 500
+        maxHealth: 1050,
+        money: 2750,
+        upkeep: 160,
+        manpower: 6000,
+        sprite: "infantry.png",
+        role: "Mobile artillery with better protection than towed guns."
     },
-    AA: {
+    aa: {
         name: "Anti-Aircraft",
-        AirAttack: 200,
-        defence: 100,
+        attack: 45,
+        airAttack: 200,
+        defence: 70,
         speed: 5,
-        maxHealth: 1000,
-        money: 300
+        maxHealth: 650,
+        money: 1500,
+        upkeep: 80,
+        manpower: 5000,
+        sprite: "infantry.png",
+        role: "Specialist air defense with limited ground combat ability."
     }
 };
 

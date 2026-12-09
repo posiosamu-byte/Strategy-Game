@@ -26,6 +26,7 @@ body {
   border: 2px solid #26313b;
   border-radius: 4px;
   background: #17202a;
+  cursor: pointer;
 }
 
 #flag-image {
@@ -48,7 +49,7 @@ body {
 </style>
 </head>
 <body>
-<div id="flag-frame">
+<div id="flag-frame" role="button" tabindex="0" aria-label="Open national laws">
 <img id="flag-image" alt="" hidden>
 <span id="flag-placeholder" aria-hidden="true">?</span>
 </div>
@@ -56,6 +57,13 @@ body {
 const flagImage=document.getElementById('flag-image');
 const flagPlaceholder=document.getElementById('flag-placeholder');
 let currentRequest=0;
+const flagFrame=document.getElementById('flag-frame');
+flagFrame.addEventListener('click',()=>window.parent.postMessage({type:'open-laws'},'*'));
+flagFrame.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'&&event.key!==' ')return;
+  event.preventDefault();
+  window.parent.postMessage({type:'open-laws'},'*');
+});
 
 window.addEventListener('message',event=>{
   if(event.source!==window.parent||!event.data||event.data.type!=='controlled-nation')return;

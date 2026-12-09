@@ -7,7 +7,7 @@
     * { box-sizing: border-box; }
   html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent;
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-    #time-panel { display: flex; width: 100%; min-height: 72px; align-items: center;
+    #time-panel { display: flex; width: 100%; min-height: 90px; align-items: center;
       gap: 12px; padding: 8px 10px; border: 2px solid #26313b;
       border-radius: 4px; background: #17202a; color: #fff2d2; }
     #date-section { display: flex; min-width: 124px; flex-direction: column; gap: 6px; }
@@ -21,6 +21,10 @@
     #money-total { display: flex; align-items: baseline; gap: 5px; margin: 0;
       font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
     #money-value { white-space: nowrap; }
+    #monthly-economy { display: flex; flex-wrap: wrap; gap: 3px 6px; margin: 0;
+      color: #aeb8c2; font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    #monthly-net { color: #9ee6a0; font-weight: 700; }
+    #monthly-net.negative { color: #ff9b94; }
     #population-panel { display: flex; min-width: 146px; flex-direction: column; gap: 3px;
       padding-left: 12px; border-left: 1px solid #3a4a5a; }
     #population-label { color: #aeb8c2; font-size: 10px; font-weight: 700;
@@ -53,6 +57,10 @@
     <section id="money-panel" aria-label="Treasury">
       <span id="money-label">Money</span>
       <p id="money-total"><span aria-hidden="true">€</span><span id="money-value">0</span></p>
+      <p id="monthly-economy">
+        <span id="monthly-net">Monthly €0</span>
+        <span id="monthly-breakdown">Income €0 · Upkeep €0</span>
+      </p>
     </section>
     <section id="population-panel" aria-label="Controlled country population">
       <span id="population-label">Population</span>
@@ -66,6 +74,8 @@
   <script>
     const dateEl = document.getElementById('time-date');
     const moneyEl = document.getElementById('money-value');
+    const monthlyNetEl = document.getElementById('monthly-net');
+    const monthlyBreakdownEl = document.getElementById('monthly-breakdown');
     const populationEl = document.getElementById('population-value');
     const populationChangeEl = document.getElementById('population-change-value');
     const pauseBtn = document.getElementById('pause');
@@ -88,6 +98,9 @@
       if (event.source !== window.parent || !d || d.type !== 'time-state') return;
       if (!Number.isFinite(d.timestamp)) { console.error('Received invalid game time.'); return; }
       if (!Number.isSafeInteger(d.money) || d.money < 0
+        || !Number.isSafeInteger(d.income) || d.income < 0
+        || !Number.isSafeInteger(d.upkeep) || d.upkeep < 0
+        || !Number.isSafeInteger(d.netIncome)
         || !Number.isSafeInteger(d.population) || d.population < 0
         || !Number.isFinite(d.populationChangePercent)) {
         console.error('Received invalid game HUD state.');
@@ -96,6 +109,9 @@
       const date = new Date(d.timestamp);
       dateEl.textContent = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
       moneyEl.textContent = moneyFormatter.format(d.money);
+      monthlyNetEl.textContent = `Monthly ${d.netIncome >= 0 ? '+' : '−'}€${moneyFormatter.format(Math.abs(d.netIncome))}`;
+      monthlyNetEl.classList.toggle('negative', d.netIncome < 0);
+      monthlyBreakdownEl.textContent = `Income €${moneyFormatter.format(d.income)} · Upkeep €${moneyFormatter.format(d.upkeep)}`;
       populationEl.textContent = populationFormatter.format(d.population);
       populationChangeEl.textContent = `${percentFormatter.format(d.populationChangePercent)}%`;
       populationChangeEl.classList.toggle('positive', d.populationChangePercent > 0);
