@@ -5,6 +5,7 @@ const MIN_MAP_ZOOM_WIDTH=40;
 const CAPITAL_MARKER_RADIUS=2.5,MINOR_CITY_MARKER_RADIUS=2.25;
 const CITY_SHRINK_START_WIDTH=400,CITY_SHRINK_END_WIDTH=50;
 const COUNTRY_LABEL_CLOSE_ZOOM_SHRINK=0.15;
+const isMapPreview=new URLSearchParams(window.location.search).get('preview')==='1';
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
 const ids=Object.keys(R),$=i=>document.getElementById(i);
@@ -535,7 +536,7 @@ function layoutLabels(){
   const labelZoomFactor=1-COUNTRY_LABEL_CLOSE_ZOOM_SHRINK*easedLabelZoomProgress;
   labelRecords.slice().sort((a,b)=>b.area-a.area).forEach(({id,label,point,baseFontSize})=>{
     label.style.fontSize=`${Math.min(96,baseFontSize*zoomScale)*labelZoomFactor}px`;
-    if(vb.w<=MIN_MAP_ZOOM_WIDTH||owner[id]!==id||!point){
+    if(vb.w<=MIN_MAP_ZOOM_WIDTH||owner[id]!==id||!point||(isMapPreview&&id!==me)){
       label.style.display='none';
       return;
     }
@@ -745,6 +746,46 @@ const apply=()=>{
   updateCityLabelSizes();
   layoutLabels();
 };
+function updatePreviewCountry(countryId){
+  me=countryId;
+  const countryRegions=ids.filter(id=>owner[id]===countryId);
+  if(!countryRegions.length){
+    console.error(`Map preview has no regions for nation "${countryId}".`);
+    return;
+  }
+
+  let minX=MAPW,minY=MAPH,maxX=0,maxY=0;
+  countryRegions.forEach(id=>{
+    const bounds=regions.get(id).getBBox();
+    minX=Math.min(minX,bounds.x);
+    minY=Math.min(minY,bounds.y);
+    maxX=Math.max(maxX,bounds.x+bounds.width);
+    maxY=Math.max(maxY,bounds.y+bounds.height);
+  });
+
+  const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
+  const padding=Math.max(35,Math.max(maxX-minX,maxY-minY)*0.16);
+  const stage=svg.getBoundingClientRect();
+  const aspect=stage.width/stage.height;
+  let width=Math.max(maxX-minX+padding*2,220);
+  let height=Math.max(maxY-minY+padding*2,175);
+  if(width/height<aspect)width=height*aspect;
+  else height=width/aspect;
+  if(width>MAPW||height>MAPH){
+    const scale=Math.min(MAPW/width,MAPH/height);
+    width*=scale;
+    height*=scale;
+  }
+
+  vb.x=centerX-width/2;
+  vb.y=centerY-height/2;
+  vb.w=width;
+  vb.h=height;
+  labelRecords.forEach(({id,label})=>{
+    label.classList.toggle('preview-country-label',id===countryId);
+  });
+  apply();
+}
 function zoom(f,cx,cy){
   const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
   const nw=Math.min(MAPW,Math.max(MIN_MAP_ZOOM_WIDTH,vb.w*f));f=nw/vb.w;
@@ -811,6 +852,20 @@ $('troop-interface-close').addEventListener('click',closeTroopInterface);
 troopInterfaceOverlay.addEventListener('click',event=>{
   if(event.target===troopInterfaceOverlay)closeTroopInterface();
 });
+if(isMapPreview){
+  updatePreviewCountry(me);
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==window.location.origin)return;
+    const message=event.data;
+    if(!message||message.type!=='preview-country')return;
+    if(typeof message.country!=='string'||!N[message.country]){
+      console.error('Map preview received an unknown nation.');
+      return;
+    }
+    updatePreviewCountry(message.country);
+    render();
+  });
+}
 render();
 
 
