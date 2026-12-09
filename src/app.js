@@ -1,5 +1,15 @@
 const N=window.NATIONS,R=window.REGIONS;
 if(!N||!R)throw new Error('Nation and region data failed to load. Make sure country.js loads before app.js.');
+const FORMABLE_NATIONS=window.FORMABLE_NATIONS;
+const SOVIET_UNION=FORMABLE_NATIONS&&FORMABLE_NATIONS.sovietUnion;
+const GERMAN_REICH=FORMABLE_NATIONS&&FORMABLE_NATIONS.germanReich;
+const isValidFormableNation=nation=>nation&&typeof nation.name==='string'&&nation.name.trim()
+  &&typeof nation.color==='string'&&nation.color
+  &&typeof nation.flagTag==='string'&&nation.flagTag
+  &&Array.isArray(nation.coreNations)&&nation.coreNations.length>0;
+if(!isValidFormableNation(SOVIET_UNION)||!isValidFormableNation(GERMAN_REICH)){
+  throw new Error('Formable-nation data failed to load. Make sure formable_nations.js loads before app.js.');
+}
 const MAPW=2600,MAPH=2540;
 const MIN_MAP_ZOOM_WIDTH=40;
 const CAPITAL_MARKER_RADIUS=2.5,MINOR_CITY_MARKER_RADIUS=2.25;
@@ -8,17 +18,21 @@ const COUNTRY_LABEL_CLOSE_ZOOM_SHRINK=0.15;
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
 const ids=Object.keys(R),$=i=>document.getElementById(i);
-const SOVIET_CORE_NATIONS=['ua','md','by','ee','lv','lt','am','ge','az','kz','kg','uz','tm','tj'];
-const regionsByCoreNation=new Map(SOVIET_CORE_NATIONS.map(id=>[id,[]]));
+const formableCoreNationIds=[...new Set(Object.values(FORMABLE_NATIONS).flatMap(nation=>nation.coreNations))];
+const regionsByCoreNation=new Map(formableCoreNationIds.map(id=>[id,[]]));
 ids.forEach(id=>{
   const coreRegions=regionsByCoreNation.get(R[id].core);
   if(coreRegions)coreRegions.push(id);
 });
 let sovietUnionFormed=false;
-const nationName=id=>id==='ru'&&sovietUnionFormed?'Soviet Union':N[id].name;
-const nationColor=id=>id==='ru'&&sovietUnionFormed?'#8b0000':N[id].color;
+let germanReichFormed=false;
+const nationName=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.name
+  :id==='de'&&germanReichFormed?GERMAN_REICH.name:N[id].name;
+const nationColor=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.color
+  :id==='de'&&germanReichFormed?GERMAN_REICH.color:N[id].color;
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const troopLayer=$('troops-layer');
+const economyGui=$('economy-gui'),timeGui=$('time-gui');
 const troopInterfaceOverlay=$('troop-interface'),troopInterfaceFrame=$('troop-interface-frame');
 const superEventOverlay=$('super-event'),superEventTitle=$('super-event-title'),superEventSubtitle=$('super-event-subtitle');
 const superEventStory=$('super-event-story'),superEventVideo=$('super-event-video'),superEventVideoSource=$('super-event-video-source');
@@ -33,7 +47,11 @@ function validateMapData(borderElements){
   const errors=[];
   const regionIdSet=new Set(ids);
   const nationIdSet=new Set(nationIds);
-  for(const id of SOVIET_CORE_NATIONS)if(!nationIdSet.has(id))errors.push(`Required Soviet core nation "${id}" is missing.`);
+  for(const [name,formableNation] of Object.entries(FORMABLE_NATIONS)){
+    for(const id of formableNation.coreNations){
+      if(!nationIdSet.has(id))errors.push(`Formable nation "${name}" references unknown core nation "${id}".`);
+    }
+  }
   const paths=[...land.querySelectorAll('.r')];
   const pathIds=paths.map(path=>path.id);
   const pathIdSet=new Set(pathIds);
@@ -73,7 +91,11 @@ function validateMapData(borderElements){
   for(const [id,nation] of Object.entries(N)){
     if(nation.count!==undefined&&nation.count!==regionCounts[id])errors.push(`Nation "${id}" has an incorrect region count.`);
   }
-  for(const id of SOVIET_CORE_NATIONS)if(!coreCounts[id])errors.push(`Required Soviet core nation "${id}" has no core regions.`);
+  for(const [name,formableNation] of Object.entries(FORMABLE_NATIONS)){
+    for(const id of formableNation.coreNations){
+      if(!coreCounts[id])errors.push(`Formable nation "${name}" has no core regions for "${id}".`);
+    }
+  }
 
   for(const edge of borderElements){
     if(!regionIdSet.has(edge.dataset.a))errors.push(`Border references unknown region "${edge.dataset.a}".`);
@@ -149,8 +171,22 @@ ids.forEach(id=>{
   regionIdsByOwner.get(initial).add(id);
 });
 const regions=new Map(ids.map(id=>[id,$(id)]));
+const cityIncomeByRegion=new Map(ids.map(id=>[id,0]));
+const cityRegionPaths=ids.map(id=>[id,regions.get(id)]);
+CITIES.forEach(({city,x,y})=>{
+  const point=new DOMPoint(x,y);
+  const cityRegion=cityRegionPaths.find(([,path])=>path.isPointInFill(point))
+    ||cityRegionPaths.reduce((nearest,candidate)=>{
+      const nearestAnchor=R[nearest[0]].lp,candidateAnchor=R[candidate[0]].lp;
+      const nearestDistance=(nearestAnchor[0]-x)**2+(nearestAnchor[1]-y)**2;
+      const candidateDistance=(candidateAnchor[0]-x)**2+(candidateAnchor[1]-y)**2;
+      return candidateDistance<nearestDistance?candidate:nearest;
+    });
+  cityIncomeByRegion.set(cityRegion[0],cityIncomeByRegion.get(cityRegion[0])+money[city]);
+});
 // Rajat: jokainen naapuriparin yhteinen reuna on oma polku. Reuna näkyy vain, kun omistajat eroavat.
 const edges=borderElements.map(el=>({el,a:el.dataset.a,b:el.dataset.b}));
+let moneyBalance=0;
 const edgesByRegion=new Map(ids.map(id=>[id,[]]));
 const neighborsByRegion=new Map(ids.map(id=>[id,new Set()]));
 edges.forEach(edge=>{
@@ -163,15 +199,24 @@ function hasAdjacentTerritory(id,nationId){
   for(const neighbor of neighborsByRegion.get(id))if(owner[neighbor]===nationId)return true;
   return false;
 }
-function getSovietCoreProgress(){
-  return SOVIET_CORE_NATIONS.map(id=>{
+function getCoreProgress(formableNation,playerId){
+  return formableNation.coreNations.map(id=>{
     const coreRegions=regionsByCoreNation.get(id);
-    const owned=coreRegions.filter(regionId=>owner[regionId]==='ru').length;
+    const owned=coreRegions.filter(regionId=>owner[regionId]===playerId).length;
     return {id,name:nationName(id),owned,total:coreRegions.length,complete:owned===coreRegions.length};
   });
 }
+function getSovietCoreProgress(){
+  return getCoreProgress(SOVIET_UNION,'ru');
+}
+function getGermanReichCoreProgress(){
+  return getCoreProgress(GERMAN_REICH,'de');
+}
 function canReformSovietUnion(){
   return me==='ru'&&!sovietUnionFormed&&getSovietCoreProgress().every(core=>core.complete);
+}
+function canReformGermanReich(){
+  return me==='de'&&!germanReichFormed&&getGermanReichCoreProgress().every(core=>core.complete);
 }
 // A virtual nation is never captured itself; it just keeps owning whatever states are left to it.
 nationIds.filter(id=>N[id].virtual).forEach(id=>{owner[id]=initialOwner[id]=id});
@@ -179,6 +224,9 @@ const col=id=>nationColor(owner[id]);
 function setRegionOwner(id,nextOwner){
   const previousOwner=owner[id];
   if(previousOwner===nextOwner)return;
+  const cityIncome=cityIncomeByRegion.get(id);
+  if(previousOwner===me)moneyBalance-=cityIncome;
+  if(nextOwner===me)moneyBalance+=cityIncome;
   regionIdsByOwner.get(previousOwner).delete(id);
   regionIdsByOwner.get(nextOwner).add(id);
   owner[id]=nextOwner;
@@ -189,17 +237,50 @@ if(requestedCountry){
   if(N[requestedCountry])me=requestedCountry;
   else console.error(`Unknown playable country "${requestedCountry}".`);
 }
+function calculateMoneyBalance(){
+  return [...cityIncomeByRegion].reduce(
+    (total,[regionId,income])=>total+(owner[regionId]===me?income:0),
+    0
+  );
+}
+moneyBalance=calculateMoneyBalance();
 const nationGui=$('nation-gui');
 const controlPanel=$('control-panel');
+
+function postEconomyState(){
+  economyGui.contentWindow.postMessage({type:'economy-state',money:moneyBalance},'*');
+}
 
 function updateNationFlag(){
   nationGui.contentWindow.postMessage({
     type:'controlled-nation',
-    flagTag:me==='ru'&&sovietUnionFormed?'rs_sov':N[me].flagTag||me,
+    flagTag:me==='ru'&&sovietUnionFormed?SOVIET_UNION.flagTag
+      :me==='de'&&germanReichFormed?GERMAN_REICH.flagTag:N[me].flagTag||me,
     name:nationName(me)
   },'*');
 }
 nationGui.addEventListener('load',updateNationFlag);
+economyGui.addEventListener('load',postEconomyState);
+
+function postTimeState(){
+  if(!timeGui.contentWindow)return;
+  timeGui.contentWindow.postMessage({type:'time-state',...GameTime.state},'*');
+}
+timeGui.addEventListener('load',postTimeState);
+window.addEventListener('message',event=>{
+  if(event.source!==timeGui.contentWindow||!event.data||event.data.type!=='time-control')return;
+  const {action,speed}=event.data;
+  if(action==='toggle')GameTime.toggle();
+  else if(action==='speed')GameTime.setSpeed(speed);
+  postTimeState();
+});
+GameTime.onDay(date=>{
+  if(date.getUTCDate()!==1)return;
+  const monthlyIncome=calculateMoneyBalance();
+  moneyBalance+=monthlyIncome;
+  postEconomyState();
+});
+setInterval(()=>{if(GameTime.tick(!!activeSuperEvent))postTimeState();},100);
 
 function playSuperEventMusic(){
   const event=activeSuperEvent;
@@ -273,7 +354,7 @@ function closeSuperEvent(){
 
 function showSuperEvent(event){
   if(!event||['title','subtitle','story','videoSrc','musicSrc'].some(key=>typeof event[key]!=='string'||!event[key].trim())){
-    console.error('Cannot show the Soviet Union event because its content or media paths are invalid.');
+    console.error('Cannot show the event because its content or media paths are invalid.');
     return;
   }
   activeSuperEvent=event;
@@ -318,7 +399,6 @@ function showSuperEvent(event){
   $('super-event-continue').focus();
 }
 
-$('super-event-close').addEventListener('click',closeSuperEvent);
 $('super-event-continue').addEventListener('click',closeSuperEvent);
 superEventMusicButton.addEventListener('click',()=>{
   playSuperEventMusic();
@@ -331,7 +411,7 @@ document.addEventListener('keydown',event=>{
 function postControlState(){
   const selectedNeighbors=sel?[...neighborsByRegion.get(sel)]:[];
   const sovietCoreProgress=me==='ru'?getSovietCoreProgress():[];
-  const canReform=me==='ru'&&!sovietUnionFormed&&sovietCoreProgress.every(core=>core.complete);
+  const germanCoreProgress=me==='de'?getGermanReichCoreProgress():[];
   const selected=sel?{
     id:sel,
     name:R[sel].name,
@@ -361,8 +441,11 @@ function postControlState(){
     heldCount:regionIdsByOwner.get(me).size,
     totalRegions:ids.length,
     sovietUnionFormed,
-    canReformSovietUnion:canReform,
+    canReformSovietUnion:canReformSovietUnion(),
     sovietCoreProgress,
+    germanReichFormed,
+    canReformGermanReich:canReformGermanReich(),
+    germanCoreProgress,
     selected
   },'*');
 }
@@ -445,12 +528,34 @@ window.addEventListener('message',event=>{
     annexedRegions.forEach(id=>setRegionOwner(id,me));
     render({regionIds:annexedRegions});
   }else if(action==='recruit-unit'){
-    if(!sel||id!==sel||owner[sel]!==me||event.data.unitId!=='infantry'||!GROUND_UNITS.infantry){
+    const unit=GROUND_UNITS[event.data.unitId];
+    if(!sel||id!==sel||owner[sel]!==me||event.data.unitId!=='infantry'||!unit){
       console.error('Control panel requested an invalid troop recruitment.');
       return;
     }
-    troopsByRegion.get(sel).push({id:nextTroopId++,type:'infantry'});
+    if(!Number.isFinite(unit.money)||unit.money<0){
+      console.error(`Troop "${event.data.unitId}" has an invalid recruitment cost.`);
+      return;
+    }
+    if(moneyBalance<unit.money){
+      controlPanel.contentWindow.postMessage({
+        type:'recruitment-result',
+        success:false,
+        reason:'insufficient-funds',
+        cost:unit.money,
+        balance:moneyBalance
+      },'*');
+      return;
+    }
+    moneyBalance-=unit.money;
+    troopsByRegion.get(sel).push({id:nextTroopId++,type:event.data.unitId});
     render({regionIds:[],updateBorders:false,updateLabels:false});
+    controlPanel.contentWindow.postMessage({
+      type:'recruitment-result',
+      success:true,
+      cost:unit.money,
+      balance:moneyBalance
+    },'*');
   }else if(action==='begin-troop-move'){
     const troop=sel&&troopsByRegion.get(sel).find(unit=>unit.id===event.data.unitId);
     if(!sel||id!==sel||owner[sel]!==me||!troop){
@@ -478,6 +583,16 @@ window.addEventListener('message',event=>{
     updateNationFlag();
     render({regionIds:[...regionIdsByOwner.get('ru')]});
     showSuperEvent(window.RS_SUPER_EVENT);
+  }else if(action==='reform-german-reich'){
+    if(!canReformGermanReich()){
+      console.error('Control panel requested an invalid German Reich reform.');
+      return;
+    }
+    germanReichFormed=true;
+    labelRecords.forEach(record=>{record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get('de')]});
+    showSuperEvent(window.GERMAN_REICH_EVENT);
   }else{
     console.error(`Unknown control panel action "${action}".`);
   }
@@ -672,6 +787,7 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
     );
   });
   renderTroopMarkers();
+  postEconomyState();
   postControlState();
   postTroopInterfaceState();
   if(updateLabels){
@@ -721,7 +837,9 @@ function resetGame(){
     owner[id]=initialOwner[id];
     regionIdsByOwner.get(owner[id]).add(id);
   });
+  moneyBalance=calculateMoneyBalance();
   sovietUnionFormed=false;
+  germanReichFormed=false;
   labelRecords.forEach(record=>{
     record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id);
     dirtyLabels.add(record.id);

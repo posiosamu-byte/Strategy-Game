@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    #time-panel { display: flex; width: 100%; min-height: 68px; flex-direction: column;
+      justify-content: center; gap: 6px; padding: 8px 12px; border: 2px solid #26313b;
+      border-radius: 4px; background: #17202a; color: #fff2d2; }
+    #time-label { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    #time-date { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+    #controls { display: flex; gap: 4px; }
+    button { min-width: 28px; height: 22px; padding: 0 6px; border: 1px solid #3a4a5a; border-radius: 3px;
+      background: #26313b; color: #fff2d2; font: 700 11px system-ui, sans-serif; cursor: pointer; }
+    button:hover { background: #34424f; }
+    button.active { background: #fff2d2; color: #17202a; }
+  </style>
+</head>
+<body>
+  <main id="time-panel">
+    <span id="time-label">Date</span>
+    <p id="time-date">--</p>
+    <div id="controls">
+      <button id="pause" aria-label="Pause or resume">❚❚</button>
+      <button data-speed="1">1×</button>
+      <button data-speed="2">2×</button>
+      <button data-speed="5">5×</button>
+    </div>
+  </main>
+  <script>
+    const dateEl = document.getElementById('time-date');
+    const pauseBtn = document.getElementById('pause');
+    const speedBtns = [...document.querySelectorAll('[data-speed]')];
+    const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+    function send(payload) { window.parent.postMessage({ type: 'time-control', ...payload }, '*'); }
+    pauseBtn.addEventListener('click', () => send({ action: 'toggle' }));
+    speedBtns.forEach(b => b.addEventListener('click', () => send({ action: 'speed', speed: Number(b.dataset.speed) })));
+
+    window.addEventListener('message', event => {
+      const d = event.data;
+      if (event.source !== window.parent || !d || d.type !== 'time-state') return;
+      if (!Number.isFinite(d.timestamp)) { console.error('Received invalid game time.'); return; }
+      const date = new Date(d.timestamp);
+      dateEl.textContent = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+      pauseBtn.textContent = d.paused ? '▶' : '❚❚';
+      pauseBtn.classList.toggle('active', d.paused);
+      speedBtns.forEach(b => b.classList.toggle('active', !d.paused && Number(b.dataset.speed) === d.speed));
+    });
+    send({ action: 'ready' });
+  </script>
+</body>
+</html>
