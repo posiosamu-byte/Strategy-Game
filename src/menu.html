@@ -161,6 +161,40 @@
     .search:focus-visible { border-color: var(--accent); }
     .search::placeholder { color: #7f8a82; }
 
+    .continent-filter {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .continent-filter::-webkit-scrollbar { display: none; }
+
+    .continent-button {
+      min-height: 32px;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(116, 139, 174, .035);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .continent-button[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: #f7f3e8;
+    }
+
+    .continent-button:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+
     .country-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -399,6 +433,12 @@
           </div>
           <input class="search" id="country-search" type="search" placeholder="Find a country…" autocomplete="off" aria-label="Search countries">
         </div>
+        <div class="continent-filter" id="continent-filter" role="group" aria-label="Filter by continent">
+          <button class="continent-button" type="button" data-continent="all" aria-pressed="true">All</button>
+          <button class="continent-button" type="button" data-continent="Europe" aria-pressed="false">Europe</button>
+          <button class="continent-button" type="button" data-continent="Asia" aria-pressed="false">Asia</button>
+          <button class="continent-button" type="button" data-continent="Africa" aria-pressed="false">Afrika</button>
+        </div>
         <div class="country-grid" id="country-grid" role="group" aria-label="Countries"></div>
       </div>
 
@@ -427,6 +467,7 @@
     const countryFlags = window.COUNTRY_FLAGS;
     const countryGrid = document.getElementById('country-grid');
     const countrySearch = document.getElementById('country-search');
+    const continentFilter = document.getElementById('continent-filter');
     const selectedName = document.getElementById('selected-name');
     const selectedCode = document.getElementById('selected-code');
     const selectedColor = document.getElementById('selected-color');
@@ -438,6 +479,18 @@
     const playableCountries = Object.entries(countries)
       .sort(([, a], [, b]) => a.name.localeCompare(b.name));
     let selectedCountry = 'de';
+    let activeContinent = 'all';
+
+    const continentIds = {
+      Europe: new Set('ad al at ba be bg by ch cz de dk ee es fi fr gb gr hr hu ie is it lt lu lv mc md me mk mt nl no pl pt ro rs ru se si sk sm ua va xk'.split(' ')),
+      Asia: new Set('af am az bh cy ge iq il ir jo kw kg kz lb nc om ps qa sa sy tj tm tr ae uz ye'.split(' ')),
+      Africa: new Set('dz eg eh ly ma tn'.split(' '))
+    };
+
+    function countryContinent(id) {
+      return Object.keys(continentIds).find(continent => continentIds[continent].has(id)) || null;
+    }
+
     function flagFor(id) {
       return countryFlags[id];
     }
@@ -481,8 +534,9 @@
 
     function renderCountries() {
       const query = countrySearch.value.trim().toLocaleLowerCase();
-      const matches = playableCountries.filter(([, country]) =>
+      const matches = playableCountries.filter(([id, country]) =>
         country.name.toLocaleLowerCase().includes(query)
+        && (activeContinent === 'all' || countryContinent(id) === activeContinent)
       );
       countryGrid.replaceChildren();
       countryCount.textContent = `${matches.length} ${matches.length === 1 ? 'nation' : 'nations'}`;
@@ -490,7 +544,7 @@
       if (!matches.length) {
         const empty = document.createElement('p');
         empty.className = 'empty-state';
-        empty.textContent = 'No countries match your search.';
+        empty.textContent = 'No countries match this filter.';
         countryGrid.appendChild(empty);
         return;
       }
@@ -533,6 +587,15 @@
     });
 
     countrySearch.addEventListener('input', renderCountries);
+    continentFilter.addEventListener('click', event => {
+      const button = event.target.closest('[data-continent]');
+      if (!button) return;
+      activeContinent = button.dataset.continent;
+      continentFilter.querySelectorAll('[data-continent]').forEach(option => {
+        option.setAttribute('aria-pressed', String(option === button));
+      });
+      renderCountries();
+    });
     startButton.addEventListener('click', () => {
       startButton.disabled = true;
       startButton.querySelector('span').textContent = 'Loading campaign…';
