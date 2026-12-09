@@ -155,6 +155,9 @@
     <section id="details">
       <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
     </section>
+    <section id="nation-controls" hidden aria-label="National decisions">
+      <iframe id="russia-control-frame" src="nation_control/rs_control.html" title="Russia national decisions"></iframe>
+    </section>
     <button id="reset" class="act" type="button" data-action="reset">Reset game</button>
   </main>
   <script>
@@ -163,6 +166,19 @@
     const stat = document.getElementById('stat');
     const details = document.getElementById('details');
     const control = document.getElementById('control');
+    const nationControls = document.getElementById('nation-controls');
+    const russiaControlFrame = document.getElementById('russia-control-frame');
+    let latestState = null;
+
+    function sendRussiaControlState() {
+      if (!latestState || latestState.playerId !== 'ru') return;
+      russiaControlFrame.contentWindow.postMessage({
+        type: 'russia-control-state',
+        formed: latestState.sovietUnionFormed,
+        canReform: latestState.canReformSovietUnion,
+        cores: latestState.sovietCoreProgress
+      }, '*');
+    }
 
     function addParagraph(parent, text, className) {
       const paragraph = document.createElement('p');
@@ -200,6 +216,9 @@
     }
 
     function render(state) {
+      latestState = state;
+      nationControls.hidden = state.playerId !== 'ru';
+      if (!nationControls.hidden) sendRussiaControlState();
       playerName.textContent = state.playerName;
       stat.textContent = `You hold ${state.heldCount} of ${state.totalRegions} regions.`;
       details.replaceChildren();
@@ -227,14 +246,23 @@
         return;
       }
 
-      const annex = document.createElement('button');
-      annex.className = 'act';
-      annex.type = 'button';
-      annex.dataset.action = 'annex';
-      annex.disabled = !selected.canAnnex;
-      annex.textContent = 'Annex';
-      details.appendChild(annex);
-      addParagraph(details, selected.canAnnex ? '' : 'Needs a land border with your territory.', 'mute');
+      const annexState = document.createElement('button');
+      annexState.className = 'act';
+      annexState.type = 'button';
+      annexState.dataset.action = 'annex';
+      annexState.disabled = !selected.canAnnex;
+      annexState.textContent = 'Annex State';
+      details.appendChild(annexState);
+
+      const annexNation = document.createElement('button');
+      annexNation.className = 'act';
+      annexNation.type = 'button';
+      annexNation.dataset.action = 'annex-nation';
+      annexNation.disabled = !selected.canAnnexNation;
+      annexNation.textContent = 'Annex Nation';
+      details.appendChild(annexNation);
+      addParagraph(details, `Transfers all ${selected.annexNationRegionCount} states currently controlled by ${selected.ownerName}, without requiring a land border.`, 'mute');
+      if (!selected.canAnnex) addParagraph(details, 'Annex State requires a land border with your territory.', 'mute');
     }
 
     control.addEventListener('click', event => {
@@ -248,10 +276,25 @@
     });
 
     window.addEventListener('message', event => {
-      if (event.source !== window.parent || !event.data || event.data.type !== 'control-state') return;
-      render(event.data);
+      if (event.source === window.parent && event.data && event.data.type === 'control-state') {
+        render(event.data);
+        return;
+      }
+      if (event.source !== russiaControlFrame.contentWindow || !event.data) return;
+      if (event.data.type === 'russia-control-ready') {
+        sendRussiaControlState();
+        return;
+      }
+      if (event.data.type === 'nation-control-action') {
+        if (!latestState || latestState.playerId !== 'ru' || event.data.action !== 'reform-soviet-union') {
+          console.error('Russia control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+      }
     });
 
+    russiaControlFrame.addEventListener('load', sendRussiaControlState);
     window.parent.postMessage({ type: 'control-ready' }, '*');
   </script>
 </body>

@@ -5013,8 +5013,37 @@
 <iframe id="control-panel" src="control.html" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
+<div id="super-event" hidden>
+  <section id="super-event-card" role="dialog" aria-modal="true" aria-labelledby="super-event-title" aria-describedby="super-event-story">
+    <button id="super-event-close" class="super-event-button" type="button" aria-label="Close event">Close</button>
+    <header id="super-event-header">
+      <p id="super-event-kicker">Historic event</p>
+      <h1 id="super-event-title"></h1>
+      <p id="super-event-subtitle"></p>
+    </header>
+    <div id="super-event-media">
+      <video id="super-event-video" autoplay muted playsinline>
+        <source id="super-event-video-source" type="video/mp4">
+      </video>
+      <div id="super-event-video-placeholder" hidden role="status">
+        <strong>Event video is not installed</strong>
+        <span id="super-event-video-path"></span>
+      </div>
+    </div>
+    <p id="super-event-story"></p>
+    <footer id="super-event-footer">
+      <div>
+        <button id="super-event-music" class="super-event-button" type="button" hidden>Start music</button>
+        <p id="super-event-music-status" role="status" aria-live="polite"></p>
+      </div>
+      <button id="super-event-continue" class="super-event-button" type="button">Continue</button>
+    </footer>
+    <audio id="super-event-audio" loop preload="auto" hidden></audio>
+  </section>
+</div>
 <script src="cities.js" defer></script>
 <script src="country.js" defer></script>
+<script src="news/rs_event.js" defer></script>
 <script src="app.js" defer></script>
 </body>
 </html>
