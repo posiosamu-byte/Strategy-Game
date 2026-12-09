@@ -12,6 +12,27 @@ Then open [http://localhost:8082](http://localhost:8082). The root page opens th
 nation-selection menu; choose a nation and select **Start campaign** to load the
 map.
 
+## Economy
+
+Each nation starts with €1.5 million, distributed among its cities by population.
+The national treasury is the sum of all funds in currently controlled cities
+and states. Construction, recruitment and upkeep are paid proportionally from
+those funds. Capturing a state transfers its city funds and any state funds;
+other enemy funds remain with the enemy. Cityless states hold their building
+income in a state account.
+
+On the first of each month, every nation receives its city and building income
+and population-based tax revenue, then pays troop upkeep (up to its available
+funds). Basic city and tax income is small; buildings are the main way to grow
+income. Farms produce €20k and factories €50k per month per level before
+development and conscription modifiers. Buildings can be upgraded to level 10;
+their construction screen shows their base monthly production and upgrade cost.
+State income is shared between its cities in proportion to their base and city
+building income; taxes are shared by population. Non-player countries
+use the default tax and conscription laws. HUD values are abbreviated, while
+accounting uses whole euros; hover over the treasury or monthly net for the
+exact amount. These values are game-balancing estimates, not real fiscal data.
+
 ## Adding a formable nation, decision, and event
 
 1. Add the nation’s name, color, flag tag, and core nation IDs to

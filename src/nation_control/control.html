@@ -355,6 +355,7 @@
     </section>
     <button id="reset" class="act" type="button" data-action="reset">Reset game</button>
   </main>
+  <script src="../economy/economy.js"></script>
   <script>
     const modeTitle = document.getElementById('mode-title');
     const playerName = document.getElementById('player-name');
@@ -498,7 +499,8 @@
       notice.dataset.success = String(constructionNoticeSuccess);
       notice.setAttribute('aria-live', 'polite');
       notice.hidden = !constructionNotice;
-      addParagraph(parent, `Available money: €${construction.treasury}`);
+      addParagraph(parent, `Available money: €${window.ECONOMY.formatMoney(construction.treasury)}`);
+      addParagraph(parent, 'Base building income is before development and conscription modifiers.', 'mute');
 
       function addOptions(target, group, options, cityId) {
         const section = document.createElement('section');
@@ -511,16 +513,21 @@
           row.className = 'construction-option';
           const description = document.createElement('div');
           const title = document.createElement('strong');
-          title.textContent = `${option.name} · Level ${option.level}${option.queued ? ` (+${option.queued} queued)` : ''}`;
+          title.textContent = `${option.name} · Level ${option.level}/${option.maxLevel}${option.queued ? ` (+${option.queued} queued)` : ''}`;
           description.appendChild(title);
           addParagraph(description, `${option.effect} · ${option.days} days`);
+          if (option.monthlyIncome) {
+            addParagraph(description, `Base income: €${window.ECONOMY.formatMoney(option.monthlyIncome * option.level)}/mo · +€${window.ECONOMY.formatMoney(option.monthlyIncome)}/mo per level`);
+          }
           const button = document.createElement('button');
           button.className = 'act';
           button.type = 'button';
           button.dataset.action = 'start-construction';
           button.dataset.buildingId = option.id;
           if (cityId) button.dataset.cityId = cityId;
-          button.textContent = `Build · €${option.cost}`;
+          button.textContent = option.level >= option.maxLevel ? 'Max level'
+            : option.disabled ? 'Max level queued'
+            : `Build · €${window.ECONOMY.formatMoney(option.cost)}`;
           button.disabled = !construction.canBuild || option.disabled
             || construction.treasury < option.cost;
           row.append(description, button);
@@ -550,6 +557,7 @@
       citySection.appendChild(cityList);
       const selectedCity = construction.cities.find(city => city.selected);
       if (selectedCity) {
+        addParagraph(citySection, `City funds: €${window.ECONOMY.formatMoney(selectedCity.treasury)}`, 'mute');
         addOptions(citySection, `${selectedCity.name} construction`, selectedCity.options, selectedCity.id);
       } else {
         addParagraph(citySection, 'Select a city to view its construction options.', 'mute');
@@ -685,7 +693,7 @@
 
       warGoalPanel.hidden = selected.atWar;
       warStatus.hidden = !selected.atWar;
-      warGoalTarget.textContent = `Enemy: ${selected.ownerName} · Treasury: €${selected.enemyTreasury}`;
+      warGoalTarget.textContent = `Enemy: ${selected.ownerName} · Treasury: €${window.ECONOMY.formatMoney(selected.enemyTreasury)}`;
       warGoalRegions.replaceChildren();
       (selected.enemyRegions || []).forEach(region => {
         const item = document.createElement('li');

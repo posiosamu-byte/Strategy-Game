@@ -52,6 +52,7 @@
     <span id="money-label">Money</span>
     <p id="money-total"><span aria-hidden="true">€</span><span id="money-value">0</span></p>
   </main>
+  <script src="economy.js"></script>
   <script>
     const moneyValue = document.getElementById('money-value');
 
@@ -61,7 +62,7 @@
         console.error('Received invalid money total.');
         return;
       }
-      moneyValue.textContent = new Intl.NumberFormat().format(event.data.money);
+      moneyValue.textContent = window.ECONOMY.formatMoney(event.data.money);
     });
   </script>
 </body>
