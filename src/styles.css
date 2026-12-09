@@ -234,18 +234,9 @@ select {
   pointer-events: none;
 }
 
-#economy-gui {
-  width: 144px;
-  height: 68px;
-  margin-top: 2px;
-  border: 0;
-  background: transparent;
-  pointer-events: none;
-}
-
 #time-gui {
-  width: 170px;
-  height: 72px;
+  width: 460px;
+  height: 80px;
   margin-top: 2px;
   border: 0;
   background: transparent;
@@ -320,8 +311,6 @@ select {
   white-space: nowrap;
 }
 
-<<<<<<< HEAD
-=======
 #troop-interface[hidden] {
   display: none;
 }
@@ -530,4 +519,3 @@ select {
     flex-wrap: wrap;
   }
 }
->>>>>>> 2abf455b6a412d04364653fa110d39b5a4d2e1b4
