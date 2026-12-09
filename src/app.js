@@ -59,6 +59,19 @@ const nationColor=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.color
   :id==='cz'&&czechoslovakiaFormed?CZECHOSLOVAKIA.color
   :id===yugoslaviaPlayerId&&yugoslaviaFormed?YUGOSLAVIA.color
   :id===nordicUnionPlayerId&&nordicUnionFormed?NORDIC.color:N[id].color;
+function getNationFlagTag(nationId){
+  if(nationId==='ru'&&sovietUnionFormed)return SOVIET_UNION.flagTag;
+  if(nationId==='de'&&germanReichFormed)return GERMAN_REICH.flagTag;
+  if(nationId==='cz'&&czechoslovakiaFormed)return CZECHOSLOVAKIA.flagTag;
+  if(nationId===yugoslaviaPlayerId&&yugoslaviaFormed)return YUGOSLAVIA.flagTag;
+  if(nationId===nordicUnionPlayerId&&nordicUnionFormed)return NORDIC.flagTag;
+  return N[nationId]?.flagTag||nationId;
+}
+function getNationFlagPath(nationId){
+  const tag=getNationFlagTag(nationId);
+  const extension=tag==='yug'||tag==='nord'?'png':'jpg';
+  return `../flags/${tag}_flag.${extension}`;
+}
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const troopLayer=$('troops-layer');
 const combatToast=$('combat-toast');
@@ -1796,7 +1809,11 @@ function renderTroopMarkers(){
   troopLayer.replaceChildren();
   const markerGroups=new Map();
   troopsByRegion.forEach((troops,id)=>{
+    const troopOwner=owner[id];
     troops.forEach(unit=>{
+      if(troopOwner!==me&&!isAtWarWith(troopOwner)){
+        return;
+      }
       const renderRegionId=unit.movement
         ?(unit.movement.currentRegionId||id)
         :id;
@@ -1864,7 +1881,7 @@ function renderTroopMarkers(){
     image.setAttribute('y','-7');
     image.setAttribute('width','14');
     image.setAttribute('height','14');
-    image.setAttribute('href',`../troops/unit_sprite/${GROUND_UNITS[type].sprite||'infantry.png'}`);
+    image.setAttribute('href',getNationFlagPath(group.ownerId));
     image.setAttribute('preserveAspectRatio','xMidYMid meet');
     const healthTrack=document.createElementNS(svgNamespace,'rect');
     healthTrack.classList.add('troop-health-track');
