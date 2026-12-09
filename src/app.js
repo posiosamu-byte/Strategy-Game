@@ -15,6 +15,7 @@ const MIN_MAP_ZOOM_WIDTH=40;
 const CAPITAL_MARKER_RADIUS=2.5,MINOR_CITY_MARKER_RADIUS=2.25;
 const CITY_SHRINK_START_WIDTH=400,CITY_SHRINK_END_WIDTH=50;
 const COUNTRY_LABEL_CLOSE_ZOOM_SHRINK=0.15;
+const isMapPreview=new URLSearchParams(window.location.search).get('preview')==='1';
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
 const ids=Object.keys(R),$=i=>document.getElementById(i);
@@ -32,7 +33,7 @@ const nationColor=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.color
   :id==='de'&&germanReichFormed?GERMAN_REICH.color:N[id].color;
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const troopLayer=$('troops-layer');
-const economyGui=$('economy-gui'),timeGui=$('time-gui');
+const timeGui=$('time-gui');
 const troopInterfaceOverlay=$('troop-interface'),troopInterfaceFrame=$('troop-interface-frame');
 const superEventOverlay=$('super-event'),superEventTitle=$('super-event-title'),superEventSubtitle=$('super-event-subtitle');
 const superEventStory=$('super-event-story'),superEventVideo=$('super-event-video'),superEventVideoSource=$('super-event-video-source');
@@ -181,7 +182,8 @@ ids.forEach(id=>{
 const regions=new Map(ids.map(id=>[id,$(id)]));
 const cityIncomeByRegion=new Map(ids.map(id=>[id,0]));
 const cityRegionPaths=ids.map(id=>[id,regions.get(id)]);
-CITIES.forEach(({city,x,y})=>{
+CITIES.forEach(cityData=>{
+  const {city,x,y}=cityData;
   const point=new DOMPoint(x,y);
   const cityRegion=cityRegionPaths.find(([,path])=>path.isPointInFill(point))
     ||cityRegionPaths.reduce((nearest,candidate)=>{
@@ -190,6 +192,7 @@ CITIES.forEach(({city,x,y})=>{
       const candidateDistance=(candidateAnchor[0]-x)**2+(candidateAnchor[1]-y)**2;
       return candidateDistance<nearestDistance?candidate:nearest;
     });
+  cityData.regionId=cityRegion[0];
   cityIncomeByRegion.set(cityRegion[0],cityIncomeByRegion.get(cityRegion[0])+money[city]);
 });
 const cityRegionByName=new Map();
@@ -435,6 +438,7 @@ function canReformGermanReich(){
 }
 // A virtual nation is never captured itself; it just keeps owning whatever states are left to it.
 nationIds.filter(id=>N[id].virtual).forEach(id=>{owner[id]=initialOwner[id]=id});
+window.POPULATION_DATA.updateControlledPopulations(owner,true);
 const col=id=>nationColor(owner[id]);
 function setRegionOwner(id,nextOwner){
   const previousOwner=owner[id];
@@ -471,7 +475,7 @@ const nationGui=$('nation-gui');
 const controlPanel=$('control-panel');
 
 function postEconomyState(){
-  economyGui.contentWindow.postMessage({type:'economy-state',money:moneyBalance},'*');
+  postTimeState();
 }
 
 function updateNationFlag(){
@@ -481,13 +485,24 @@ function updateNationFlag(){
       :me==='de'&&germanReichFormed?GERMAN_REICH.flagTag:N[me].flagTag||me,
     name:nationName(me)
   },'*');
+  postTimeState();
 }
 nationGui.addEventListener('load',updateNationFlag);
-economyGui.addEventListener('load',postEconomyState);
 
 function postTimeState(){
   if(!timeGui.contentWindow)return;
-  timeGui.contentWindow.postMessage({type:'time-state',...GameTime.state},'*');
+  const nation=N[me];
+  if(!Number.isFinite(nation.population)||!Number.isFinite(nation.populationChangePercent)
+    ||!Number.isSafeInteger(moneyBalance)||moneyBalance<0){
+    throw new Error(`Population or treasury data is unavailable for controlled nation "${me}".`);
+  }
+  timeGui.contentWindow.postMessage({
+    type:'time-state',
+    ...GameTime.state,
+    money:moneyBalance,
+    population:nation.population,
+    populationChangePercent:nation.populationChangePercent
+  },'*');
 }
 timeGui.addEventListener('load',postTimeState);
 window.addEventListener('message',event=>{
@@ -498,9 +513,11 @@ window.addEventListener('message',event=>{
   postTimeState();
 });
 GameTime.onDay(date=>{
-  if(date.getUTCDate()!==1)return;
-  const monthlyIncome=calculateMoneyBalance();
-  moneyBalance+=monthlyIncome;
+  window.POPULATION_DATA.updateDaily(date,owner);
+  if(date.getUTCDate()===1){
+    const monthlyIncome=calculateMoneyBalance();
+    moneyBalance+=monthlyIncome;
+  }
   postEconomyState();
 });
 GameTime.onDay(processTroopMovements);
@@ -878,6 +895,8 @@ window.addEventListener('message',event=>{
     const formerOwner=owner[sel];
     dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     setRegionOwner(sel,me);
+    window.POPULATION_DATA.updateControlledPopulations(owner);
+    postEconomyState();
     render({regionIds:[sel]});
   }else if(action==='annex-nation'){
     if(!sel||owner[sel]===me){
@@ -888,6 +907,8 @@ window.addEventListener('message',event=>{
     const annexedRegions=[...regionIdsByOwner.get(formerOwner)];
     dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     annexedRegions.forEach(id=>setRegionOwner(id,me));
+    window.POPULATION_DATA.updateControlledPopulations(owner);
+    postEconomyState();
     render({regionIds:annexedRegions});
   }else if(action==='recruit-unit'){
     const unit=GROUND_UNITS[event.data.unitId];
@@ -1023,7 +1044,7 @@ function layoutLabels(){
   const labelZoomFactor=1-COUNTRY_LABEL_CLOSE_ZOOM_SHRINK*easedLabelZoomProgress;
   labelRecords.slice().sort((a,b)=>b.area-a.area).forEach(({id,label,point,baseFontSize})=>{
     label.style.fontSize=`${Math.min(96,baseFontSize*zoomScale)*labelZoomFactor}px`;
-    if(vb.w<=MIN_MAP_ZOOM_WIDTH||owner[id]!==id||!point){
+    if(vb.w<=MIN_MAP_ZOOM_WIDTH||owner[id]!==id||!point||(isMapPreview&&id!==me)){
       label.style.display='none';
       return;
     }
@@ -1299,6 +1320,7 @@ function resetGame(){
     regionIdsByOwner.get(owner[id]).add(id);
   });
   moneyBalance=calculateMoneyBalance();
+  window.POPULATION_DATA.updateControlledPopulations(owner,true);
   sovietUnionFormed=false;
   germanReichFormed=false;
   labelRecords.forEach(record=>{
@@ -1324,6 +1346,46 @@ const apply=()=>{
   updateCityLabelSizes();
   layoutLabels();
 };
+function updatePreviewCountry(countryId){
+  me=countryId;
+  const countryRegions=ids.filter(id=>owner[id]===countryId);
+  if(!countryRegions.length){
+    console.error(`Map preview has no regions for nation "${countryId}".`);
+    return;
+  }
+
+  let minX=MAPW,minY=MAPH,maxX=0,maxY=0;
+  countryRegions.forEach(id=>{
+    const bounds=regions.get(id).getBBox();
+    minX=Math.min(minX,bounds.x);
+    minY=Math.min(minY,bounds.y);
+    maxX=Math.max(maxX,bounds.x+bounds.width);
+    maxY=Math.max(maxY,bounds.y+bounds.height);
+  });
+
+  const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
+  const padding=Math.max(35,Math.max(maxX-minX,maxY-minY)*0.16);
+  const stage=svg.getBoundingClientRect();
+  const aspect=stage.width/stage.height;
+  let width=Math.max(maxX-minX+padding*2,220);
+  let height=Math.max(maxY-minY+padding*2,175);
+  if(width/height<aspect)width=height*aspect;
+  else height=width/aspect;
+  if(width>MAPW||height>MAPH){
+    const scale=Math.min(MAPW/width,MAPH/height);
+    width*=scale;
+    height*=scale;
+  }
+
+  vb.x=centerX-width/2;
+  vb.y=centerY-height/2;
+  vb.w=width;
+  vb.h=height;
+  labelRecords.forEach(({id,label})=>{
+    label.classList.toggle('preview-country-label',id===countryId);
+  });
+  apply();
+}
 function zoom(f,cx,cy){
   const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
   const nw=Math.min(MAPW,Math.max(MIN_MAP_ZOOM_WIDTH,vb.w*f));f=nw/vb.w;
@@ -1390,6 +1452,20 @@ $('troop-interface-close').addEventListener('click',closeTroopInterface);
 troopInterfaceOverlay.addEventListener('click',event=>{
   if(event.target===troopInterfaceOverlay)closeTroopInterface();
 });
+if(isMapPreview){
+  updatePreviewCountry(me);
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==window.location.origin)return;
+    const message=event.data;
+    if(!message||message.type!=='preview-country')return;
+    if(typeof message.country!=='string'||!N[message.country]){
+      console.error('Map preview received an unknown nation.');
+      return;
+    }
+    updatePreviewCountry(message.country);
+    render();
+  });
+}
 render();
 
 

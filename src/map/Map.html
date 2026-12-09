@@ -5,6 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
 <link rel="stylesheet" href="../styles.css">
+<script>
+  if (new URLSearchParams(window.location.search).get('preview') === '1') {
+    document.documentElement.classList.add('map-preview-mode');
+  }
+</script>
+<style>
+  html.map-preview-mode,
+  html.map-preview-mode body {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  html.map-preview-mode #app {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+  }
+
+  html.map-preview-mode #stage { height: 100%; }
+  html.map-preview-mode #control-panel,
+  html.map-preview-mode #nation-gui,
+  html.map-preview-mode #zoom,
+  html.map-preview-mode #cities,
+  html.map-preview-mode #tip,
+  html.map-preview-mode #troop-interface,
+  html.map-preview-mode #super-event { display: none !important; }
+  html.map-preview-mode #borders .b.hot { stroke-width: 0.8; }
+  html.map-preview-mode #labels .map-label { display: none !important; }
+  html.map-preview-mode #labels .map-label.preview-country-label {
+    display: block !important;
+    font-size: 14px !important;
+  }
+  html.map-preview-mode #map { cursor: default; }
+</style>
 </head>
 <body>
 <div id="app">
@@ -5010,8 +5047,7 @@
 <div id="labels" aria-hidden="true"></div>
 <div id="top-hud">
   <iframe id="nation-gui" src="../nation_control/nation_gui.html" title="Controlled nation flag"></iframe>
-  <iframe id="economy-gui" src="../economy/economy_bar.html" title="Money"></iframe>
-  <iframe id="time-gui" src="../time/time_bar.html" title="Game date and speed"></iframe>
+  <iframe id="time-gui" src="../time/time_bar.html" title="Game date, money, population and speed"></iframe>
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
@@ -5065,6 +5101,7 @@
 <script src="../economy/economy.js" defer></script>
 <script src="../time/time.js" defer></script>
 <script src="country.js" defer></script>
+<script src="../Populaatio/population.js" defer></script>
 <script src="../formable_nations.js" defer></script>
 <script src="../troops/troops.js" defer></script>
 <script src="../news/rs_event.js" defer></script>
