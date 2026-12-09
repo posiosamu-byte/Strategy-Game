@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: CanvasText;
+      background: transparent;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 8px 0; }
+    h2 { margin: 0 0 7px; font-size: 15px; }
+    #empty { margin: 0; opacity: .7; }
+    #units { display: grid; gap: 7px; }
+    .unit {
+      display: grid;
+      grid-template-columns: 58px minmax(0, 1fr);
+      gap: 10px;
+      align-items: center;
+      padding: 8px;
+      border: 1px solid color-mix(in srgb, CanvasText 18%, transparent);
+      border-radius: 8px;
+    }
+    .unit button {
+      grid-column: 1 / -1;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 6px;
+      background: #527fea;
+      color: white;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 650;
+    }
+    .unit button:disabled { opacity: .5; cursor: not-allowed; }
+    .portrait {
+      display: grid;
+      width: 58px;
+      height: 58px;
+      place-items: center;
+      border-radius: 5px;
+      background: #fff;
+    }
+    .portrait img { width: 46px; height: 46px; object-fit: contain; }
+    .unit-name { margin: 0 0 3px; font-weight: 700; }
+    .unit-stats { margin: 0; opacity: .75; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h2 id="state-name">State troops</h2>
+  <p id="empty">No troops stationed here.</p>
+  <p id="movement-status" role="status" aria-live="polite"></p>
+  <div id="units"></div>
+  <script src="troops.js"></script>
+  <script>
+    const stateName = document.getElementById('state-name');
+    const empty = document.getElementById('empty');
+    const movementStatus = document.getElementById('movement-status');
+    const units = document.getElementById('units');
+
+    function renderTroops(data) {
+      stateName.textContent = `${data.name} troops`;
+      units.replaceChildren();
+      empty.hidden = data.units.length > 0;
+      const moveTargets = data.moveTargets || [];
+      movementStatus.textContent = data.movingTroopId
+        ? moveTargets.length
+          ? 'Move mode: click a highlighted adjacent state that you own.'
+          : 'This state has no adjacent states under your control.'
+        : 'Select Move, then click a highlighted adjacent state you own.';
+
+      data.units.forEach(unit => {
+        const definition = window.GROUND_UNITS && window.GROUND_UNITS[unit.type];
+        if (!definition) {
+          console.error(`Unknown troop type "${unit.type}".`);
+          return;
+        }
+
+        const card = document.createElement('article');
+        card.className = 'unit';
+        const portrait = document.createElement('div');
+        portrait.className = 'portrait';
+        const image = document.createElement('img');
+        image.src = `unit_sprite/${unit.type}.png`;
+        image.alt = '';
+        portrait.appendChild(image);
+
+        const info = document.createElement('div');
+        const name = document.createElement('p');
+        name.className = 'unit-name';
+        const count = unit.count || 1;
+        name.textContent = `${definition.name}${count > 1 ? ` ×${count}` : ''}`;
+        const stats = document.createElement('p');
+        stats.className = 'unit-stats';
+        stats.textContent =
+          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${definition.maxHealth}`;
+        info.append(name, stats);
+        const moveButton = document.createElement('button');
+        const isMoving = data.movingTroopId === unit.id;
+        moveButton.type = 'button';
+        moveButton.textContent = isMoving ? 'Cancel move' : 'Move';
+        moveButton.disabled = Boolean(data.movingTroopId && !isMoving)
+          || (!isMoving && moveTargets.length === 0);
+        moveButton.addEventListener('click', () => {
+          window.parent.postMessage({
+            type: 'troop-action',
+            action: isMoving ? 'cancel-troop-move' : 'begin-troop-move',
+            stateId: data.regionId,
+            unitId: unit.id
+          }, '*');
+        });
+        card.append(portrait, info, moveButton);
+        units.appendChild(card);
+      });
+    }
+
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || !event.data || event.data.type !== 'troop-state') return;
+      if (typeof event.data.name !== 'string' || !Array.isArray(event.data.units)) {
+        console.error('Received invalid troop state.');
+        return;
+      }
+      renderTroops(event.data);
+    });
+  </script>
+</body>
+</html>

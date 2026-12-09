@@ -78,7 +78,7 @@ window.addEventListener('message',event=>{
       flagPlaceholder.hidden=false;
       return;
     }
-    const flagPath=`flags/${flagTag}_flag.${extensions[extensionIndex]}`;
+    const flagPath=`../flags/${flagTag}_flag.${extensions[extensionIndex]}`;
     flagImage.onload=()=>{
       if(request!==currentRequest)return;
       flagImage.title=flagPath;

@@ -425,7 +425,7 @@
   </main>
 
   <iframe id="game" title="Europe strategy game"></iframe>
-  <script src="country.js"></script>
+  <script src="map/country.js"></script>
   <script>
     const countries = window.NATIONS;
     const countryFlags = window.COUNTRY_FLAGS;
@@ -563,7 +563,7 @@
         menu.hidden = true;
         game.classList.add('visible');
       }, { once: true });
-      game.src = `Map.html?country=${encodeURIComponent(selectedCountry)}`;
+      game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}`;
     });
 
     selectCountry(selectedCountry);

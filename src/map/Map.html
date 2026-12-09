@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="../styles.css">
 </head>
 <body>
 <div id="app">
@@ -5004,15 +5004,22 @@
 <path class="b" data-a="tr_batman" data-b="tr_siirt" d="m1496.98 1828.28l-2.54 -2.84 -4.34 -1.75 -2.56 -2.37 -.2 -2.01 .79 -1.38 2.76 -.75 1.19 -1.38 .49 -1.63 1.08 -1.26"/>
 <path class="b" data-a="tr_bayburt" data-b="tr_gumushane" d="m1449.64 1740.63l.8 4.63 -.17 4.59 -.78 1.8 -.27 1.01 -.11 1.03 .51 2.1 .86 1.93"/>
 </g>
+<g id="troops-layer"></g>
 <g id="cities"></g>
 </svg>
 <div id="labels" aria-hidden="true"></div>
-<iframe id="nation-gui" src="nation_gui.html" title="Controlled nation flag"></iframe>
+<iframe id="nation-gui" src="../nation_control/nation_gui.html" title="Controlled nation flag"></iframe>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
-<iframe id="control-panel" src="control.html" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/control.html" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
+<div id="troop-interface" hidden>
+  <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
+    <button id="troop-interface-close" type="button">Close</button>
+    <iframe id="troop-interface-frame" src="../troops/troopinterface.html" title="Manage units in selected state"></iframe>
+  </section>
+</div>
 <div id="super-event" hidden>
   <section id="super-event-card" role="dialog" aria-modal="true" aria-labelledby="super-event-title" aria-describedby="super-event-story">
     <button id="super-event-close" class="super-event-button" type="button" aria-label="Close event">Close</button>
@@ -5043,7 +5050,8 @@
 </div>
 <script src="cities.js" defer></script>
 <script src="country.js" defer></script>
-<script src="news/rs_event.js" defer></script>
-<script src="app.js" defer></script>
+<script src="../troops/troops.js" defer></script>
+<script src="../news/rs_event.js" defer></script>
+<script src="../app.js" defer></script>
 </body>
 </html>
