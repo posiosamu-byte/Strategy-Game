@@ -12,6 +12,8 @@ Then open [http://localhost:8082](http://localhost:8082). The root page opens th
 nation-selection menu; choose a nation and select **Start campaign** to load the
 map.
 
+The `main` branch is also deployed to GitHub Pages with `.github/workflows/pages.yml`.
+
 ## Economy
 
 Each nation starts with €1.5 million, distributed among its cities by population.
