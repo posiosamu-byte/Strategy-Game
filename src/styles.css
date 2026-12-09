@@ -123,6 +123,11 @@ select {
   vector-effect: non-scaling-stroke;
 }
 
+.troop-marker.marching .troop-tile {
+  stroke: #ffe66d;
+  stroke-width: 2.5;
+}
+
 .troop-marker image {
   pointer-events: none;
 }
@@ -320,8 +325,6 @@ select {
   white-space: nowrap;
 }
 
-<<<<<<< HEAD
-=======
 #troop-interface[hidden] {
   display: none;
 }
@@ -530,4 +533,3 @@ select {
     flex-wrap: wrap;
   }
 }
->>>>>>> 2abf455b6a412d04364653fa110d39b5a4d2e1b4

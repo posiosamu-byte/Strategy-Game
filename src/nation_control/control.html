@@ -191,7 +191,6 @@
         border-left: 0;
       }
     }
->>>>>>> 2abf455b6a412d04364653fa110d39b5a4d2e1b4:src/nation_control/control.html
   </style>
 </head>
 <body>
@@ -412,7 +411,8 @@
           return;
         }
         const action = event.data.action;
-        if (action !== 'begin-troop-move' && action !== 'cancel-troop-move') {
+        if (action !== 'begin-troop-move' && action !== 'cancel-troop-move'
+          && action !== 'cancel-troop-movement') {
           console.error(`Troop panel requested unknown action "${action}".`);
           return;
         }

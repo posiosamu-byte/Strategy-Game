@@ -164,6 +164,7 @@ const regionIdsByOwner=new Map(nationIds.map(id=>[id,new Set()]));
 const troopsByRegion=new Map(ids.map(id=>[id,[]]));
 let nextTroopId=1;
 let troopMoveSelection=null;
+const troopMovements=new Map();
 ids.forEach(id=>{
   const initial=R[id].owner||id;
   owner[id]=initialOwner[id]=initial;
@@ -198,6 +199,96 @@ edges.forEach(edge=>{
 function hasAdjacentTerritory(id,nationId){
   for(const neighbor of neighborsByRegion.get(id))if(owner[neighbor]===nationId)return true;
   return false;
+}
+function getShortestOwnedPath(sourceId,destinationId){
+  if(!regions.has(sourceId)||!regions.has(destinationId)||owner[sourceId]!==me||owner[destinationId]!==me)return null;
+  const queue=[sourceId],previous=new Map([[sourceId,null]]);
+  for(let index=0;index<queue.length;index++){
+    const regionId=queue[index];
+    if(regionId===destinationId){
+      const path=[];
+      let cursor=destinationId;
+      while(cursor!==null){
+        path.unshift(cursor);
+        cursor=previous.get(cursor);
+      }
+      return path;
+    }
+    for(const neighbor of neighborsByRegion.get(regionId)){
+      if(owner[neighbor]===me&&!previous.has(neighbor)){
+        previous.set(neighbor,regionId);
+        queue.push(neighbor);
+      }
+    }
+  }
+  return null;
+}
+function getOwnedMoveTargets(sourceId){
+  if(owner[sourceId]!==me)return [];
+  const targets=[],queue=[sourceId],visited=new Set(queue);
+  for(let index=0;index<queue.length;index++){
+    const regionId=queue[index];
+    for(const neighbor of neighborsByRegion.get(regionId)){
+      if(owner[neighbor]===me&&!visited.has(neighbor)){
+        visited.add(neighbor);
+        queue.push(neighbor);
+        targets.push(neighbor);
+      }
+    }
+  }
+  return targets;
+}
+function getTroopSpeed(troop){
+  const definition=GROUND_UNITS[troop.type];
+  return definition&&Number.isFinite(definition.speed)&&definition.speed>0?definition.speed:1;
+}
+function getTroopTravelDays(troop,sourceId,destinationId){
+  const path=getShortestOwnedPath(sourceId,destinationId);
+  if(!path)return null;
+  return Math.max(1,Math.ceil((path.length-1)*5/getTroopSpeed(troop)));
+}
+function cancelTroopMovement(troop){
+  if(!troop||!troop.movement)return false;
+  troopMovements.delete(troop.id);
+  delete troop.movement;
+  return true;
+}
+function processTroopMovements(){
+  let changed=false;
+  troopMovements.forEach((movement,troopId)=>{
+    const sourceTroops=troopsByRegion.get(movement.fromRegionId);
+    const troop=sourceTroops&&sourceTroops.find(unit=>unit.id===troopId);
+    if(!troop){
+      troopMovements.delete(troopId);
+      changed=true;
+      return;
+    }
+    if(owner[movement.fromRegionId]!==me||owner[movement.destinationId]!==me){
+      cancelTroopMovement(troop);
+      changed=true;
+      return;
+    }
+    movement.elapsedDays=(movement.elapsedDays||0)+1;
+    movement.remainingDays=Math.max(0,movement.totalDays-movement.elapsedDays);
+    const hopDays=5/getTroopSpeed(troop);
+    const pathIndex=Math.min(
+      movement.path.length-1,
+      Math.floor(movement.elapsedDays/hopDays)
+    );
+    movement.currentRegionId=movement.path[pathIndex];
+    movement.currentRegionName=R[movement.currentRegionId].name;
+    troop.movement.remainingDays=movement.remainingDays;
+    troop.movement.currentRegionId=movement.currentRegionId;
+    troop.movement.currentRegionName=movement.currentRegionName;
+    if(movement.remainingDays>0)return;
+    const troopIndex=sourceTroops.indexOf(troop);
+    if(troopIndex>=0)sourceTroops.splice(troopIndex,1);
+    troopsByRegion.get(movement.destinationId).push(troop);
+    delete troop.movement;
+    troopMovements.delete(troopId);
+    changed=true;
+  });
+  if(changed)render({regionIds:[],updateBorders:false,updateLabels:false});
 }
 function getCoreProgress(formableNation,playerId){
   return formableNation.coreNations.map(id=>{
@@ -280,6 +371,7 @@ GameTime.onDay(date=>{
   moneyBalance+=monthlyIncome;
   postEconomyState();
 });
+GameTime.onDay(processTroopMovements);
 setInterval(()=>{if(GameTime.tick(!!activeSuperEvent))postTimeState();},100);
 
 function playSuperEventMusic(){
@@ -425,7 +517,7 @@ function postControlState(){
     troops:troopsByRegion.get(sel),
     movingTroopId:troopMoveSelection&&troopMoveSelection.fromRegionId===sel?troopMoveSelection.unitId:null,
     moveTargets:owner[sel]===me
-      ?[...neighborsByRegion.get(sel)].filter(id=>owner[id]===me).map(id=>({id,name:R[id].name}))
+      ?getOwnedMoveTargets(sel).map(id=>({id,name:R[id].name}))
       :[],
     neighbors:selectedNeighbors.map(id=>({
       id,
@@ -467,6 +559,12 @@ window.addEventListener('message',event=>{
       troops.splice(troops.indexOf(troop),1);
       if(!troops.length)closeTroopInterface();
       render({regionIds:[],updateBorders:false,updateLabels:false});
+    }else if(action==='cancel-troop-movement'){
+      if(!cancelTroopMovement(troop)){
+        console.error('Troop interface requested cancellation for a troop that is not moving.');
+        return;
+      }
+      render({regionIds:[],updateBorders:false,updateLabels:false});
     }else if(action==='merge-units'){
       const sameType=troops.filter(unit=>unit.type===troop.type);
       if(sameType.length<2){
@@ -480,9 +578,12 @@ window.addEventListener('message',event=>{
       }
       render({regionIds:[],updateBorders:false,updateLabels:false});
     }else if(action==='begin-troop-move'){
-      const hasOwnedDestination=[...neighborsByRegion.get(regionId)].some(id=>owner[id]===me);
-      if(!hasOwnedDestination){
-        console.error('Troop interface requested a move with no adjacent owned state.');
+      if(troop.movement){
+        console.error('Troop interface requested a move while the troop is already marching.');
+        return;
+      }
+      if(getOwnedMoveTargets(regionId).length===0){
+        console.error('Troop interface requested a move with no reachable owned state.');
         return;
       }
       troopMoveSelection=null;
@@ -562,6 +663,10 @@ window.addEventListener('message',event=>{
       console.error('Control panel requested an invalid troop move.');
       return;
     }
+    if(troop.movement){
+      console.error('Control panel requested a move while the troop is already marching.');
+      return;
+    }
     troopMoveSelection={unitId:troop.id,fromRegionId:sel};
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='cancel-troop-move'){
@@ -570,6 +675,13 @@ window.addEventListener('message',event=>{
       return;
     }
     troopMoveSelection=null;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='cancel-troop-movement'){
+    const troop=sel&&troopsByRegion.get(sel).find(unit=>unit.id===event.data.unitId);
+    if(!troop||!cancelTroopMovement(troop)){
+      console.error('Control panel requested an invalid troop-movement cancellation.');
+      return;
+    }
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='reset'){
     resetGame();
@@ -676,56 +788,80 @@ function layoutLabels(){
 
 function renderTroopMarkers(){
   troopLayer.replaceChildren();
+  const markerGroups=new Map();
   troopsByRegion.forEach((troops,id)=>{
-    if(!troops.length)return;
-    const typeCounts=new Map();
-    troops.forEach(unit=>typeCounts.set(unit.type,(typeCounts.get(unit.type)||0)+(unit.count||1)));
-    const [x,y]=R[id].lp;
-    [...typeCounts].forEach(([type,count],index)=>{
-      if(!GROUND_UNITS[type]){
-        console.error(`Cannot render unknown troop type "${type}".`);
-        return;
+    troops.forEach(unit=>{
+      const renderRegionId=unit.movement
+        ?(unit.movement.currentRegionId||id)
+        :id;
+      const groupKey=`${renderRegionId}|${id}|${unit.type}`;
+      if(!markerGroups.has(groupKey)){
+        markerGroups.set(groupKey,{
+          renderRegionId,
+          sourceRegionId:id,
+          destinationRegionId:unit.movement?.destinationId||null,
+          type:unit.type,
+          count:0,
+          marching:Boolean(unit.movement)
+        });
       }
-      const offset=(index-(typeCounts.size-1)/2)*19;
-      const marker=document.createElementNS(svgNamespace,'g');
-      marker.classList.add('troop-marker');
-      marker.setAttribute('transform',`translate(${x+offset} ${y})`);
-      marker.setAttribute('data-region',id);
-      marker.setAttribute('role','button');
-      marker.setAttribute('tabindex','0');
-      marker.setAttribute('aria-label',`Manage ${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} in ${R[id].name}`);
-      const title=document.createElementNS(svgNamespace,'title');
-      title.textContent=`${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} in ${R[id].name}`;
-      const hitArea=document.createElementNS(svgNamespace,'rect');
-      hitArea.classList.add('troop-hit-area');
-      hitArea.setAttribute('x','-13');
-      hitArea.setAttribute('y','-13');
-      hitArea.setAttribute('width','26');
-      hitArea.setAttribute('height','26');
-      const tile=document.createElementNS(svgNamespace,'rect');
-      tile.setAttribute('x','-8.5');
-      tile.setAttribute('y','-8.5');
-      tile.setAttribute('width','17');
-      tile.setAttribute('height','17');
-      tile.setAttribute('rx','4');
-      const image=document.createElementNS(svgNamespace,'image');
-      image.setAttribute('x','-7');
-      image.setAttribute('y','-7');
-      image.setAttribute('width','14');
-      image.setAttribute('height','14');
-      image.setAttribute('href',`../troops/unit_sprite/${type}.png`);
-      image.setAttribute('preserveAspectRatio','xMidYMid meet');
-      marker.append(title,hitArea,tile,image);
-      if(count>1){
-        const quantity=document.createElementNS(svgNamespace,'text');
-        quantity.classList.add('troop-count');
-        quantity.setAttribute('x','8');
-        quantity.setAttribute('y','-5');
-        quantity.textContent=String(count);
-        marker.appendChild(quantity);
-      }
-      troopLayer.appendChild(marker);
+      const group=markerGroups.get(groupKey);
+      group.count+=(unit.count||1);
+      group.marching=group.marching||Boolean(unit.movement);
     });
+  });
+  markerGroups.forEach((group)=>{
+    const {renderRegionId,sourceRegionId,destinationRegionId,type,count,marching}=group;
+    if(!GROUND_UNITS[type]){
+      console.error(`Cannot render unknown troop type "${type}".`);
+      return;
+    }
+    const [x,y]=R[renderRegionId].lp;
+    const sameRegionGroups=[...markerGroups.values()].filter(candidate=>candidate.renderRegionId===renderRegionId);
+    const index=sameRegionGroups.indexOf(group);
+    const offset=(index-(sameRegionGroups.length-1)/2)*19;
+    const marker=document.createElementNS(svgNamespace,'g');
+    marker.classList.add('troop-marker');
+    marker.setAttribute('transform',`translate(${x+offset} ${y})`);
+    marker.setAttribute('data-region',sourceRegionId);
+    marker.setAttribute('role','button');
+    marker.setAttribute('tabindex','0');
+    if(marching)marker.classList.add('marching');
+    marker.setAttribute('aria-label',`Manage ${count} ${GROUND_UNITS[type].name}${count===1?'':' units'}${marching
+      ?` marching from ${R[sourceRegionId].name} to ${R[destinationRegionId].name}`
+      :` in ${R[sourceRegionId].name}`}`);
+    const title=document.createElementNS(svgNamespace,'title');
+    title.textContent=`${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} ${marching?'marching from':'stationed in'} ${R[sourceRegionId].name}`;
+    const hitArea=document.createElementNS(svgNamespace,'rect');
+    hitArea.classList.add('troop-hit-area');
+    hitArea.setAttribute('x','-13');
+    hitArea.setAttribute('y','-13');
+    hitArea.setAttribute('width','26');
+    hitArea.setAttribute('height','26');
+    const tile=document.createElementNS(svgNamespace,'rect');
+    tile.classList.add('troop-tile');
+    tile.setAttribute('x','-8.5');
+    tile.setAttribute('y','-8.5');
+    tile.setAttribute('width','17');
+    tile.setAttribute('height','17');
+    tile.setAttribute('rx','4');
+    const image=document.createElementNS(svgNamespace,'image');
+    image.setAttribute('x','-7');
+    image.setAttribute('y','-7');
+    image.setAttribute('width','14');
+    image.setAttribute('height','14');
+    image.setAttribute('href',`../troops/unit_sprite/${type}.png`);
+    image.setAttribute('preserveAspectRatio','xMidYMid meet');
+    marker.append(title,hitArea,tile,image);
+    if(count>1){
+      const quantity=document.createElementNS(svgNamespace,'text');
+      quantity.classList.add('troop-count');
+      quantity.setAttribute('x','8');
+      quantity.setAttribute('y','-5');
+      quantity.textContent=String(count);
+      marker.appendChild(quantity);
+    }
+    troopLayer.appendChild(marker);
   });
 }
 
@@ -741,9 +877,7 @@ function postTroopInterfaceState(){
     movingTroopId:troopMoveSelection&&troopMoveSelection.fromRegionId===activeTroopRegion
       ?troopMoveSelection.unitId
       :null,
-    moveTargets:[...neighborsByRegion.get(activeTroopRegion)]
-      .filter(id=>owner[id]===me)
-      .map(id=>({id,name:R[id].name}))
+    moveTargets:getOwnedMoveTargets(activeTroopRegion).map(id=>({id,name:R[id].name}))
   },'*');
 }
 
@@ -779,11 +913,15 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
     });
   }
   ids.forEach(id=>{
+    const reachable=troopMoveSelection
+      ?getShortestOwnedPath(troopMoveSelection.fromRegionId,id)!==null
+      :false;
     regions.get(id).classList.toggle(
       'move-target',
       Boolean(troopMoveSelection
         && owner[id]===me
-        && neighborsByRegion.get(troopMoveSelection.fromRegionId).has(id))
+        && reachable
+        && id!==troopMoveSelection.fromRegionId)
     );
   });
   renderTroopMarkers();
@@ -809,9 +947,11 @@ function select(id){
 function moveSelectedTroop(destinationId){
   if(!troopMoveSelection
     ||owner[destinationId]!==me
-    ||!neighborsByRegion.get(troopMoveSelection.fromRegionId).has(destinationId)){
+    ||destinationId===troopMoveSelection.fromRegionId){
     return false;
   }
+  const path=getShortestOwnedPath(troopMoveSelection.fromRegionId,destinationId);
+  if(!path)return false;
   const sourceTroops=troopsByRegion.get(troopMoveSelection.fromRegionId);
   const troopIndex=sourceTroops.findIndex(unit=>unit.id===troopMoveSelection.unitId);
   if(troopIndex<0){
@@ -820,16 +960,34 @@ function moveSelectedTroop(destinationId){
     render({regionIds:[],updateBorders:false,updateLabels:false});
     return false;
   }
-  const [troop]=sourceTroops.splice(troopIndex,1);
-  troopsByRegion.get(destinationId).push(troop);
+  const troop=sourceTroops[troopIndex];
+  const totalDays=getTroopTravelDays(troop,troopMoveSelection.fromRegionId,destinationId);
+  if(!totalDays){
+    troopMoveSelection=null;
+    return false;
+  }
+  const movement={
+    fromRegionId:troopMoveSelection.fromRegionId,
+    destinationId,
+    path,
+    totalDays,
+    elapsedDays:0,
+    remainingDays:totalDays,
+    currentRegionId:troopMoveSelection.fromRegionId,
+    currentRegionName:R[troopMoveSelection.fromRegionId].name,
+    destinationRegionName:R[destinationId].name
+  };
+  troop.movement=movement;
+  troopMovements.set(troop.id,movement);
   troopMoveSelection=null;
-  select(destinationId);
+  render({regionIds:[],updateBorders:false,updateLabels:false});
   return true;
 }
 
 // Palauttaa kaikki omistukset alkuasentoon.
 function resetGame(){
   troopMoveSelection=null;
+  troopMovements.clear();
   troopsByRegion.forEach(troops=>troops.length=0);
   nextTroopId=1;
   regionIdsByOwner.forEach(regions=>regions.clear());
