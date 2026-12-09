@@ -32,7 +32,7 @@ const nationColor=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.color
   :id==='de'&&germanReichFormed?GERMAN_REICH.color:N[id].color;
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const troopLayer=$('troops-layer');
-const economyGui=$('economy-gui'),timeGui=$('time-gui');
+const timeGui=$('time-gui');
 const troopInterfaceOverlay=$('troop-interface'),troopInterfaceFrame=$('troop-interface-frame');
 const superEventOverlay=$('super-event'),superEventTitle=$('super-event-title'),superEventSubtitle=$('super-event-subtitle');
 const superEventStory=$('super-event-story'),superEventVideo=$('super-event-video'),superEventVideoSource=$('super-event-video-source');
@@ -181,7 +181,8 @@ ids.forEach(id=>{
 const regions=new Map(ids.map(id=>[id,$(id)]));
 const cityIncomeByRegion=new Map(ids.map(id=>[id,0]));
 const cityRegionPaths=ids.map(id=>[id,regions.get(id)]);
-CITIES.forEach(({city,x,y})=>{
+CITIES.forEach(cityData=>{
+  const {city,x,y}=cityData;
   const point=new DOMPoint(x,y);
   const cityRegion=cityRegionPaths.find(([,path])=>path.isPointInFill(point))
     ||cityRegionPaths.reduce((nearest,candidate)=>{
@@ -190,6 +191,7 @@ CITIES.forEach(({city,x,y})=>{
       const candidateDistance=(candidateAnchor[0]-x)**2+(candidateAnchor[1]-y)**2;
       return candidateDistance<nearestDistance?candidate:nearest;
     });
+  cityData.regionId=cityRegion[0];
   cityIncomeByRegion.set(cityRegion[0],cityIncomeByRegion.get(cityRegion[0])+money[city]);
 });
 const cityRegionByName=new Map();
@@ -435,6 +437,7 @@ function canReformGermanReich(){
 }
 // A virtual nation is never captured itself; it just keeps owning whatever states are left to it.
 nationIds.filter(id=>N[id].virtual).forEach(id=>{owner[id]=initialOwner[id]=id});
+window.POPULATION_DATA.updateControlledPopulations(owner,true);
 const col=id=>nationColor(owner[id]);
 function setRegionOwner(id,nextOwner){
   const previousOwner=owner[id];
@@ -471,7 +474,7 @@ const nationGui=$('nation-gui');
 const controlPanel=$('control-panel');
 
 function postEconomyState(){
-  economyGui.contentWindow.postMessage({type:'economy-state',money:moneyBalance},'*');
+  postTimeState();
 }
 
 function updateNationFlag(){
@@ -481,13 +484,24 @@ function updateNationFlag(){
       :me==='de'&&germanReichFormed?GERMAN_REICH.flagTag:N[me].flagTag||me,
     name:nationName(me)
   },'*');
+  postTimeState();
 }
 nationGui.addEventListener('load',updateNationFlag);
-economyGui.addEventListener('load',postEconomyState);
 
 function postTimeState(){
   if(!timeGui.contentWindow)return;
-  timeGui.contentWindow.postMessage({type:'time-state',...GameTime.state},'*');
+  const nation=N[me];
+  if(!Number.isFinite(nation.population)||!Number.isFinite(nation.populationChangePercent)
+    ||!Number.isSafeInteger(moneyBalance)||moneyBalance<0){
+    throw new Error(`Population or treasury data is unavailable for controlled nation "${me}".`);
+  }
+  timeGui.contentWindow.postMessage({
+    type:'time-state',
+    ...GameTime.state,
+    money:moneyBalance,
+    population:nation.population,
+    populationChangePercent:nation.populationChangePercent
+  },'*');
 }
 timeGui.addEventListener('load',postTimeState);
 window.addEventListener('message',event=>{
@@ -498,9 +512,11 @@ window.addEventListener('message',event=>{
   postTimeState();
 });
 GameTime.onDay(date=>{
-  if(date.getUTCDate()!==1)return;
-  const monthlyIncome=calculateMoneyBalance();
-  moneyBalance+=monthlyIncome;
+  window.POPULATION_DATA.updateDaily(date,owner);
+  if(date.getUTCDate()===1){
+    const monthlyIncome=calculateMoneyBalance();
+    moneyBalance+=monthlyIncome;
+  }
   postEconomyState();
 });
 GameTime.onDay(processTroopMovements);
@@ -878,6 +894,8 @@ window.addEventListener('message',event=>{
     const formerOwner=owner[sel];
     dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     setRegionOwner(sel,me);
+    window.POPULATION_DATA.updateControlledPopulations(owner);
+    postEconomyState();
     render({regionIds:[sel]});
   }else if(action==='annex-nation'){
     if(!sel||owner[sel]===me){
@@ -888,6 +906,8 @@ window.addEventListener('message',event=>{
     const annexedRegions=[...regionIdsByOwner.get(formerOwner)];
     dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     annexedRegions.forEach(id=>setRegionOwner(id,me));
+    window.POPULATION_DATA.updateControlledPopulations(owner);
+    postEconomyState();
     render({regionIds:annexedRegions});
   }else if(action==='recruit-unit'){
     const unit=GROUND_UNITS[event.data.unitId];
@@ -1299,6 +1319,7 @@ function resetGame(){
     regionIdsByOwner.get(owner[id]).add(id);
   });
   moneyBalance=calculateMoneyBalance();
+  window.POPULATION_DATA.updateControlledPopulations(owner,true);
   sovietUnionFormed=false;
   germanReichFormed=false;
   labelRecords.forEach(record=>{

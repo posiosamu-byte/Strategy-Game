@@ -7,12 +7,31 @@
     * { box-sizing: border-box; }
   html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent;
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-    #time-panel { display: flex; width: 100%; min-height: 68px; flex-direction: column;
-      justify-content: center; gap: 6px; padding: 8px 12px; border: 2px solid #26313b;
+    #time-panel { display: flex; width: 100%; min-height: 72px; align-items: center;
+      gap: 12px; padding: 8px 10px; border: 2px solid #26313b;
       border-radius: 4px; background: #17202a; color: #fff2d2; }
+    #date-section { display: flex; min-width: 124px; flex-direction: column; gap: 6px; }
     #time-label { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
     #time-date { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
     #controls { display: flex; gap: 4px; }
+    #money-panel { display: flex; min-width: 128px; flex-direction: column; gap: 5px;
+      padding-left: 12px; border-left: 1px solid #3a4a5a; }
+    #money-label { color: #aeb8c2; font-size: 10px; font-weight: 700;
+      letter-spacing: .08em; text-transform: uppercase; }
+    #money-total { display: flex; align-items: baseline; gap: 5px; margin: 0;
+      font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+    #money-value { white-space: nowrap; }
+    #population-panel { display: flex; min-width: 146px; flex-direction: column; gap: 3px;
+      padding-left: 12px; border-left: 1px solid #3a4a5a; }
+    #population-label { color: #aeb8c2; font-size: 10px; font-weight: 700;
+      letter-spacing: .08em; text-transform: uppercase; }
+    #population-value { margin: 0; font-size: 16px; font-weight: 700;
+      font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #population-change { display: flex; justify-content: space-between; gap: 8px;
+      color: #aeb8c2; font-size: 11px; font-variant-numeric: tabular-nums; }
+    #population-change-value { color: #fff2d2; font-weight: 700; }
+    #population-change-value.positive { color: #9ee6a0; }
+    #population-change-value.negative { color: #ff9b94; }
     button { min-width: 28px; height: 22px; padding: 0 6px; border: 1px solid #3a4a5a; border-radius: 3px;
       background: #26313b; color: #fff2d2; font: 700 11px system-ui, sans-serif; cursor: pointer; }
     button:hover { background: #34424f; }
@@ -21,20 +40,44 @@
 </head>
 <body>
   <main id="time-panel">
-    <span id="time-label">Date</span>
-    <p id="time-date">--</p>
-    <div id="controls">
-      <button id="pause" aria-label="Pause or resume">❚❚</button>
-      <button data-speed="1">1×</button>
-      <button data-speed="2">2×</button>
-      <button data-speed="5">5×</button>
-    </div>
+    <section id="date-section">
+      <span id="time-label">Date</span>
+      <p id="time-date">--</p>
+      <div id="controls">
+        <button id="pause" aria-label="Pause or resume">❚❚</button>
+        <button data-speed="1">1×</button>
+        <button data-speed="2">2×</button>
+        <button data-speed="5">5×</button>
+      </div>
+    </section>
+    <section id="money-panel" aria-label="Treasury">
+      <span id="money-label">Money</span>
+      <p id="money-total"><span aria-hidden="true">€</span><span id="money-value">0</span></p>
+    </section>
+    <section id="population-panel" aria-label="Controlled country population">
+      <span id="population-label">Population</span>
+      <p id="population-value">--</p>
+      <div id="population-change">
+        <span>Change</span>
+        <strong id="population-change-value">--</strong>
+      </div>
+    </section>
   </main>
   <script>
     const dateEl = document.getElementById('time-date');
+    const moneyEl = document.getElementById('money-value');
+    const populationEl = document.getElementById('population-value');
+    const populationChangeEl = document.getElementById('population-change-value');
     const pauseBtn = document.getElementById('pause');
     const speedBtns = [...document.querySelectorAll('[data-speed]')];
     const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const moneyFormatter = new Intl.NumberFormat();
+    const populationFormatter = new Intl.NumberFormat('en-US');
+    const percentFormatter = new Intl.NumberFormat('en-US', {
+      signDisplay: 'always',
+      minimumFractionDigits: 5,
+      maximumFractionDigits: 5
+    });
 
     function send(payload) { window.parent.postMessage({ type: 'time-control', ...payload }, '*'); }
     pauseBtn.addEventListener('click', () => send({ action: 'toggle' }));
@@ -44,8 +87,19 @@
       const d = event.data;
       if (event.source !== window.parent || !d || d.type !== 'time-state') return;
       if (!Number.isFinite(d.timestamp)) { console.error('Received invalid game time.'); return; }
+      if (!Number.isSafeInteger(d.money) || d.money < 0
+        || !Number.isSafeInteger(d.population) || d.population < 0
+        || !Number.isFinite(d.populationChangePercent)) {
+        console.error('Received invalid game HUD state.');
+        return;
+      }
       const date = new Date(d.timestamp);
       dateEl.textContent = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+      moneyEl.textContent = moneyFormatter.format(d.money);
+      populationEl.textContent = populationFormatter.format(d.population);
+      populationChangeEl.textContent = `${percentFormatter.format(d.populationChangePercent)}%`;
+      populationChangeEl.classList.toggle('positive', d.populationChangePercent > 0);
+      populationChangeEl.classList.toggle('negative', d.populationChangePercent < 0);
       pauseBtn.textContent = d.paused ? '▶' : '❚❚';
       pauseBtn.classList.toggle('active', d.paused);
       speedBtns.forEach(b => b.classList.toggle('active', !d.paused && Number(b.dataset.speed) === d.speed));
