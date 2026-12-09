@@ -85,7 +85,7 @@
         const portrait = document.createElement('div');
         portrait.className = 'portrait';
         const image = document.createElement('img');
-        image.src = `unit_sprite/${unit.type}.png`;
+        image.src = `unit_sprite/${definition.sprite || 'infantry.png'}`;
         image.alt = '';
         portrait.appendChild(image);
 
@@ -97,7 +97,7 @@
         const stats = document.createElement('p');
         stats.className = 'unit-stats';
         stats.textContent =
-          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${definition.maxHealth}`;
+          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${Math.ceil(unit.health ?? definition.maxHealth * count)}/${unit.maxHealth ?? definition.maxHealth * count} · Upkeep €${(definition.upkeep || 0) * count}/mo · Manpower ${(definition.manpower || 0) * count}`;
         info.append(name, stats);
         const moveButton = document.createElement('button');
         const isMoving = data.movingTroopId === unit.id;
@@ -108,7 +108,9 @@
         moveButton.disabled = Boolean(data.movingTroopId && !isMoving)
           || (!isMoving && !isEnRoute && moveTargets.length === 0);
         if (isEnRoute) {
-          stats.textContent += ` · Marching via ${unit.movement.currentRegionName || 'route'} to ${unit.movement.destinationRegionName || 'destination'} · ${unit.movement.remainingDays}/${unit.movement.totalDays} days`;
+          stats.textContent += unit.movement.battling
+            ? ` · Fighting at ${unit.movement.destinationRegionName || 'the border'} · Day ${unit.movement.battleDays || 0}`
+            : ` · Marching via ${unit.movement.currentRegionName || 'route'} to ${unit.movement.destinationRegionName || 'destination'} · ${unit.movement.remainingDays}/${unit.movement.totalDays} days`;
         }
         moveButton.addEventListener('click', () => {
           window.parent.postMessage({

@@ -232,7 +232,8 @@
       throw new Error(`City "${city.city}" has no population data for country "${city.country}".`);
     }
     if (!Number.isInteger(city.popWeight) || city.popWeight < 1 || city.popWeight > 10) {
-      throw new Error(`City "${city.city}" has an invalid population weight.`);
+      console.warn(`City "${city.city}" has an invalid population weight; using 5.`);
+      city.popWeight = 5;
     }
     city.countryId = nationId;
     citiesByNation.get(nationId).push(city);

@@ -33,7 +33,9 @@ const nationColor=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.color
   :id==='de'&&germanReichFormed?GERMAN_REICH.color:N[id].color;
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const troopLayer=$('troops-layer');
+const combatToast=$('combat-toast');
 const timeGui=$('time-gui');
+const lawsOverlay=$('laws-overlay'),lawsFrame=$('laws-frame');
 const troopInterfaceOverlay=$('troop-interface'),troopInterfaceFrame=$('troop-interface-frame');
 const superEventOverlay=$('super-event'),superEventTitle=$('super-event-title'),superEventSubtitle=$('super-event-subtitle');
 const superEventStory=$('super-event-story'),superEventVideo=$('super-event-video'),superEventVideoSource=$('super-event-video-source');
@@ -169,6 +171,16 @@ const troopsByRegion=new Map(ids.map(id=>[id,[]]));
 let nextTroopId=1;
 let troopMoveSelection=null;
 const troopMovements=new Map();
+const CONSCRIPTION_LEVELS=new Map([
+  [1,0],[3,0],[5,5],[10,12],[20,25],[40,45]
+]);
+const TAXATION_REVENUE_PER_100K=new Map([
+  [10,5],[15,8],[20,12],[25,18],[30,26],[40,40]
+]);
+const laws={conscription:3,taxation:20};
+// Manpower consumed by healing; it only refills when the conscription law changes.
+let manpowerSpent=0;
+const REGEN_HEALTH_PER_DAY=0.03;
 const activeWars=new Map();
 const justifiedWarGoals=new Map();
 const warGoalJustifications=new Map();
@@ -325,9 +337,133 @@ function getWarMoveTargets(sourceId){
   }
   return targets;
 }
+function createTroop(type,count=1){
+  const definition=GROUND_UNITS[type];
+  if(!definition)throw new Error(`Cannot create unknown troop type "${type}".`);
+  const quantity=Math.max(1,Math.floor(count));
+  return {
+    id:nextTroopId++,
+    type,
+    count:quantity,
+    health:definition.maxHealth*quantity,
+    maxHealth:definition.maxHealth*quantity
+  };
+}
+function initializeTroopGarrisons(){
+  troopsByRegion.forEach(troops=>troops.length=0);
+  nextTroopId=1;
+  nationIds.forEach(nationId=>{
+    if(!regionIdsByOwner.get(nationId).size)return;
+    const capital=CITIES.find(city=>city.capital&&resolveCityNationId(city.country)===nationId);
+    const regionId=capital?cityRegionByName.get(capital.city):null;
+    const garrisonRegion=regionId&&owner[regionId]===nationId
+      ?regionId
+      :regionIdsByOwner.get(nationId).values().next().value;
+    troopsByRegion.get(garrisonRegion).push(createTroop('infantry',nationId===me?2:1));
+  });
+}
 function getTroopSpeed(troop){
   const definition=GROUND_UNITS[troop.type];
   return definition&&Number.isFinite(definition.speed)&&definition.speed>0?definition.speed:1;
+}
+function getTroopCount(troop){
+  return Math.max(0,Number.isFinite(troop.count)?Math.floor(troop.count):1);
+}
+function getTroopHealth(troop){
+  const definition=GROUND_UNITS[troop.type];
+  if(!definition)return 0;
+  const expectedHealth=definition.maxHealth*getTroopCount(troop);
+  return Math.max(0,Number.isFinite(troop.health)?troop.health:expectedHealth);
+}
+function getTroopMaxHealth(troop){
+  const definition=GROUND_UNITS[troop.type];
+  if(!definition)return 0;
+  const expectedHealth=definition.maxHealth*getTroopCount(troop);
+  return Math.max(expectedHealth,Number.isFinite(troop.maxHealth)?troop.maxHealth:expectedHealth);
+}
+function getStackCombatPower(troops,stat){
+  return troops.reduce((total,troop)=>{
+    const definition=GROUND_UNITS[troop.type];
+    if(!definition)return total;
+    const maxHealth=getTroopMaxHealth(troop);
+    if(maxHealth<=0)return total;
+    const healthRatio=getTroopHealth(troop)/maxHealth;
+    return total+(Number(definition[stat])||0)*(maxHealth/definition.maxHealth)*healthRatio;
+  },0);
+}
+function applyStackDamage(troops,damage){
+  let remaining=Math.max(0,damage);
+  const living=troops.filter(troop=>getTroopHealth(troop)>0);
+  const totalHealth=living.reduce((total,troop)=>total+getTroopHealth(troop),0);
+  if(totalHealth<=0)return;
+  living.forEach(troop=>{
+    if(remaining<=0)return;
+    const health=getTroopHealth(troop);
+    const share=Math.min(health,damage*(health/totalHealth));
+    troop.health=Math.max(0,health-share);
+    remaining-=share;
+    const definition=GROUND_UNITS[troop.type];
+    troop.count=Math.max(0,Math.ceil(troop.health/definition.maxHealth));
+    if(!troop.count){
+      troop.health=0;
+      troopMovements.delete(troop.id);
+    }
+  });
+}
+function removeDestroyedTroops(troops){
+  for(let index=troops.length-1;index>=0;index--){
+    if(getTroopHealth(troops[index])<=0||getTroopCount(troops[index])<=0)troops.splice(index,1);
+  }
+}
+function isTroopBelowCombatThreshold(troop){
+  const maxHealth=getTroopMaxHealth(troop);
+  return maxHealth>0&&getTroopHealth(troop)<=maxHealth*0.1;
+}
+function resolveTroopBattleRound(attackers,defenders,battleDays=0){
+  const attackPower=getStackCombatPower(attackers,'attack');
+  const attackerUnits=getStackUnitCount(attackers);
+  const defenderUnits=getStackUnitCount(defenders);
+  const parityBonus=attackerUnits>0&&defenderUnits>0&&attackerUnits>=defenderUnits*0.8
+    &&attackerUnits<=defenderUnits*1.2?1.5:1.2;
+  const entrenchmentBonus=1+Math.min(0.5,(Math.max(0,battleDays)+1)*0.025);
+  const defencePower=getStackCombatPower(defenders,'defence')*parityBonus*entrenchmentBonus;
+  const defenderAttackPower=getStackCombatPower(defenders,'attack')*1.15*entrenchmentBonus;
+  const attackerDefencePower=getStackCombatPower(attackers,'defence');
+  const attackDamage=attackPower*0.3*(attackPower/(attackPower+defencePower||1));
+  const defenceDamage=defenderAttackPower*0.3*(defenderAttackPower/(defenderAttackPower+attackerDefencePower||1));
+  applyStackDamage(defenders,attackDamage);
+  applyStackDamage(attackers,defenceDamage);
+  return {
+    attackerWithdraw:attackers.some(isTroopBelowCombatThreshold),
+    defendersRetreating:defenders.filter(isTroopBelowCombatThreshold),
+    attackDamage,
+    defenceDamage
+  };
+}
+function getStackUnitCount(troops){
+  return troops.reduce((total,troop)=>{
+    const definition=GROUND_UNITS[troop.type];
+    if(!definition)return total;
+    return total+getTroopMaxHealth(troop)/definition.maxHealth;
+  },0);
+}
+let combatToastTimer=null;
+function ensureEnemyDefenders(regionId){
+  const defenders=troopsByRegion.get(regionId);
+  if(!defenders.length)defenders.push(createTroop('infantry'));
+  return defenders;
+}
+function findTroopRegion(troopId){
+  for(const [regionId,troops] of troopsByRegion){
+    const troop=troops.find(unit=>unit.id===troopId);
+    if(troop)return {regionId,troops,troop};
+  }
+  return null;
+}
+function getDefenderRetreatRegion(regionId,defenderOwner,attackerRegions){
+  return [...neighborsByRegion.get(regionId)].find(neighborId=>
+    owner[neighborId]===defenderOwner&&!attackerRegions.has(neighborId)
+  )||null;
 }
 function getTroopTravelDays(troop,sourceId,destinationId){
   const path=getShortestOwnedPath(sourceId,destinationId);
@@ -341,27 +477,28 @@ function cancelTroopMovement(troop){
   return true;
 }
 function processTroopMovements(){
-  let changed=false;
-  troopMovements.forEach((movement,troopId)=>{
-    const sourceTroops=troopsByRegion.get(movement.fromRegionId);
-    const troop=sourceTroops&&sourceTroops.find(unit=>unit.id===troopId);
-    if(!troop){
+  let changed=processTroopRegeneration();
+  for(const [troopId,movement] of [...troopMovements]){
+    const located=findTroopRegion(troopId);
+    if(!located||located.regionId!==movement.fromRegionId){
       troopMovements.delete(troopId);
       changed=true;
-      return;
+      continue;
     }
+    const {troops:sourceTroops,troop}=located;
     if(owner[movement.fromRegionId]!==me
       ||(!movement.enemyCapture&&owner[movement.destinationId]!==me)
       ||(movement.enemyCapture&&owner[movement.destinationId]===me)){
       cancelTroopMovement(troop);
       changed=true;
-      return;
+      continue;
     }
+    if(movement.battling)continue;
     movement.elapsedDays=(movement.elapsedDays||0)+1;
     movement.remainingDays=Math.max(0,movement.totalDays-movement.elapsedDays);
     const hopDays=5/getTroopSpeed(troop);
     const pathIndex=Math.min(
-      movement.path.length-1,
+      movement.enemyCapture?0:movement.path.length-1,
       Math.floor(movement.elapsedDays/hopDays)
     );
     movement.currentRegionId=movement.path[pathIndex];
@@ -369,36 +506,136 @@ function processTroopMovements(){
     troop.movement.remainingDays=movement.remainingDays;
     troop.movement.currentRegionId=movement.currentRegionId;
     troop.movement.currentRegionName=movement.currentRegionName;
-    if(movement.remainingDays>0)return;
+    if(movement.remainingDays>0)continue;
     const troopIndex=sourceTroops.indexOf(troop);
-    if(troopIndex>=0)sourceTroops.splice(troopIndex,1);
     if(movement.enemyCapture){
-      const formerOwner=owner[movement.destinationId];
-      dirtyLabels.add(formerOwner);
-      dirtyLabels.add(me);
-      setRegionOwner(movement.destinationId,me);
-      troopsByRegion.get(movement.destinationId).push(troop);
-      if(!regionIdsByOwner.get(formerOwner).size){
-        const treasury=nationTreasuries.get(formerOwner)||0;
-        if(treasury>0){
-          moneyBalance+=treasury;
-          nationTreasuries.set(formerOwner,0);
-        }
-        activeWars.delete(formerOwner);
-      }
-      const warGoal=getWarGoal(formerOwner);
-      if(warGoal&&!warGoal.annexFully
-        &&[...warGoal.regionIds].every(regionId=>owner[regionId]===me)){
-        activeWars.delete(formerOwner);
-      }
+      ensureEnemyDefenders(movement.destinationId);
+      movement.battling=true;
+      movement.battleDays=0;
+      movement.currentRegionId=movement.fromRegionId;
+      movement.currentRegionName=R[movement.fromRegionId].name;
+      troop.movement.currentRegionId=movement.fromRegionId;
+      troop.movement.currentRegionName=R[movement.fromRegionId].name;
+      changed=true;
+      continue;
     }else{
+      if(troopIndex>=0)sourceTroops.splice(troopIndex,1);
       troopsByRegion.get(movement.destinationId).push(troop);
     }
     delete troop.movement;
     troopMovements.delete(troopId);
     changed=true;
+  }
+  const battles=new Map();
+  troopMovements.forEach((movement,troopId)=>{
+    if(!movement.enemyCapture||!movement.battling)return;
+    const located=findTroopRegion(troopId);
+    if(!located||located.regionId!==movement.fromRegionId)return;
+    if(!battles.has(movement.destinationId))battles.set(movement.destinationId,[]);
+    battles.get(movement.destinationId).push({...located,movement});
+  });
+  battles.forEach((attackEntries,destinationId)=>{
+    const defenders=troopsByRegion.get(destinationId);
+    const attackers=attackEntries.map(entry=>entry.troop);
+    const formerOwner=owner[destinationId];
+    if(!attackers.length||owner[destinationId]===me)return;
+    if(!defenders.length){
+      captureBattledRegion(destinationId,attackEntries,formerOwner);
+      changed=true;
+      return;
+    }
+    const round=resolveTroopBattleRound(
+      attackers,
+      defenders,
+      Math.max(...attackEntries.map(({movement})=>movement.battleDays||0))
+    );
+    attackEntries.forEach(({movement})=>{
+      movement.battleDays=(movement.battleDays||0)+1;
+    });
+    removeDestroyedTroops(defenders);
+    attackEntries.forEach(({troops})=>removeDestroyedTroops(troops));
+    const destroyedAttackers=attackEntries.filter(entry=>getTroopHealth(entry.troop)<=0);
+    destroyedAttackers.forEach(({troop})=>{
+      troopMovements.delete(troop.id);
+      delete troop.movement;
+    });
+    if(round.attackerWithdraw||!defenders.length){
+      const attackersRemain=attackEntries.filter(entry=>getTroopHealth(entry.troop)>0);
+      if(round.attackerWithdraw&&attackersRemain.length){
+        attackersRemain.forEach(({troop})=>{
+          troopMovements.delete(troop.id);
+          delete troop.movement;
+        });
+        showBattleMessage(destinationId,`Attackers withdrew from ${R[destinationId].name} at 10% strength.`);
+      }else if(!defenders.length){
+        captureBattledRegion(destinationId,attackEntries,formerOwner);
+      }
+      changed=true;
+      return;
+    }
+    const attackerRegions=new Set(attackEntries.map(entry=>entry.regionId));
+    let retreated=false;
+    for(const defender of round.defendersRetreating){
+      if(getTroopHealth(defender)<=0)continue;
+      const retreatRegionId=getDefenderRetreatRegion(destinationId,formerOwner,attackerRegions);
+      if(retreatRegionId){
+        const index=defenders.indexOf(defender);
+        if(index>=0)defenders.splice(index,1);
+        troopsByRegion.get(retreatRegionId).push(defender);
+        retreated=true;
+      }else{
+        defender.health=0;
+        defender.count=0;
+        const index=defenders.indexOf(defender);
+        if(index>=0)defenders.splice(index,1);
+      }
+    }
+    if(retreated)showBattleMessage(destinationId,`Defenders withdrew from ${R[destinationId].name} to hold the next state.`);
+    if(!defenders.length){
+      captureBattledRegion(destinationId,attackEntries,formerOwner);
+    }
+    changed=true;
   });
   if(changed)render({regionIds:[],updateBorders:false,updateLabels:false});
+}
+function showBattleMessage(regionId,message){
+  if(!combatToast)return;
+  combatToast.textContent=message;
+  combatToast.hidden=false;
+  clearTimeout(combatToastTimer);
+  combatToastTimer=setTimeout(()=>{combatToast.hidden=true;},6000);
+}
+function captureBattledRegion(destinationId,attackEntries,formerOwner){
+  const surviving=attackEntries.filter(entry=>getTroopHealth(entry.troop)>0);
+  if(!surviving.length)return;
+  dirtyLabels.add(formerOwner);
+  dirtyLabels.add(me);
+  setRegionOwner(destinationId,me);
+  surviving.forEach(({troops,troop})=>{
+    const index=troops.indexOf(troop);
+    if(index>=0)troops.splice(index,1);
+    troopsByRegion.get(destinationId).push(troop);
+    troopMovements.delete(troop.id);
+    delete troop.movement;
+  });
+  attackEntries.filter(entry=>!surviving.includes(entry)).forEach(({troop})=>{
+    troopMovements.delete(troop.id);
+    delete troop.movement;
+  });
+  if(!regionIdsByOwner.get(formerOwner).size){
+    const treasury=nationTreasuries.get(formerOwner)||0;
+    if(treasury>0){
+      moneyBalance+=treasury;
+      nationTreasuries.set(formerOwner,0);
+    }
+    activeWars.delete(formerOwner);
+  }
+  const warGoal=getWarGoal(formerOwner);
+  if(warGoal&&!warGoal.annexFully
+    &&[...warGoal.regionIds].every(regionId=>owner[regionId]===me)){
+    activeWars.delete(formerOwner);
+  }
+  showBattleMessage(destinationId,`Victory at ${R[destinationId].name}. Enemy forces are gone and the state is occupied.`);
 }
 function processWarGoalJustifications(){
   let changed=false;
@@ -438,7 +675,17 @@ function canReformGermanReich(){
 }
 // A virtual nation is never captured itself; it just keeps owning whatever states are left to it.
 nationIds.filter(id=>N[id].virtual).forEach(id=>{owner[id]=initialOwner[id]=id});
-window.POPULATION_DATA.updateControlledPopulations(owner,true);
+function updateControlledPopulations(resetChange=false){
+  if(window.POPULATION_DATA&&typeof window.POPULATION_DATA.updateControlledPopulations==='function'){
+    window.POPULATION_DATA.updateControlledPopulations(owner,resetChange);
+  }else{
+    nationIds.forEach(id=>{
+      if(!Number.isFinite(N[id].population))N[id].population=0;
+      if(!Number.isFinite(N[id].populationChangePercent))N[id].populationChangePercent=0;
+    });
+  }
+}
+updateControlledPopulations(true);
 const col=id=>nationColor(owner[id]);
 function setRegionOwner(id,nextOwner){
   const previousOwner=owner[id];
@@ -464,18 +711,113 @@ if(requestedCountry){
   if(N[requestedCountry])me=requestedCountry;
   else console.error(`Unknown playable country "${requestedCountry}".`);
 }
-function calculateMoneyBalance(){
+function calculateCityIncome(){
   return [...cityIncomeByRegion].reduce(
     (total,[regionId,income])=>total+(owner[regionId]===me?income:0),
     0
   );
 }
+function getControlledPopulation(){
+  return Math.max(0,Math.floor(N[me].population||0));
+}
+function getManpowerCapacity(){
+  return Math.floor(getControlledPopulation()*laws.conscription/100);
+}
+function calculateManpowerUsed(){
+  let used=0;
+  troopsByRegion.forEach((troops,regionId)=>{
+    if(owner[regionId]!==me)return;
+    troops.forEach(troop=>{
+      const definition=GROUND_UNITS[troop.type];
+      if(!definition||!Number.isFinite(definition.manpower))return;
+      used+=definition.manpower*getTroopCount(troop);
+    });
+  });
+  return used;
+}
+function getAvailableManpower(){
+  return Math.max(0,getManpowerCapacity()-calculateManpowerUsed()-manpowerSpent);
+}
+function processTroopRegeneration(){
+  let changed=false;
+  troopsByRegion.forEach((troops,regionId)=>{
+    if(owner[regionId]!==me)return;
+    troops.forEach(troop=>{
+      const definition=GROUND_UNITS[troop.type];
+      const movement=troopMovements.get(troop.id);
+      if(!definition||(movement&&movement.battling))return;
+      const maxHealth=getTroopMaxHealth(troop);
+      const health=getTroopHealth(troop);
+      if(health<=0||health>=maxHealth)return;
+      const manpowerPerHealth=definition.manpower/definition.maxHealth;
+      const available=getAvailableManpower();
+      const heal=Math.min(
+        maxHealth-health,
+        maxHealth*REGEN_HEALTH_PER_DAY,
+        manpowerPerHealth>0?available/manpowerPerHealth:Infinity
+      );
+      if(heal<=0)return;
+      troop.health=health+heal;
+      manpowerSpent+=heal*manpowerPerHealth;
+      changed=true;
+    });
+  });
+  return changed;
+}
+function calculateMoneyBalance(){
+  const baseIncome=calculateCityIncome();
+  const taxRevenue=Math.floor(getControlledPopulation()/100000)
+    *TAXATION_REVENUE_PER_100K.get(laws.taxation);
+  const conscriptionPenalty=CONSCRIPTION_LEVELS.get(laws.conscription)/100;
+  return Math.max(0,Math.round((baseIncome+taxRevenue)*(1-conscriptionPenalty)));
+}
+function calculateTroopUpkeep(){
+  let upkeep=0;
+  troopsByRegion.forEach((troops,regionId)=>{
+    if(owner[regionId]!==me)return;
+    troops.forEach(troop=>{
+      const definition=GROUND_UNITS[troop.type];
+      if(!definition||!Number.isFinite(definition.upkeep))return;
+      upkeep+=definition.upkeep*getTroopCount(troop);
+    });
+  });
+  return Math.max(0,upkeep);
+}
+function calculateMonthlyEconomy(){
+  const income=calculateMoneyBalance();
+  const upkeep=calculateTroopUpkeep();
+  return {income,upkeep,netIncome:income-upkeep};
+}
+function postLawsState(){
+  if(!lawsFrame.contentWindow)return;
+  const {netIncome}=calculateMonthlyEconomy();
+  lawsFrame.contentWindow.postMessage({
+    type:'laws-state',
+    nationName:nationName(me),
+    population:getControlledPopulation(),
+    manpower:getAvailableManpower(),
+    manpowerCapacity:getManpowerCapacity(),
+    conscription:laws.conscription,
+    conscriptionPenalty:CONSCRIPTION_LEVELS.get(laws.conscription),
+    taxation:laws.taxation,
+    netIncome
+  },'*');
+}
+function openLaws(){
+  lawsOverlay.hidden=false;
+  postLawsState();
+}
+function closeLaws(){
+  lawsOverlay.hidden=true;
+}
 moneyBalance=calculateMoneyBalance();
+initializeTroopGarrisons();
 const nationGui=$('nation-gui');
 const controlPanel=$('control-panel');
 
 function postEconomyState(){
   postTimeState();
+  postLawsState();
 }
 
 function updateNationFlag(){
@@ -488,10 +830,12 @@ function updateNationFlag(){
   postTimeState();
 }
 nationGui.addEventListener('load',updateNationFlag);
+lawsFrame.addEventListener('load',postLawsState);
 
 function postTimeState(){
   if(!timeGui.contentWindow)return;
   const nation=N[me];
+  const monthlyEconomy=calculateMonthlyEconomy();
   if(!Number.isFinite(nation.population)||!Number.isFinite(nation.populationChangePercent)
     ||!Number.isSafeInteger(moneyBalance)||moneyBalance<0){
     throw new Error(`Population or treasury data is unavailable for controlled nation "${me}".`);
@@ -500,6 +844,7 @@ function postTimeState(){
     type:'time-state',
     ...GameTime.state,
     money:moneyBalance,
+    ...monthlyEconomy,
     population:nation.population,
     populationChangePercent:nation.populationChangePercent
   },'*');
@@ -512,11 +857,44 @@ window.addEventListener('message',event=>{
   else if(action==='speed')GameTime.setSpeed(speed);
   postTimeState();
 });
+window.addEventListener('message',event=>{
+  if(event.source===nationGui.contentWindow&&event.data&&event.data.type==='open-laws'){
+    openLaws();
+    return;
+  }
+  if(event.source!==lawsFrame.contentWindow||!event.data||event.data.type!=='laws-action')return;
+  if(event.data.action!=='set-law'){
+    console.error(`Laws screen requested unknown action "${event.data.action}".`);
+    return;
+  }
+  const value=Number(event.data.value);
+  if(event.data.category==='conscription'){
+    if(!CONSCRIPTION_LEVELS.has(value)){
+      console.error(`Laws screen requested invalid conscription level "${event.data.value}".`);
+      return;
+    }
+    if(laws.conscription!==value)manpowerSpent=0;
+    laws.conscription=value;
+  }else if(event.data.category==='taxation'){
+    if(!TAXATION_REVENUE_PER_100K.has(value)){
+      console.error(`Laws screen requested invalid taxation level "${event.data.value}".`);
+      return;
+    }
+    laws.taxation=value;
+  }else{
+    console.error(`Laws screen requested unknown category "${event.data.category}".`);
+    return;
+  }
+  postLawsState();
+  postTimeState();
+});
 GameTime.onDay(date=>{
-  window.POPULATION_DATA.updateDaily(date,owner);
+  if(window.POPULATION_DATA&&typeof window.POPULATION_DATA.updateDaily==='function'){
+    window.POPULATION_DATA.updateDaily(date,owner);
+  }
   if(date.getUTCDate()===1){
-    const monthlyIncome=calculateMoneyBalance();
-    moneyBalance+=monthlyIncome;
+    const {netIncome}=calculateMonthlyEconomy();
+    moneyBalance=Math.max(0,moneyBalance+netIncome);
   }
   postEconomyState();
 });
@@ -648,6 +1026,7 @@ superEventMusicButton.addEventListener('click',()=>{
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&!superEventOverlay.hidden)closeSuperEvent();
   else if(event.key==='Escape'&&!troopInterfaceOverlay.hidden)closeTroopInterface();
+  else if(event.key==='Escape'&&!lawsOverlay.hidden)closeLaws();
 });
 
 let activeWarWidgetNation=null;
@@ -675,28 +1054,26 @@ function updateWarWidget(){
     warEnemyFlag.hidden=false;
     warEnemyFlag.src=`../flags/${flagTag}_flag.jpg`;
   }
-  whitePeace.disabled=progress<100;
-  forceDemands.disabled=progress<10;
+  whitePeace.disabled=false;
+  forceDemands.disabled=progress<80;
 }
 warEnemyButton.addEventListener('click',()=>{
   peaceOptions.hidden=!peaceOptions.hidden;
 });
 whitePeace.addEventListener('click',()=>{
   if(!activeWarWidgetNation)return;
-  const progress=calculateSurrenderProgress(activeWarWidgetNation);
-  if(progress<100){
-    console.error('White peace requires 100% enemy surrender progress.');
-    return;
-  }
-  activeWars.delete(activeWarWidgetNation);
+  const enemyId=activeWarWidgetNation;
+  activeWars.delete(enemyId);
+  justifiedWarGoals.delete(enemyId);
+  warGoalJustifications.delete(enemyId);
   peaceOptions.hidden=true;
   render({regionIds:[],updateBorders:false,updateLabels:false});
 });
 forceDemands.addEventListener('click',()=>{
   if(!activeWarWidgetNation)return;
   const progress=calculateSurrenderProgress(activeWarWidgetNation);
-  if(progress<10){
-    console.error('Force demands requires at least 10% enemy surrender progress.');
+  if(progress<80){
+    console.error('Force demands requires at least 80% enemy surrender progress.');
     return;
   }
   const enemyId=activeWarWidgetNation;
@@ -814,6 +1191,8 @@ window.addEventListener('message',event=>{
         return;
       }
       troop.count=sameType.reduce((total,unit)=>total+(unit.count||1),0);
+      troop.health=sameType.reduce((total,unit)=>total+getTroopHealth(unit),0);
+      troop.maxHealth=sameType.reduce((total,unit)=>total+getTroopMaxHealth(unit),0);
       const mergedUnits=new Set(sameType.filter(unit=>unit!==troop));
       for(let index=troops.length-1;index>=0;index--){
         if(mergedUnits.has(troops[index]))troops.splice(index,1);
@@ -895,7 +1274,7 @@ window.addEventListener('message',event=>{
     const formerOwner=owner[sel];
     dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     setRegionOwner(sel,me);
-    window.POPULATION_DATA.updateControlledPopulations(owner);
+    updateControlledPopulations();
     postEconomyState();
     render({regionIds:[sel]});
   }else if(action==='annex-nation'){
@@ -907,12 +1286,12 @@ window.addEventListener('message',event=>{
     const annexedRegions=[...regionIdsByOwner.get(formerOwner)];
     dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     annexedRegions.forEach(id=>setRegionOwner(id,me));
-    window.POPULATION_DATA.updateControlledPopulations(owner);
+    updateControlledPopulations();
     postEconomyState();
     render({regionIds:annexedRegions});
   }else if(action==='recruit-unit'){
     const unit=GROUND_UNITS[event.data.unitId];
-    if(!sel||id!==sel||owner[sel]!==me||event.data.unitId!=='infantry'||!unit){
+    if(!sel||id!==sel||owner[sel]!==me||!unit){
       console.error('Control panel requested an invalid troop recruitment.');
       return;
     }
@@ -926,18 +1305,34 @@ window.addEventListener('message',event=>{
         success:false,
         reason:'insufficient-funds',
         cost:unit.money,
-        balance:moneyBalance
+        balance:moneyBalance,
+        unitId:event.data.unitId
+      },'*');
+      return;
+    }
+    const manpowerCost=Math.max(0,Math.floor(unit.manpower||0));
+    if(getAvailableManpower()<manpowerCost){
+      controlPanel.contentWindow.postMessage({
+        type:'recruitment-result',
+        success:false,
+        reason:'insufficient-manpower',
+        cost:unit.money,
+        balance:moneyBalance,
+        manpower: getAvailableManpower(),
+        manpowerCost,
+        unitId:event.data.unitId
       },'*');
       return;
     }
     moneyBalance-=unit.money;
-    troopsByRegion.get(sel).push({id:nextTroopId++,type:event.data.unitId});
+    troopsByRegion.get(sel).push(createTroop(event.data.unitId));
     render({regionIds:[],updateBorders:false,updateLabels:false});
     controlPanel.contentWindow.postMessage({
       type:'recruitment-result',
       success:true,
       cost:unit.money,
-      balance:moneyBalance
+      balance:moneyBalance,
+      unitId:event.data.unitId
     },'*');
   }else if(action==='begin-troop-move'){
     const troop=sel&&troopsByRegion.get(sel).find(unit=>unit.id===event.data.unitId);
@@ -1084,12 +1479,18 @@ function renderTroopMarkers(){
           destinationRegionId:unit.movement?.destinationId||null,
           type:unit.type,
           count:0,
+          health:0,
+          maxHealth:0,
+          ownerId:owner[id],
           marching:Boolean(unit.movement)
         });
       }
       const group=markerGroups.get(groupKey);
       group.count+=(unit.count||1);
+      group.health+=getTroopHealth(unit);
+      group.maxHealth+=getTroopMaxHealth(unit);
       group.marching=group.marching||Boolean(unit.movement);
+      group.battling=group.battling||Boolean(unit.movement?.battling);
     });
   });
   markerGroups.forEach((group)=>{
@@ -1104,11 +1505,13 @@ function renderTroopMarkers(){
     const offset=(index-(sameRegionGroups.length-1)/2)*19;
     const marker=document.createElementNS(svgNamespace,'g');
     marker.classList.add('troop-marker');
+    marker.classList.toggle('enemy',group.ownerId!==me);
     marker.setAttribute('transform',`translate(${x+offset} ${y})`);
     marker.setAttribute('data-region',sourceRegionId);
     marker.setAttribute('role','button');
     marker.setAttribute('tabindex','0');
     if(marching)marker.classList.add('marching');
+    if(group.battling)marker.classList.add('battling');
     marker.setAttribute('aria-label',`Manage ${count} ${GROUND_UNITS[type].name}${count===1?'':' units'}${marching
       ?` marching from ${R[sourceRegionId].name} to ${R[destinationRegionId].name}`
       :` in ${R[sourceRegionId].name}`}`);
@@ -1132,9 +1535,23 @@ function renderTroopMarkers(){
     image.setAttribute('y','-7');
     image.setAttribute('width','14');
     image.setAttribute('height','14');
-    image.setAttribute('href',`../troops/unit_sprite/${type}.png`);
+    image.setAttribute('href',`../troops/unit_sprite/${GROUND_UNITS[type].sprite||'infantry.png'}`);
     image.setAttribute('preserveAspectRatio','xMidYMid meet');
-    marker.append(title,hitArea,tile,image);
+    const healthTrack=document.createElementNS(svgNamespace,'rect');
+    healthTrack.classList.add('troop-health-track');
+    healthTrack.setAttribute('x','-8.5');
+    healthTrack.setAttribute('y','-12.5');
+    healthTrack.setAttribute('width','17');
+    healthTrack.setAttribute('height','2.5');
+    healthTrack.setAttribute('rx','1.25');
+    const healthBar=document.createElementNS(svgNamespace,'rect');
+    healthBar.classList.add('troop-health-bar');
+    healthBar.setAttribute('x','-8.5');
+    healthBar.setAttribute('y','-12.5');
+    healthBar.setAttribute('width',String(17*Math.max(0,Math.min(1,group.health/group.maxHealth))));
+    healthBar.setAttribute('height','2.5');
+    healthBar.setAttribute('rx','1.25');
+    marker.append(title,hitArea,healthTrack,healthBar,tile,image);
     if(count>1){
       const quantity=document.createElementNS(svgNamespace,'text');
       quantity.classList.add('troop-count');
@@ -1156,6 +1573,8 @@ function postTroopInterfaceState(){
     regionId:activeTroopRegion,
     name:R[activeTroopRegion].name,
     units:troops,
+    controllable:owner[activeTroopRegion]===me,
+    ownerName:nationName(owner[activeTroopRegion]),
     movingTroopId:troopMoveSelection&&troopMoveSelection.fromRegionId===activeTroopRegion
       ?troopMoveSelection.unitId
       :null,
@@ -1165,7 +1584,7 @@ function postTroopInterfaceState(){
 }
 
 function openTroopInterface(regionId){
-  if(!regions.has(regionId)||owner[regionId]!==me||!troopsByRegion.get(regionId).length)return;
+  if(!regions.has(regionId)||!troopsByRegion.get(regionId).length)return;
   activeTroopRegion=regionId;
   troopInterfaceOverlay.hidden=false;
   select(regionId);
@@ -1182,7 +1601,6 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
   regionIds.forEach(id=>{
     const e=regions.get(id);
     e.style.fill=col(owner[id]);
-    e.style.stroke=id===sel?'':col(owner[id]); // peittää maiden välisen hiusraon
     e.classList.toggle('sel',id===sel);
     e.classList.toggle('mine',owner[id]===me);
   });
@@ -1209,6 +1627,7 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
     );
   });
   renderTroopMarkers();
+  postLawsState();
   postEconomyState();
   updateWarWidget();
   postControlState();
@@ -1256,27 +1675,6 @@ function moveSelectedTroop(destinationId){
     render({regionIds:[],updateBorders:false,updateLabels:false});
     return false;
   }
-  if(enemyCapture){
-    const formerOwner=enemyOwner;
-    const troop=sourceTroops[troopIndex];
-    sourceTroops.splice(troopIndex,1);
-    troopsByRegion.get(destinationId).push(troop);
-    dirtyLabels.add(formerOwner);
-    dirtyLabels.add(me);
-    setRegionOwner(destinationId,me);
-    troopMoveSelection=null;
-    select(destinationId);
-    if(!regionIdsByOwner.get(formerOwner).size){
-      const treasury=nationTreasuries.get(formerOwner)||0;
-      if(treasury>0){
-        moneyBalance+=treasury;
-        nationTreasuries.set(formerOwner,0);
-        postEconomyState();
-      }
-      activeWars.delete(formerOwner);
-    }
-    return true;
-  }
   const troop=sourceTroops[troopIndex];
   const totalDays=enemyCapture
     ?Math.max(1,Math.ceil(5/getTroopSpeed(troop)))
@@ -1319,8 +1717,12 @@ function resetGame(){
     owner[id]=initialOwner[id];
     regionIdsByOwner.get(owner[id]).add(id);
   });
+  laws.conscription=3;
+  laws.taxation=20;
+  manpowerSpent=0;
+  initializeTroopGarrisons();
+  updateControlledPopulations(true);
   moneyBalance=calculateMoneyBalance();
-  window.POPULATION_DATA.updateControlledPopulations(owner,true);
   sovietUnionFormed=false;
   germanReichFormed=false;
   labelRecords.forEach(record=>{
@@ -1449,6 +1851,10 @@ svg.addEventListener('keydown',event=>{
 });
 troopInterfaceFrame.addEventListener('load',postTroopInterfaceState);
 $('troop-interface-close').addEventListener('click',closeTroopInterface);
+$('laws-close').addEventListener('click',closeLaws);
+lawsOverlay.addEventListener('click',event=>{
+  if(event.target===lawsOverlay)closeLaws();
+});
 troopInterfaceOverlay.addEventListener('click',event=>{
   if(event.target===troopInterfaceOverlay)closeTroopInterface();
 });

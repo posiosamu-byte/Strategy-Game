@@ -97,11 +97,15 @@
 
     function render(data) {
       currentState = data;
-      stateName.textContent = data.name;
+      stateName.textContent = data.controllable
+        ? data.name
+        : `${data.name} · ${data.ownerName || 'Enemy forces'}`;
       unitsContainer.replaceChildren();
       empty.hidden = data.units.length > 0;
       const moveTargets = data.moveTargets || [];
-      status.textContent = data.movingTroopId
+      status.textContent = !data.controllable
+        ? `Enemy garrison owned by ${data.ownerName || 'another nation'}; inspection only.`
+        : data.movingTroopId
         ? `Move mode is active. Click a highlighted state in your country (${moveTargets.length} available).`
         : '';
 
@@ -118,7 +122,7 @@
         const portrait = document.createElement('div');
         portrait.className = 'portrait';
         const image = document.createElement('img');
-        image.src = `unit_sprite/${unit.type}.png`;
+        image.src = `unit_sprite/${definition.sprite || 'infantry.png'}`;
         image.alt = '';
         portrait.appendChild(image);
 
@@ -130,23 +134,25 @@
         const stats = document.createElement('p');
         stats.className = 'unit-stats';
         stats.textContent =
-          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${definition.maxHealth}`;
+          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${Math.ceil(unit.health ?? definition.maxHealth * count)}/${unit.maxHealth ?? definition.maxHealth * count} · Upkeep €${(definition.upkeep || 0) * count}/mo · Manpower ${(definition.manpower || 0) * count}`;
         if (unit.movement) {
-          stats.textContent += ` · Marching via ${unit.movement.currentRegionName || 'route'} to ${unit.movement.destinationRegionName || 'destination'} · ${unit.movement.remainingDays}/${unit.movement.totalDays} days`;
+          stats.textContent += unit.movement.battling
+            ? ` · Fighting at ${unit.movement.destinationRegionName || 'the border'} · Day ${unit.movement.battleDays || 0}`
+            : ` · Marching via ${unit.movement.currentRegionName || 'route'} to ${unit.movement.destinationRegionName || 'destination'} · ${unit.movement.remainingDays}/${unit.movement.totalDays} days`;
         }
         info.append(name, stats);
 
         const actions = document.createElement('div');
         actions.className = 'actions';
         addAction(actions, 'Merge same type', 'merge-units', unit,
-          sameTypeCount < 2 || Boolean(data.movingTroopId));
+          !data.controllable || sameTypeCount < 2 || Boolean(data.movingTroopId));
         addAction(actions, count > 1 ? `Disband ×${count}` : 'Disband',
-          'disband-unit', unit, Boolean(data.movingTroopId));
+          'disband-unit', unit, !data.controllable || Boolean(data.movingTroopId));
         addAction(actions, unit.movement ? 'Cancel march'
           : 'Move',
           unit.movement ? 'cancel-troop-movement' : 'begin-troop-move',
           unit,
-          (!unit.movement && moveTargets.length === 0) || Boolean(data.movingTroopId));
+          !data.controllable || (!unit.movement && moveTargets.length === 0) || Boolean(data.movingTroopId));
         card.append(portrait, info, actions);
         unitsContainer.appendChild(card);
       });

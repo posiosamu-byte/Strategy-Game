@@ -570,7 +570,7 @@
           || latestState.selected.ownerId !== latestState.playerId
           || latestState.selected.id !== recruitingStateId
           || event.data.stateId !== recruitingStateId
-          || event.data.unitId !== 'infantry') {
+          || typeof event.data.unitId !== 'string') {
           console.error('Recruitment page requested an invalid troop recruitment.');
           return;
         }

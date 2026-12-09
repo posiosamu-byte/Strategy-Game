@@ -5054,20 +5054,27 @@
 <iframe id="control-panel" src="../nation_control/control.html" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
+<div id="combat-toast" hidden role="status" aria-live="polite"></div>
 <aside id="war-widget" hidden aria-label="Active war">
   <progress id="war-surrender-progress" max="100" value="0"></progress>
   <button id="war-enemy-button" type="button" aria-haspopup="menu">
     <img id="war-enemy-flag" alt="">
   </button>
   <div id="peace-options" hidden role="menu" aria-label="Peace options">
-    <button id="white-peace" type="button" role="menuitem" disabled>White peace</button>
-    <button id="force-demands" type="button" role="menuitem" disabled>Force demands</button>
+    <button id="white-peace" type="button" role="menuitem">White peace</button>
+    <button id="force-demands" type="button" role="menuitem" title="Requires 80% surrender progress" disabled>Force demands</button>
   </div>
 </aside>
 <div id="troop-interface" hidden>
   <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
     <button id="troop-interface-close" type="button">Close</button>
     <iframe id="troop-interface-frame" src="../troops/troopinterface.html" title="Manage units in selected state"></iframe>
+  </section>
+</div>
+<div id="laws-overlay" hidden>
+  <section id="laws-card" role="dialog" aria-modal="true" aria-label="National laws">
+    <button id="laws-close" type="button">Close</button>
+    <iframe id="laws-frame" src="../nation_control/laws.html" title="National laws"></iframe>
   </section>
 </div>
 <div id="super-event" hidden>

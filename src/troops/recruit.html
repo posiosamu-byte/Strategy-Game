@@ -14,6 +14,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; padding: 8px 0; }
     h1 { margin: 0 0 8px; font-size: 16px; }
+    #units { display: grid; gap: 9px; }
     .unit {
       display: grid;
       grid-template-columns: 58px minmax(0, 1fr);
@@ -35,8 +36,9 @@
     .name { margin: 0 0 4px; font-weight: 700; }
     .stats { margin: 0; opacity: .75; font-size: 12px; }
     button {
+      grid-column: 1 / -1;
       width: 100%;
-      margin-top: 10px;
+      margin-top: 2px;
       padding: 9px 12px;
       border: 0;
       border-radius: 7px;
@@ -53,46 +55,75 @@
 <body>
   <h1>Available units</h1>
   <article class="unit">
-    <div class="portrait"><img src="unit_sprite/infantry.png" alt=""></div>
+    <div class="portrait"><img id="unit-image" src="unit_sprite/infantry.png" alt=""></div>
     <div>
       <p class="name" id="unit-name">Infantry</p>
       <p class="stats" id="unit-stats"></p>
+      <p class="stats" id="unit-role"></p>
     </div>
   </article>
-  <button id="recruit" type="button">Recruit Infantry</button>
+  <div id="units"></div>
   <p id="status" role="status" aria-live="polite"></p>
 
   <script src="troops.js"></script>
   <script>
-    const infantry = window.GROUND_UNITS && window.GROUND_UNITS.infantry;
     const stateId = new URLSearchParams(window.location.search).get('state');
-    const recruitButton = document.getElementById('recruit');
+    const units = document.getElementById('units');
     const status = document.getElementById('status');
+    const pendingButtons = new Map();
+    const unitDefinitions = window.GROUND_UNITS || {};
 
-    if (!infantry || !stateId) {
-      recruitButton.disabled = true;
+    if (!stateId || !Object.keys(unitDefinitions).length) {
       status.textContent = 'Recruitment data or selected state is unavailable.';
-      console.error('Recruitment page is missing infantry data or a state ID.');
+      console.error('Recruitment page is missing ground-unit data or a state ID.');
     } else {
-      document.getElementById('unit-name').textContent = infantry.name;
-      document.getElementById('unit-stats').textContent =
-        `Attack ${infantry.attack} · Defence ${infantry.defence} · Speed ${infantry.speed} · Health ${infantry.maxHealth} · Cost €${infantry.money}`;
-      recruitButton.addEventListener('click', () => {
-        recruitButton.disabled = true;
-        window.parent.postMessage({
-          type: 'recruit-unit',
-          stateId,
-          unitId: 'infantry'
-        }, '*');
-        status.textContent = 'Recruitment request sent. Check the state troop panel.';
+      document.querySelector('.unit').remove();
+      Object.entries(unitDefinitions).forEach(([unitId, definition]) => {
+        const card = document.createElement('article');
+        card.className = 'unit';
+        const portrait = document.createElement('div');
+        portrait.className = 'portrait';
+        const image = document.createElement('img');
+        image.src = `unit_sprite/${definition.sprite || 'infantry.png'}`;
+        image.alt = '';
+        portrait.appendChild(image);
+        const info = document.createElement('div');
+        const name = document.createElement('p');
+        name.className = 'name';
+        name.textContent = definition.name;
+        const stats = document.createElement('p');
+        stats.className = 'stats';
+        stats.textContent =
+          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${definition.maxHealth} · Cost €${definition.money} · Upkeep €${definition.upkeep || 0}/mo · Manpower ${definition.manpower || 0}`;
+        const role = document.createElement('p');
+        role.className = 'stats';
+        role.textContent = definition.role || '';
+        info.append(name, stats, role);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = `Recruit ${definition.name}`;
+        button.addEventListener('click', () => {
+          pendingButtons.forEach(pending => { pending.disabled = false; });
+          button.disabled = true;
+          pendingButtons.clear();
+          pendingButtons.set(unitId, button);
+          window.parent.postMessage({ type: 'recruit-unit', stateId, unitId }, '*');
+          status.textContent = `Recruitment request sent for ${definition.name}.`;
+        });
+        card.append(portrait, info, button);
+        units.appendChild(card);
       });
       window.addEventListener('message', event => {
         if (event.source !== window.parent || !event.data || event.data.type !== 'recruitment-result') return;
-        recruitButton.disabled = false;
+        pendingButtons.forEach(button => { button.disabled = false; });
+        pendingButtons.clear();
+        const definition = unitDefinitions[event.data.unitId];
         if (event.data.success) {
-          status.textContent = `${infantry.name} recruited for €${event.data.cost}. Remaining money: €${event.data.balance}.`;
+          status.textContent = `${definition ? definition.name : 'Unit'} recruited for €${event.data.cost}. Remaining money: €${event.data.balance}.`;
         } else if (event.data.reason === 'insufficient-funds') {
           status.textContent = `Not enough money. This unit costs €${event.data.cost}; you have €${event.data.balance}.`;
+        } else if (event.data.reason === 'insufficient-manpower') {
+          status.textContent = `Not enough manpower. This unit requires ${event.data.manpowerCost}; you have ${event.data.manpower} available.`;
         } else {
           console.error('Recruitment failed with an unknown result.');
           status.textContent = 'Recruitment failed.';
