@@ -1406,7 +1406,7 @@ function updateLabelTerritories(){
     if(!dirtyLabels.has(id))return;
     const parts=[...regionIdsByOwner.get(id)].map(regionId=>regionGeometry.get(regionId));
     if(!parts.length){
-      record.area=0;record.point=null;record.baseFontSize=9;
+      record.area=0;record.point=null;record.baseFontSize=12;
       return;
     }
     const area=parts.reduce((sum,part)=>sum+part.area,0);
@@ -1422,7 +1422,7 @@ function updateLabelTerritories(){
     if(holdsOnlyOwn&&N[id].lp)point={x:N[id].lp[0],y:N[id].lp[1]};
     record.area=area;
     record.point=point;
-    record.baseFontSize=Math.max(9,Math.min(36,12*Math.sqrt(area/42000)));
+    record.baseFontSize=Math.max(12,Math.min(46,15.5*Math.sqrt(area/42000)));
   });
   dirtyLabels.clear();
 }
@@ -1802,11 +1802,22 @@ document.querySelectorAll('#zoom button').forEach(b=>b.onclick=()=>{
 const P=new Map();let moved=0,last=0;
 const dist=()=>{const v=[...P.values()];return v.length===2?Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y):0};
 svg.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;last=dist()});
+const hoverOutline=document.createElementNS('http://www.w3.org/2000/svg','path');
+hoverOutline.id='hover-outline';
+document.getElementById('borders').parentNode.appendChild(hoverOutline);
+let hoveredRegionId=null;
+function setHoveredRegion(id){
+  if(id===hoveredRegionId)return;
+  hoveredRegionId=id;
+  if(id)hoverOutline.setAttribute('d',regions.get(id).getAttribute('d'));
+  else hoverOutline.removeAttribute('d');
+}
 svg.addEventListener('pointermove',e=>{
   const p=P.get(e.pointerId);
   if(!p){
     // Hiirikohdistuksen päällä oleva maa näytetään pienenä vihjeenä.
     const t=e.target.closest('.r');
+    setHoveredRegion(t?t.id:null);
     if(!t){tip.hidden=true;return}
     const id=t.id;tip.textContent=R[id].name+(home(id)!==id?`, ${nationName(home(id))}`:'')+(owner[id]!==home(id)?` (held by ${nationName(owner[id])})`:'');
     tip.style.left=e.clientX+14+'px';tip.style.top=e.clientY+14+'px';tip.hidden=false;return;
@@ -1841,7 +1852,7 @@ const up=e=>{
   P.delete(e.pointerId);
 };
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
-svg.addEventListener('pointerleave',()=>{tip.hidden=true});
+svg.addEventListener('pointerleave',()=>{tip.hidden=true;setHoveredRegion(null)});
 svg.addEventListener('keydown',event=>{
   const marker=event.target.closest('.troop-marker');
   if(marker&&(event.key==='Enter'||event.key===' ')){
