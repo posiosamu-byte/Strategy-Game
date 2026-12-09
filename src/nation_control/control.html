@@ -197,6 +197,18 @@
     .construction-notice[data-success="true"] { color: #82d69a; }
     .construction-notice[data-success="false"] { color: #ff8585; }
 
+    .recruit-option {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 0;
+      border-top: 1px solid var(--edge);
+    }
+    .recruit-option:first-of-type { border-top: 0; }
+    .recruit-option p { margin: 2px 0; }
+    .recruit-option .act { flex: 0 0 auto; width: auto; margin: 0; }
+
     #russia-control-frame,
     #german-control-frame {
       display: block;
@@ -356,6 +368,7 @@
     <button id="reset" class="act" type="button" data-action="reset">Reset game</button>
   </main>
   <script src="../economy/economy.js"></script>
+  <script src="../troops/troops.js"></script>
   <script>
     const modeTitle = document.getElementById('mode-title');
     const playerName = document.getElementById('player-name');
@@ -394,6 +407,8 @@
     let activeTabRegionId = null;
     let constructionNotice = '';
     let constructionNoticeSuccess = true;
+    let recruitmentNotice = '';
+    let recruitmentNoticeSuccess = true;
 
     function sendRussiaControlState() {
       if (!latestState || latestState.playerId !== 'ru') return;
@@ -477,7 +492,7 @@
         type: 'recruitment-state',
         stateId: selected.id,
         cost: selected.recruitmentCost,
-        balance: latestState.moneyBalance
+        balance:latestState.moneyBalance
       }, '*');
     }
 
@@ -578,6 +593,46 @@
       }
     }
 
+    function renderRecruitment(parent, selected) {
+      const notice = addParagraph(parent, recruitmentNotice, 'construction-notice');
+      notice.dataset.success = String(recruitmentNoticeSuccess);
+      notice.setAttribute('aria-live', 'polite');
+      notice.hidden = !recruitmentNotice;
+      addParagraph(parent, `Available money: €${window.ECONOMY.formatMoney(latestState.moneyBalance)}`);
+      addParagraph(parent, `Available manpower: ${new Intl.NumberFormat().format(selected.availableManpower || 0)}`, 'mute');
+      const section = document.createElement('section');
+      section.className = 'construction-group';
+      const heading = document.createElement('h3');
+      heading.textContent = 'Recruit units';
+      section.appendChild(heading);
+      Object.entries(window.GROUND_UNITS || {}).forEach(([unitId, definition]) => {
+        const cost = unitId === 'infantry' ? selected.recruitmentCost : definition.money;
+        const row = document.createElement('div');
+        row.className = 'recruit-option';
+        const description = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`;
+        description.append(
+          title,
+          document.createTextNode(` · Attack ${definition.attack} · Defence ${definition.defence}`)
+        );
+        const stats = document.createElement('p');
+        stats.textContent = `Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Health ${definition.maxHealth} · Manpower ${new Intl.NumberFormat().format(definition.manpower)}`;
+        description.appendChild(stats);
+        const button = document.createElement('button');
+        button.className = 'act';
+        button.type = 'button';
+        button.dataset.action = 'recruit-unit';
+        button.dataset.unitId = unitId;
+        button.textContent = 'Recruit';
+        button.disabled = latestState.moneyBalance < cost
+          || (selected.availableManpower || 0) < (definition.manpower || 0);
+        row.append(description, button);
+        section.appendChild(row);
+      });
+      parent.appendChild(section);
+    }
+
     function render(state) {
       const previousSelection = latestState && latestState.selected;
       if (previousSelection && state.selected
@@ -648,7 +703,7 @@
         warJustification.hidden = true;
         const tabs = document.createElement('div');
         tabs.className = 'management-tabs';
-        [['overview', 'Overview'], ['military', 'Military'], ['construction', 'Construction']].forEach(([tab, label]) => {
+        [['overview', 'Overview'], ['military', 'Military'], ['construction', 'Construction'], ['recruit', 'Recruit']].forEach(([tab, label]) => {
           const button = document.createElement('button');
           button.className = 'act';
           button.type = 'button';
@@ -661,6 +716,8 @@
         details.appendChild(tabs);
         if (activeTab === 'construction') {
           renderConstruction(details, selected.construction);
+        } else if (activeTab === 'recruit') {
+          renderRecruitment(details, selected);
         } else if (activeTab === 'military') {
           addParagraph(details, 'National military management.', 'mute');
           const military = state.military || {totalUnits:0,selectedUnits:0};
@@ -687,12 +744,6 @@
           details.appendChild(militaryActions);
         } else {
           addParagraph(details, 'This territory is under your management.', 'mute');
-          const recruitButton = document.createElement('button');
-          recruitButton.className = 'act';
-          recruitButton.type = 'button';
-          recruitButton.dataset.action = 'open-recruit';
-          recruitButton.textContent = 'Recruit';
-          details.appendChild(recruitButton);
         }
         return;
       }
@@ -758,6 +809,20 @@
       if (button.dataset.action === 'management-tab') {
         activeTab = button.dataset.tab;
         if (latestState) render(latestState);
+        return;
+      }
+      if (button.dataset.action === 'recruit-unit') {
+        if (!latestState || !latestState.selected
+          || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Recruitment can only be requested for a player-owned state.');
+          return;
+        }
+        window.parent.postMessage({
+          type:'control-action',
+          action:'recruit-unit',
+          id:latestState.selected.id,
+          unitId:button.dataset.unitId
+        }, '*');
         return;
       }
       if (button.dataset.action === 'open-recruit') {
@@ -880,7 +945,13 @@
         return;
       }
       if (event.source === window.parent && event.data && event.data.type === 'recruitment-result') {
-        recruitFrame.contentWindow.postMessage(event.data, '*');
+        recruitmentNoticeSuccess = Boolean(event.data.success);
+        recruitmentNotice = event.data.success
+          ? `${window.GROUND_UNITS[event.data.unitId]?.name || 'Unit'} recruited for €${window.ECONOMY.formatMoney(event.data.cost)}.`
+          : event.data.reason === 'insufficient-manpower'
+            ? `Not enough manpower. This unit requires ${event.data.manpowerCost}; you have ${event.data.manpower} available.`
+            : `Not enough money. This unit costs €${window.ECONOMY.formatMoney(event.data.cost)}.`;
+        if (latestState) render(latestState);
         return;
       }
       if (event.source === germanControlFrame.contentWindow && event.data && event.data.type === 'germany-control-ready') {

@@ -1511,6 +1511,7 @@ function postControlState(){
     ownerId:owner[sel],
     ownerName:nationName(owner[sel]),
     recruitmentCost:owner[sel]===me?getInfantryRecruitmentCost(sel):null,
+    availableManpower:owner[sel]===me?getAvailableManpower():0,
     canAnnex:owner[sel]!==me&&hasAdjacentTerritory(sel,me),
     canAnnexNation:owner[sel]!==me,
     annexNationRegionCount:regionIdsByOwner.get(owner[sel]).size,
