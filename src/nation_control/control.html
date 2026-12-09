@@ -339,10 +339,19 @@
       <progress id="war-justification-progress" max="90" value="0"></progress>
     </aside>
     <section id="nation-controls" hidden aria-label="National decisions">
-      <iframe id="russia-control-frame" src="rs_control.html" title="Russia national decisions"></iframe>
+      <iframe id="russia-control-frame" src="ru_control.html" title="Russia national decisions"></iframe>
     </section>
     <section id="german-controls" hidden aria-label="German national decisions">
       <iframe id="german-control-frame" src="de.control.html" title="German national decisions"></iframe>
+    </section>
+    <section id="czech-controls" hidden aria-label="Czech national decisions">
+      <iframe id="czech-control-frame" src="cz.control.html" title="Czech national decisions"></iframe>
+    </section>
+    <section id="yugoslav-controls" hidden aria-label="Yugoslav national decisions">
+      <iframe id="yugoslav-control-frame" src="yug_control.html" title="Yugoslav national decisions"></iframe>
+    </section>
+    <section id="nordic-controls" hidden aria-label="Nordic national decisions">
+      <iframe id="nordic-control-frame" src="nord_control.html" title="Nordic national decisions"></iframe>
     </section>
     <button id="reset" class="act" type="button" data-action="reset">Reset game</button>
   </main>
@@ -356,6 +365,12 @@
     const russiaControlFrame = document.getElementById('russia-control-frame');
     const germanControls = document.getElementById('german-controls');
     const germanControlFrame = document.getElementById('german-control-frame');
+    const czechControls = document.getElementById('czech-controls');
+    const czechControlFrame = document.getElementById('czech-control-frame');
+    const yugoslavControls = document.getElementById('yugoslav-controls');
+    const yugoslavControlFrame = document.getElementById('yugoslav-control-frame');
+    const nordicControls = document.getElementById('nordic-controls');
+    const nordicControlFrame = document.getElementById('nordic-control-frame');
     const troopPanel = document.getElementById('troop-panel');
     const troopFrame = document.getElementById('troop-frame');
     const recruitPanel = document.getElementById('recruit-panel');
@@ -396,6 +411,36 @@
         formed: latestState.germanReichFormed,
         canReform: latestState.canReformGermanReich,
         cores: latestState.germanCoreProgress
+      }, '*');
+    }
+
+    function sendCzechControlState() {
+      if (!latestState || latestState.playerId !== 'cz') return;
+      czechControlFrame.contentWindow.postMessage({
+        type: 'czech-control-state',
+        formed: latestState.czechoslovakiaFormed,
+        canReform: latestState.canReformCzechoslovakia,
+        cores: latestState.czechCoreProgress
+      }, '*');
+    }
+
+    function sendYugoslavControlState() {
+      if (!latestState || !['si','hr','ba','rs','me','mk','xk'].includes(latestState.playerId)) return;
+      yugoslavControlFrame.contentWindow.postMessage({
+        type: 'yug-control-state',
+        formed: latestState.yugoslaviaFormed,
+        canReform: latestState.canReformYugoslavia,
+        cores: latestState.yugoslavCoreProgress
+      }, '*');
+    }
+
+    function sendNordicControlState() {
+      if (!latestState || !['se','no','dk','fi','is'].includes(latestState.playerId)) return;
+      nordicControlFrame.contentWindow.postMessage({
+        type: 'nord-control-state',
+        formed: latestState.nordicUnionFormed,
+        canReform: latestState.canFormNordicUnion,
+        cores: latestState.nordicCoreProgress
       }, '*');
     }
 
@@ -539,6 +584,12 @@
       if (!nationControls.hidden) sendRussiaControlState();
       germanControls.hidden = state.playerId !== 'de';
       if (!germanControls.hidden) sendGermanControlState();
+      czechControls.hidden = state.playerId !== 'cz';
+      if (!czechControls.hidden) sendCzechControlState();
+      yugoslavControls.hidden = !['si','hr','ba','rs','me','mk','xk'].includes(state.playerId);
+      if (!yugoslavControls.hidden) sendYugoslavControlState();
+      nordicControls.hidden = !['se','no','dk','fi','is'].includes(state.playerId);
+      if (!nordicControls.hidden) sendNordicControlState();
       playerName.textContent = state.playerName;
       stat.textContent = `You hold ${state.heldCount} of ${state.totalRegions} regions.`;
       const activeJustification = (state.warJustifications || []).find(item => !item.complete)
@@ -812,6 +863,44 @@
         window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
         return;
       }
+      if (event.source === czechControlFrame.contentWindow && event.data && event.data.type === 'czech-control-ready') {
+        sendCzechControlState();
+        return;
+      }
+      if (event.source === czechControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || latestState.playerId !== 'cz' || event.data.action !== 'reform-czechoslovakia') {
+          console.error('Czech control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
+      if (event.source === yugoslavControlFrame.contentWindow && event.data && event.data.type === 'yug-control-ready') {
+        sendYugoslavControlState();
+        return;
+      }
+      if (event.source === yugoslavControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || !['si','hr','ba','rs','me','mk','xk'].includes(latestState.playerId)
+          || event.data.action !== 'reform-yugoslavia') {
+          console.error('Yugoslav control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
+      if (event.source === nordicControlFrame.contentWindow && event.data && event.data.type === 'nord-control-ready') {
+        sendNordicControlState();
+        return;
+      }
+      if (event.source === nordicControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || !['se','no','dk','fi','is'].includes(latestState.playerId)
+          || event.data.action !== 'form-nordic-union') {
+          console.error('Nordic control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
       if (event.source !== russiaControlFrame.contentWindow || !event.data) return;
       if (event.data.type === 'russia-control-ready') {
         sendRussiaControlState();
@@ -828,6 +917,9 @@
 
     russiaControlFrame.addEventListener('load', sendRussiaControlState);
     germanControlFrame.addEventListener('load', sendGermanControlState);
+    czechControlFrame.addEventListener('load', sendCzechControlState);
+    yugoslavControlFrame.addEventListener('load', sendYugoslavControlState);
+    nordicControlFrame.addEventListener('load', sendNordicControlState);
     troopFrame.addEventListener('load', sendTroopState);
     recruitFrame.addEventListener('load', sendRecruitmentState);
     window.parent.postMessage({ type: 'control-ready' }, '*');

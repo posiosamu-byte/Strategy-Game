@@ -2,7 +2,7 @@ const GROUND_UNITS = {
     infantry: {
         name: "Infantry",
         attack: 100,
-        defence: 110,
+        defence: 150,
         speed: 4,
         maxHealth: 1200,
         money: 1000,
@@ -14,7 +14,7 @@ const GROUND_UNITS = {
     motorized: {
         name: "Motorized Infantry",
         attack: 125,
-        defence: 85,
+        defence: 180,
         speed: 8,
         maxHealth: 1000,
         money: 1750,
@@ -38,7 +38,7 @@ const GROUND_UNITS = {
     artillery: {
         name: "Artillery",
         attack: 320,
-        defence: 45,
+        defence: 300,
         speed: 3,
         maxHealth: 700,
         money: 2250,
@@ -50,7 +50,7 @@ const GROUND_UNITS = {
     spa: {
         name: "Self-Propelled Artillery",
         attack: 280,
-        defence: 80,
+        defence: 180,
         speed: 5,
         maxHealth: 1050,
         money: 2750,
@@ -63,7 +63,7 @@ const GROUND_UNITS = {
         name: "Anti-Aircraft",
         attack: 45,
         airAttack: 200,
-        defence: 70,
+        defence: 10,
         speed: 5,
         maxHealth: 650,
         money: 1500,

@@ -3,11 +3,14 @@ if(!N||!R)throw new Error('Nation and region data failed to load. Make sure coun
 const FORMABLE_NATIONS=window.FORMABLE_NATIONS;
 const SOVIET_UNION=FORMABLE_NATIONS&&FORMABLE_NATIONS.sovietUnion;
 const GERMAN_REICH=FORMABLE_NATIONS&&FORMABLE_NATIONS.germanReich;
+const CZECHOSLOVAKIA=FORMABLE_NATIONS&&FORMABLE_NATIONS.czechoslovakia;
+const YUGOSLAVIA=FORMABLE_NATIONS&&FORMABLE_NATIONS.yugoslavia;
+const NORDIC=FORMABLE_NATIONS&&FORMABLE_NATIONS.nordic;
 const isValidFormableNation=nation=>nation&&typeof nation.name==='string'&&nation.name.trim()
   &&typeof nation.color==='string'&&nation.color
   &&typeof nation.flagTag==='string'&&nation.flagTag
   &&Array.isArray(nation.coreNations)&&nation.coreNations.length>0;
-if(!isValidFormableNation(SOVIET_UNION)||!isValidFormableNation(GERMAN_REICH)){
+if(!isValidFormableNation(SOVIET_UNION)||!isValidFormableNation(GERMAN_REICH)||!isValidFormableNation(CZECHOSLOVAKIA)||!isValidFormableNation(YUGOSLAVIA)||!isValidFormableNation(NORDIC)){
   throw new Error('Formable-nation data failed to load. Make sure formable_nations.js loads before app.js.');
 }
 const MAPW=2600,MAPH=2540;
@@ -41,10 +44,21 @@ ids.forEach(id=>{
 });
 let sovietUnionFormed=false;
 let germanReichFormed=false;
+let czechoslovakiaFormed=false;
+let yugoslaviaFormed=false;
+let yugoslaviaPlayerId=null;
+let nordicUnionFormed=false;
+let nordicUnionPlayerId=null;
 const nationName=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.name
-  :id==='de'&&germanReichFormed?GERMAN_REICH.name:N[id].name;
+  :id==='de'&&germanReichFormed?GERMAN_REICH.name
+  :id==='cz'&&czechoslovakiaFormed?CZECHOSLOVAKIA.name
+  :id===yugoslaviaPlayerId&&yugoslaviaFormed?YUGOSLAVIA.name
+  :id===nordicUnionPlayerId&&nordicUnionFormed?NORDIC.name:N[id].name;
 const nationColor=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.color
-  :id==='de'&&germanReichFormed?GERMAN_REICH.color:N[id].color;
+  :id==='de'&&germanReichFormed?GERMAN_REICH.color
+  :id==='cz'&&czechoslovakiaFormed?CZECHOSLOVAKIA.color
+  :id===yugoslaviaPlayerId&&yugoslaviaFormed?YUGOSLAVIA.color
+  :id===nordicUnionPlayerId&&nordicUnionFormed?NORDIC.color:N[id].color;
 const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('labels');
 const troopLayer=$('troops-layer');
 const combatToast=$('combat-toast');
@@ -749,11 +763,29 @@ function getSovietCoreProgress(){
 function getGermanReichCoreProgress(){
   return getCoreProgress(GERMAN_REICH,'de');
 }
+function getCzechoslovakiaCoreProgress(){
+  return getCoreProgress(CZECHOSLOVAKIA,'cz');
+}
+function getYugoslaviaCoreProgress(playerId=me){
+  return getCoreProgress(YUGOSLAVIA,playerId);
+}
+function getNordicCoreProgress(playerId=me){
+  return getCoreProgress(NORDIC,playerId);
+}
 function canReformSovietUnion(){
   return me==='ru'&&!sovietUnionFormed&&getSovietCoreProgress().every(core=>core.complete);
 }
 function canReformGermanReich(){
   return me==='de'&&!germanReichFormed&&getGermanReichCoreProgress().every(core=>core.complete);
+}
+function canReformCzechoslovakia(){
+  return me==='cz'&&!czechoslovakiaFormed&&getCzechoslovakiaCoreProgress().every(core=>core.complete);
+}
+function canReformYugoslavia(){
+  return YUGOSLAVIA.coreNations.includes(me)&&!yugoslaviaFormed&&getYugoslaviaCoreProgress(me).every(core=>core.complete);
+}
+function canFormNordicUnion(){
+  return NORDIC.coreNations.includes(me)&&!nordicUnionFormed&&getNordicCoreProgress(me).every(core=>core.complete);
 }
 // A virtual nation is never captured itself; it just keeps owning whatever states are left to it.
 nationIds.filter(id=>N[id].virtual).forEach(id=>{owner[id]=initialOwner[id]=id});
@@ -1061,7 +1093,10 @@ function updateNationFlag(){
   nationGui.contentWindow.postMessage({
     type:'controlled-nation',
     flagTag:me==='ru'&&sovietUnionFormed?SOVIET_UNION.flagTag
-      :me==='de'&&germanReichFormed?GERMAN_REICH.flagTag:N[me].flagTag||me,
+      :me==='de'&&germanReichFormed?GERMAN_REICH.flagTag
+      :me==='cz'&&czechoslovakiaFormed?CZECHOSLOVAKIA.flagTag
+      :me===yugoslaviaPlayerId&&yugoslaviaFormed?YUGOSLAVIA.flagTag
+      :me===nordicUnionPlayerId&&nordicUnionFormed?NORDIC.flagTag:N[me].flagTag||me,
     name:nationName(me)
   },'*');
   postTimeState();
@@ -1395,6 +1430,15 @@ function postControlState(){
     germanReichFormed,
     canReformGermanReich:canReformGermanReich(),
     germanCoreProgress,
+    czechoslovakiaFormed,
+    canReformCzechoslovakia:canReformCzechoslovakia(),
+    czechCoreProgress:getCzechoslovakiaCoreProgress(),
+    yugoslaviaFormed,
+    canReformYugoslavia:canReformYugoslavia(),
+    yugoslavCoreProgress:getYugoslaviaCoreProgress(me),
+    nordicUnionFormed,
+    canFormNordicUnion:canFormNordicUnion(),
+    nordicCoreProgress:getNordicCoreProgress(me),
     warJustifications:[...warGoalJustifications.entries()].map(([nationId,justification])=>({
       nationId,
       nationName:nationName(nationId),
@@ -1627,7 +1671,7 @@ window.addEventListener('message',event=>{
     labelRecords.forEach(record=>{record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id)});
     updateNationFlag();
     render({regionIds:[...regionIdsByOwner.get('ru')]});
-    showSuperEvent(window.RS_SUPER_EVENT);
+    showSuperEvent(window.RU_SUPER_EVENT);
   }else if(action==='reform-german-reich'){
     if(!canReformGermanReich()){
       console.error('Control panel requested an invalid German Reich reform.');
@@ -1638,6 +1682,35 @@ window.addEventListener('message',event=>{
     updateNationFlag();
     render({regionIds:[...regionIdsByOwner.get('de')]});
     showSuperEvent(window.GERMAN_REICH_EVENT);
+  }else if(action==='reform-czechoslovakia'){
+    if(!canReformCzechoslovakia()){
+      console.error('Control panel requested an invalid Czechoslovakia reform.');
+      return;
+    }
+    czechoslovakiaFormed=true;
+    labelRecords.forEach(record=>{record.label.textContent=nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get('cz')]});
+  }else if(action==='reform-yugoslavia'){
+    if(!canReformYugoslavia()){
+      console.error('Control panel requested an invalid Yugoslavia reform.');
+      return;
+    }
+    yugoslaviaFormed=true;
+    yugoslaviaPlayerId=me;
+    labelRecords.forEach(record=>{record.label.textContent=nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get(me)]});
+  }else if(action==='form-nordic-union'){
+    if(!canFormNordicUnion()){
+      console.error('Control panel requested an invalid Nordic Union formation.');
+      return;
+    }
+    nordicUnionFormed=true;
+    nordicUnionPlayerId=me;
+    labelRecords.forEach(record=>{record.label.textContent=nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get(me)]});
   }else{
     console.error(`Unknown control panel action "${action}".`);
   }
@@ -1986,6 +2059,11 @@ function resetGame(){
   moneyBalance=calculateMoneyBalance();
   sovietUnionFormed=false;
   germanReichFormed=false;
+  czechoslovakiaFormed=false;
+  yugoslaviaFormed=false;
+  yugoslaviaPlayerId=null;
+  nordicUnionFormed=false;
+  nordicUnionPlayerId=null;
   labelRecords.forEach(record=>{
     record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id);
     dirtyLabels.add(record.id);
