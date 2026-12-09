@@ -71,7 +71,7 @@ select {
 #app {
   /* Kartta käyttää jäljellä olevan tilan ja tiedot ovat kiinteän levyisessä paneelissa. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-columns: minmax(0, 1fr) 443.3px;
   min-width: 1000px;
   height: 100%;
 }

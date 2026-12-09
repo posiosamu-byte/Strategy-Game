@@ -71,6 +71,7 @@
       </div>
     </section>
   </main>
+  <script src="../economy/economy.js"></script>
   <script>
     const dateEl = document.getElementById('time-date');
     const moneyEl = document.getElementById('money-value');
@@ -81,7 +82,7 @@
     const pauseBtn = document.getElementById('pause');
     const speedBtns = [...document.querySelectorAll('[data-speed]')];
     const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const moneyFormatter = new Intl.NumberFormat();
+    const formatMoney = window.ECONOMY.formatMoney;
     const populationFormatter = new Intl.NumberFormat('en-US');
     const percentFormatter = new Intl.NumberFormat('en-US', {
       signDisplay: 'always',
@@ -108,10 +109,12 @@
       }
       const date = new Date(d.timestamp);
       dateEl.textContent = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
-      moneyEl.textContent = moneyFormatter.format(d.money);
-      monthlyNetEl.textContent = `Monthly ${d.netIncome >= 0 ? '+' : '−'}€${moneyFormatter.format(Math.abs(d.netIncome))}`;
+      moneyEl.textContent = formatMoney(d.money);
+      moneyEl.title = `€${new Intl.NumberFormat('en-US').format(d.money)}`;
+      monthlyNetEl.textContent = `Monthly ${d.netIncome >= 0 ? '+' : '−'}€${formatMoney(Math.abs(d.netIncome))}`;
+      monthlyNetEl.title = `€${new Intl.NumberFormat('en-US').format(d.netIncome)} per month`;
       monthlyNetEl.classList.toggle('negative', d.netIncome < 0);
-      monthlyBreakdownEl.textContent = `Income €${moneyFormatter.format(d.income)} · Upkeep €${moneyFormatter.format(d.upkeep)}`;
+      monthlyBreakdownEl.textContent = `Income €${formatMoney(d.income)} · Upkeep €${formatMoney(d.upkeep)}`;
       populationEl.textContent = populationFormatter.format(d.population);
       populationChangeEl.textContent = `${percentFormatter.format(d.populationChangePercent)}%`;
       populationChangeEl.classList.toggle('positive', d.populationChangePercent > 0);
