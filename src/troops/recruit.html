@@ -68,6 +68,13 @@
     const stateId = new URLSearchParams(window.location.search).get('state');
     const recruitButton = document.getElementById('recruit');
     const status = document.getElementById('status');
+    let recruitmentCost = infantry ? infantry.money : 0;
+
+    function renderInfantryCost() {
+      document.getElementById('unit-stats').textContent =
+        `Attack ${infantry.attack} · Defence ${infantry.defence} · Speed ${infantry.speed} · Health ${infantry.maxHealth} · Cost €${recruitmentCost}`;
+      recruitButton.textContent = `Recruit Infantry · €${recruitmentCost}`;
+    }
 
     if (!infantry || !stateId) {
       recruitButton.disabled = true;
@@ -75,8 +82,7 @@
       console.error('Recruitment page is missing infantry data or a state ID.');
     } else {
       document.getElementById('unit-name').textContent = infantry.name;
-      document.getElementById('unit-stats').textContent =
-        `Attack ${infantry.attack} · Defence ${infantry.defence} · Speed ${infantry.speed} · Health ${infantry.maxHealth} · Cost €${infantry.money}`;
+      renderInfantryCost();
       recruitButton.addEventListener('click', () => {
         recruitButton.disabled = true;
         window.parent.postMessage({
@@ -87,6 +93,16 @@
         status.textContent = 'Recruitment request sent. Check the state troop panel.';
       });
       window.addEventListener('message', event => {
+        if (event.source === window.parent && event.data
+          && event.data.type === 'recruitment-state' && event.data.stateId === stateId) {
+          if (!Number.isFinite(event.data.cost) || event.data.cost < 0) {
+            console.error('Recruitment page received an invalid recruitment cost.');
+            return;
+          }
+          recruitmentCost = event.data.cost;
+          renderInfantryCost();
+          return;
+        }
         if (event.source !== window.parent || !event.data || event.data.type !== 'recruitment-result') return;
         recruitButton.disabled = false;
         if (event.data.success) {

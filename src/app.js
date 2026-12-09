@@ -15,12 +15,26 @@ const MIN_MAP_ZOOM_WIDTH=40;
 const CAPITAL_MARKER_RADIUS=2.5,MINOR_CITY_MARKER_RADIUS=2.25;
 const CITY_SHRINK_START_WIDTH=400,CITY_SHRINK_END_WIDTH=50;
 const COUNTRY_LABEL_CLOSE_ZOOM_SHRINK=0.15;
+const CONSTRUCTION_TYPES=Object.freeze({
+  factory:{name:'Factory',scope:'state',cost:800,days:20,effect:'+€150 monthly income per level.',maxLevel:5},
+  farm:{name:'Farm',scope:'state',cost:450,days:15,effect:'+0.05 percentage points annual population growth per level.',maxLevel:5},
+  development:{name:'Development',scope:'state',cost:650,days:25,effect:'+10% city income per level.',maxLevel:5},
+  market:{name:'Market',scope:'state',cost:600,days:20,effect:'+€200 monthly income per level.',maxLevel:5},
+  barracks:{name:'Barracks',scope:'state',cost:900,days:25,effect:'Reduces infantry recruitment cost by 10% per level in this state.',maxLevel:5},
+  railway:{name:'Railway',scope:'state',cost:1200,days:30,effect:'+15% ground movement speed per level through this state.',maxLevel:3},
+  nuclear:{name:'Nuclear power plant',scope:'state',cost:2500,days:45,effect:'+€350 monthly income per level.',maxLevel:3},
+  commercial:{name:'Commercial district',scope:'city',cost:700,days:20,effect:'+€125 monthly income per level.',maxLevel:5},
+  hospital:{name:'Hospital',scope:'city',cost:900,days:25,effect:'Reduces expected deaths in this city by 5% per level.',maxLevel:5},
+  airport:{name:'Airport',scope:'city',cost:1200,days:30,effect:'Enables fast troop movement between airports.',maxLevel:1},
+  port:{name:'Port',scope:'city',cost:1000,days:25,effect:'Enables fast troop movement between ports.',maxLevel:1}
+});
 const isMapPreview=new URLSearchParams(window.location.search).get('preview')==='1';
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
 const ids=Object.keys(R),$=i=>document.getElementById(i);
 const formableCoreNationIds=[...new Set(Object.values(FORMABLE_NATIONS).flatMap(nation=>nation.coreNations))];
 const regionsByCoreNation=new Map(formableCoreNationIds.map(id=>[id,[]]));
+const cityIdFor=(country,city)=>`${country.trim().toLocaleLowerCase('en')}:${city.trim().toLocaleLowerCase('en')}`;
 ids.forEach(id=>{
   const coreRegions=regionsByCoreNation.get(R[id].core);
   if(coreRegions)coreRegions.push(id);
@@ -116,10 +130,15 @@ const borderElements=[...document.querySelectorAll('#borders .b')];
 validateMapData(borderElements);
 
 CITIES.forEach(({country,city,capital,x,y})=>{
+  const cityId=cityIdFor(country,city);
   const marker=document.createElementNS(svgNamespace,'circle');
   marker.setAttribute('cx',x);
   marker.setAttribute('cy',y);
   marker.setAttribute('r',capital?CAPITAL_MARKER_RADIUS:MINOR_CITY_MARKER_RADIUS);
+  marker.dataset.cityId=cityId;
+  marker.setAttribute('tabindex','0');
+  marker.setAttribute('role','button');
+  marker.setAttribute('aria-label',`Select ${city}, ${country}`);
   marker.classList.add('city-dot');
   if(capital)marker.classList.add('capital');
 
@@ -127,6 +146,7 @@ CITIES.forEach(({country,city,capital,x,y})=>{
   label.setAttribute('x',x);
   label.setAttribute('y',y);
   label.setAttribute('dominant-baseline','central');
+  label.dataset.cityId=cityId;
   label.classList.add('city-label');
   if(capital)label.classList.add('capital');
   label.textContent=city;
@@ -182,6 +202,37 @@ ids.forEach(id=>{
 const regions=new Map(ids.map(id=>[id,$(id)]));
 const cityIncomeByRegion=new Map(ids.map(id=>[id,0]));
 const cityRegionPaths=ids.map(id=>[id,regions.get(id)]);
+const citiesByRegion=new Map(ids.map(id=>[id,[]]));
+const coastlineByRegion=new Map();
+function getCoastalBoundaryPoints(regionId){
+  if(coastlineByRegion.has(regionId))return coastlineByRegion.get(regionId);
+  const path=regions.get(regionId);
+  const neighborPaths=R[regionId].n.map(id=>regions.get(id));
+  const length=path.getTotalLength();
+  const coastPoints=[];
+  for(let distance=1;distance<length;distance+=8){
+    const point=path.getPointAtLength(distance);
+    const before=path.getPointAtLength(Math.max(0,distance-1));
+    const after=path.getPointAtLength(Math.min(length,distance+1));
+    const tangentX=after.x-before.x,tangentY=after.y-before.y;
+    const tangentLength=Math.hypot(tangentX,tangentY);
+    if(!tangentLength)continue;
+    const normalX=-tangentY/tangentLength,normalY=tangentX/tangentLength;
+    const firstSide=new DOMPoint(point.x+normalX*2,point.y+normalY*2);
+    const secondSide=new DOMPoint(point.x-normalX*2,point.y-normalY*2);
+    const firstInside=path.isPointInFill(firstSide);
+    const secondInside=path.isPointInFill(secondSide);
+    if(firstInside===secondInside)continue;
+    const outside=firstInside?secondSide:firstSide;
+    if(!neighborPaths.some(neighbor=>neighbor.isPointInFill(outside)))coastPoints.push(point);
+  }
+  coastlineByRegion.set(regionId,coastPoints);
+  return coastPoints;
+}
+function isCoastalCity(city,regionId){
+  const maxCoastDistance=12;
+  return getCoastalBoundaryPoints(regionId).some(point=>Math.hypot(city.x-point.x,city.y-point.y)<=maxCoastDistance);
+}
 CITIES.forEach(cityData=>{
   const {city,x,y}=cityData;
   const point=new DOMPoint(x,y);
@@ -192,21 +243,26 @@ CITIES.forEach(cityData=>{
       const candidateDistance=(candidateAnchor[0]-x)**2+(candidateAnchor[1]-y)**2;
       return candidateDistance<nearestDistance?candidate:nearest;
     });
+  cityData.id=cityIdFor(cityData.country,city);
   cityData.regionId=cityRegion[0];
+  cityData.coastal=isCoastalCity(cityData,cityRegion[0]);
   cityIncomeByRegion.set(cityRegion[0],cityIncomeByRegion.get(cityRegion[0])+money[city]);
+  citiesByRegion.get(cityRegion[0]).push(cityData);
 });
-const cityRegionByName=new Map();
-CITIES.forEach(({city,x,y})=>{
-  const point=new DOMPoint(x,y);
-  const cityRegion=cityRegionPaths.find(([,path])=>path.isPointInFill(point))
-    ||cityRegionPaths.reduce((nearest,candidate)=>{
-      const nearestAnchor=R[nearest[0]].lp,candidateAnchor=R[candidate[0]].lp;
-      const nearestDistance=(nearestAnchor[0]-x)**2+(nearestAnchor[1]-y)**2;
-      const candidateDistance=(candidateAnchor[0]-x)**2+(candidateAnchor[1]-y)**2;
-      return candidateDistance<nearestDistance?candidate:nearest;
-    });
-  cityRegionByName.set(city,cityRegion[0]);
-});
+const cityById=new Map(CITIES.map(city=>[city.id,city]));
+const cityRegionByName=new Map(CITIES.map(city=>[city.city,city.regionId]));
+const regionBuildings=new Map(ids.map(id=>[id,{
+  factory:0,
+  farm:0,
+  development:0,
+  market:0,
+  barracks:0,
+  railway:0,
+  nuclear:0
+}]));
+const cityBuildings=new Map(CITIES.map(city=>[city.id,{airport:0,port:0,commercial:0,hospital:0}]));
+const constructionQueue=[];
+let nextConstructionId=1;
 // Rajat: jokainen naapuriparin yhteinen reuna on oma polku. Reuna näkyy vain, kun omistajat eroavat.
 const edges=borderElements.map(el=>({el,a:el.dataset.a,b:el.dataset.b}));
 let moneyBalance=0;
@@ -280,6 +336,7 @@ function calculateSurrenderProgress(nationId){
 }
 function getShortestOwnedPath(sourceId,destinationId){
   if(!regions.has(sourceId)||!regions.has(destinationId)||owner[sourceId]!==me||owner[destinationId]!==me)return null;
+  if(hasTransportLink(sourceId,destinationId))return [sourceId,destinationId];
   const queue=[sourceId],previous=new Map([[sourceId,null]]);
   for(let index=0;index<queue.length;index++){
     const regionId=queue[index];
@@ -314,25 +371,48 @@ function getOwnedMoveTargets(sourceId){
       }
     }
   }
+  ids.forEach(regionId=>{
+    if(owner[regionId]===me&&hasTransportLink(sourceId,regionId)&&!visited.has(regionId)){
+      visited.add(regionId);
+      targets.push(regionId);
+    }
+  });
   return targets;
 }
 function getWarMoveTargets(sourceId){
-  const targets=[];
+  const targets=new Set();
   for(const neighbor of neighborsByRegion.get(sourceId)){
     if(owner[neighbor]!==me&&isAtWarWith(owner[neighbor])){
-      targets.push(neighbor);
+      targets.add(neighbor);
     }
   }
-  return targets;
+  ids.forEach(regionId=>{
+    if(owner[regionId]!==me&&isAtWarWith(owner[regionId])&&hasTransportLink(sourceId,regionId)){
+      targets.add(regionId);
+    }
+  });
+  return [...targets];
 }
 function getTroopSpeed(troop){
   const definition=GROUND_UNITS[troop.type];
   return definition&&Number.isFinite(definition.speed)&&definition.speed>0?definition.speed:1;
 }
-function getTroopTravelDays(troop,sourceId,destinationId){
-  const path=getShortestOwnedPath(sourceId,destinationId);
-  if(!path)return null;
-  return Math.max(1,Math.ceil((path.length-1)*5/getTroopSpeed(troop)));
+function getTroopTravelSchedule(troop,path){
+  if(hasTransportLink(path[0],path[path.length-1])){
+    return {hopDays:[1],totalDays:1};
+  }
+  const hopDays=path.slice(1).map((regionId,index)=>{
+    const previousRegionId=path[index];
+    const railwayLevel=Math.max(
+      regionBuildings.get(previousRegionId).railway,
+      regionBuildings.get(regionId).railway
+    );
+    return 5/getTroopSpeed(troop)/(1+railwayLevel*0.15);
+  });
+  return {
+    hopDays,
+    totalDays:Math.max(1,Math.ceil(hopDays.reduce((total,days)=>total+days,0)))
+  };
 }
 function cancelTroopMovement(troop){
   if(!troop||!troop.movement)return false;
@@ -359,11 +439,12 @@ function processTroopMovements(){
     }
     movement.elapsedDays=(movement.elapsedDays||0)+1;
     movement.remainingDays=Math.max(0,movement.totalDays-movement.elapsedDays);
-    const hopDays=5/getTroopSpeed(troop);
-    const pathIndex=Math.min(
-      movement.path.length-1,
-      Math.floor(movement.elapsedDays/hopDays)
-    );
+    let pathIndex=0,elapsedForHop=0;
+    movement.hopDays.forEach(days=>{
+      elapsedForHop+=days;
+      if(movement.elapsedDays>=elapsedForHop)pathIndex+=1;
+    });
+    pathIndex=Math.min(movement.path.length-1,pathIndex);
     movement.currentRegionId=movement.path[pathIndex];
     movement.currentRegionName=R[movement.currentRegionId].name;
     troop.movement.remainingDays=movement.remainingDays;
@@ -377,6 +458,7 @@ function processTroopMovements(){
       dirtyLabels.add(formerOwner);
       dirtyLabels.add(me);
       setRegionOwner(movement.destinationId,me);
+      window.POPULATION_DATA.updateControlledPopulations(owner);
       troopsByRegion.get(movement.destinationId).push(troop);
       if(!regionIdsByOwner.get(formerOwner).size){
         const treasury=nationTreasuries.get(formerOwner)||0;
@@ -443,7 +525,7 @@ const col=id=>nationColor(owner[id]);
 function setRegionOwner(id,nextOwner){
   const previousOwner=owner[id];
   if(previousOwner===nextOwner)return;
-  const cityIncome=cityIncomeByRegion.get(id);
+  const cityIncome=getRegionMonthlyIncome(id,cityIncomeByRegion.get(id));
   if(previousOwner===me)moneyBalance-=cityIncome;
   if(nextOwner===me)moneyBalance+=cityIncome;
   regionIdsByOwner.get(previousOwner).delete(id);
@@ -459,16 +541,172 @@ function refreshAllBorders(){
   });
 }
 const requestedCountry=new URLSearchParams(window.location.search).get('country');
-let me='de',sel=null;
+let me='de',sel=null,selectedCityId=null;
 if(requestedCountry){
   if(N[requestedCountry])me=requestedCountry;
   else console.error(`Unknown playable country "${requestedCountry}".`);
 }
 function calculateMoneyBalance(){
   return [...cityIncomeByRegion].reduce(
-    (total,[regionId,income])=>total+(owner[regionId]===me?income:0),
+    (total,[regionId,income])=>total
+      +(owner[regionId]===me?getRegionMonthlyIncome(regionId,income):0),
     0
   );
+}
+function getRegionMonthlyIncome(regionId,baseIncome){
+  const buildings=regionBuildings.get(regionId);
+  const cityBuildingIncome=citiesByRegion.get(regionId).reduce(
+    (total,city)=>total+cityBuildings.get(city.id).commercial*125,0
+  );
+  const buildingIncome=(buildings.factory||0)*150+(buildings.market||0)*200
+    +buildings.nuclear*350+cityBuildingIncome;
+  return Math.round((baseIncome+buildingIncome)*(1+(buildings.development||0)*0.1));
+}
+function getInfantryRecruitmentCost(regionId){
+  const baseCost=GROUND_UNITS.infantry.money;
+  const discount=Math.min(0.5,regionBuildings.get(regionId).barracks*0.1);
+  return Math.round(baseCost*(1-discount));
+}
+function getFarmGrowthBonuses(){
+  return Object.fromEntries(ids.map(id=>[id,regionBuildings.get(id).farm*0.05]));
+}
+function getHospitalDeathReductions(){
+  return Object.fromEntries(CITIES.map(city=>[city.id,cityBuildings.get(city.id).hospital*5]));
+}
+function hasCityBuilding(regionId,buildingId){
+  return citiesByRegion.get(regionId).some(city=>cityBuildings.get(city.id)[buildingId]>0);
+}
+function hasTransportLink(sourceId,destinationId){
+  if(sourceId===destinationId)return false;
+  return (hasCityBuilding(sourceId,'airport')&&hasCityBuilding(destinationId,'airport'))
+    ||(hasCityBuilding(sourceId,'port')&&hasCityBuilding(destinationId,'port'));
+}
+function getConstructionOption(regionId,buildingId,cityId=null){
+  const definition=CONSTRUCTION_TYPES[buildingId];
+  if(!definition)return null;
+  const buildings=definition.scope==='state'
+    ?regionBuildings.get(regionId)
+    :cityBuildings.get(cityId);
+  if(!buildings)return null;
+  const level=buildings[buildingId]||0;
+  const queued=constructionQueue.filter(project=>project.regionId===regionId
+    &&project.buildingId===buildingId&&project.cityId===cityId).length;
+  return {
+    id:buildingId,
+    name:definition.name,
+    scope:definition.scope,
+    cost:definition.cost*(level+queued+1),
+    days:definition.days,
+    effect:definition.effect,
+    level,
+    queued,
+    maxLevel:definition.maxLevel,
+    disabled:level+queued>=definition.maxLevel
+  };
+}
+function getConstructionData(regionId){
+  return {
+    canBuild:owner[regionId]===me,
+    treasury:moneyBalance,
+    stateOptions:Object.keys(CONSTRUCTION_TYPES)
+      .filter(id=>CONSTRUCTION_TYPES[id].scope==='state')
+      .map(id=>getConstructionOption(regionId,id)),
+    cities:citiesByRegion.get(regionId).map(city=>({
+      id:city.id,
+      name:city.city,
+      population:city.population,
+      coastal:city.coastal,
+      selected:city.id===selectedCityId,
+      buildings:{...cityBuildings.get(city.id)},
+      options:['commercial','hospital','airport',...(city.coastal?['port']:[])]
+        .map(id=>getConstructionOption(regionId,id,city.id))
+    })),
+    projects:constructionQueue.filter(project=>project.regionId===regionId)
+      .map(project=>({
+        buildingId:project.buildingId,
+        cityId:project.cityId,
+        name:CONSTRUCTION_TYPES[project.buildingId].name,
+        location:project.cityId?cityById.get(project.cityId).city:R[regionId].name,
+        remainingDays:project.remainingDays,
+        totalDays:project.totalDays
+      }))
+  };
+}
+function reportConstructionResult(success,message){
+  console[success?'info':'error'](message);
+  controlPanel.contentWindow.postMessage({type:'construction-result',success,message},'*');
+}
+function startConstruction(regionId,buildingId,cityId){
+  const definition=CONSTRUCTION_TYPES[buildingId];
+  if(!definition||!regions.has(regionId)||regionId!==sel||owner[regionId]!==me){
+    reportConstructionResult(false,'Construction is only available in your selected territory.');
+    return;
+  }
+  const city=cityId?cityById.get(cityId):null;
+  if(definition.scope==='city'&&(!city||city.regionId!==regionId)){
+    reportConstructionResult(false,'Select a valid city for this construction.');
+    return;
+  }
+  if(definition.scope==='state'&&cityId){
+    reportConstructionResult(false,'This construction must be placed in a state.');
+    return;
+  }
+  if(buildingId==='port'&&!city.coastal){
+    reportConstructionResult(false,'Ports can only be built in coastal cities.');
+    return;
+  }
+
+  const buildings=definition.scope==='state'
+    ?regionBuildings.get(regionId)
+    :cityBuildings.get(cityId);
+  const queued=constructionQueue.filter(project=>project.regionId===regionId
+    &&project.buildingId===buildingId&&project.cityId===(city?city.id:null)).length;
+  const level=buildings[buildingId]||0;
+  if(level+queued>=definition.maxLevel){
+    reportConstructionResult(false,`${definition.name} has reached its maximum level.`);
+    return;
+  }
+  const cost=definition.cost*(level+queued+1);
+  if(moneyBalance<cost){
+    reportConstructionResult(false,`Not enough money. ${definition.name} costs €${cost}.`);
+    return;
+  }
+
+  moneyBalance-=cost;
+  constructionQueue.push({
+    id:nextConstructionId++,
+    regionId,
+    buildingId,
+    cityId:city?city.id:null,
+    remainingDays:definition.days,
+    totalDays:definition.days
+  });
+  reportConstructionResult(true,`${definition.name} construction started (${definition.days} days).`);
+  postEconomyState();
+  postControlState();
+}
+function advanceConstruction(){
+  for(let index=constructionQueue.length-1;index>=0;index--){
+    const project=constructionQueue[index];
+    project.remainingDays-=1;
+    if(project.remainingDays>0)continue;
+    const buildings=project.cityId
+      ?cityBuildings.get(project.cityId)
+      :regionBuildings.get(project.regionId);
+    buildings[project.buildingId]+=1;
+    constructionQueue.splice(index,1);
+    reportConstructionResult(true,`${CONSTRUCTION_TYPES[project.buildingId].name} completed.`);
+  }
+}
+function resetConstruction(){
+  regionBuildings.forEach(buildings=>{
+    Object.keys(buildings).forEach(id=>{ buildings[id]=0; });
+  });
+  cityBuildings.forEach(buildings=>{
+    Object.keys(buildings).forEach(id=>{ buildings[id]=0; });
+  });
+  constructionQueue.length=0;
+  nextConstructionId=1;
 }
 moneyBalance=calculateMoneyBalance();
 const nationGui=$('nation-gui');
@@ -513,12 +751,16 @@ window.addEventListener('message',event=>{
   postTimeState();
 });
 GameTime.onDay(date=>{
-  window.POPULATION_DATA.updateDaily(date,owner);
-  if(date.getUTCDate()===1){
+  const hasConstruction=constructionQueue.length>0;
+  const isMonthlyIncomeDay=date.getUTCDate()===1;
+  advanceConstruction();
+  window.POPULATION_DATA.updateDaily(date,owner,getFarmGrowthBonuses(),getHospitalDeathReductions());
+  if(isMonthlyIncomeDay){
     const monthlyIncome=calculateMoneyBalance();
     moneyBalance+=monthlyIncome;
   }
   postEconomyState();
+  if(hasConstruction||isMonthlyIncomeDay)postControlState();
 });
 GameTime.onDay(processTroopMovements);
 GameTime.onDay(processWarGoalJustifications);
@@ -707,6 +949,7 @@ forceDemands.addEventListener('click',()=>{
     :[];
   dirtyLabels.add(enemyId);dirtyLabels.add(me);
   claimedRegions.forEach(regionId=>setRegionOwner(regionId,me));
+  window.POPULATION_DATA.updateControlledPopulations(owner);
   const enemyTreasury=nationTreasuries.get(enemyId)||0;
   if(enemyTreasury>0){
     moneyBalance+=enemyTreasury;
@@ -731,10 +974,12 @@ function postControlState(){
   const selected=sel?{
     id:sel,
     name:R[sel].name,
+    cityId:selectedCityId,
     homeName:nationName(home(sel)),
     coreName:nationName(R[sel].core),
     ownerId:owner[sel],
     ownerName:nationName(owner[sel]),
+    recruitmentCost:owner[sel]===me?getInfantryRecruitmentCost(sel):null,
     canAnnex:owner[sel]!==me&&hasAdjacentTerritory(sel,me),
     canAnnexNation:owner[sel]!==me,
     annexNationRegionCount:regionIdsByOwner.get(owner[sel]).size,
@@ -758,12 +1003,14 @@ function postControlState(){
       name:R[id].name+(home(id)!==home(sel)?` (${nationName(home(id))})`:'' ),
       ownerName:nationName(owner[id]),
       color:col(id)
-    }))
+    })),
+    construction:getConstructionData(sel)
   }:null;
   controlPanel.contentWindow.postMessage({
     type:'control-state',
     playerId:me,
     playerName:nationName(me),
+    moneyBalance,
     heldCount:regionIdsByOwner.get(me).size,
     totalRegions:ids.length,
     sovietUnionFormed,
@@ -851,6 +1098,15 @@ window.addEventListener('message',event=>{
       return;
     }
     select(id);
+  }else if(action==='select-city'){
+    const city=cityById.get(event.data.cityId);
+    if(!sel||owner[sel]!==me||!city||city.regionId!==sel){
+      console.error('Control panel requested an invalid city selection.');
+      return;
+    }
+    select(sel,city.id);
+  }else if(action==='start-construction'){
+    startConstruction(sel,event.data.buildingId,event.data.cityId||null);
   }else if(action==='justify-war-goal'){
     if(!sel||owner[sel]===me||typeof id!=='string'||owner[sel]!==id
       ||!Array.isArray(event.data.regionIds)){
@@ -920,23 +1176,24 @@ window.addEventListener('message',event=>{
       console.error(`Troop "${event.data.unitId}" has an invalid recruitment cost.`);
       return;
     }
-    if(moneyBalance<unit.money){
+    const recruitmentCost=getInfantryRecruitmentCost(sel);
+    if(moneyBalance<recruitmentCost){
       controlPanel.contentWindow.postMessage({
         type:'recruitment-result',
         success:false,
         reason:'insufficient-funds',
-        cost:unit.money,
+        cost:recruitmentCost,
         balance:moneyBalance
       },'*');
       return;
     }
-    moneyBalance-=unit.money;
+    moneyBalance-=recruitmentCost;
     troopsByRegion.get(sel).push({id:nextTroopId++,type:event.data.unitId});
     render({regionIds:[],updateBorders:false,updateLabels:false});
     controlPanel.contentWindow.postMessage({
       type:'recruitment-result',
       success:true,
-      cost:unit.money,
+      cost:recruitmentCost,
       balance:moneyBalance
     },'*');
   }else if(action==='begin-troop-move'){
@@ -1220,10 +1477,11 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
 }
 
 // Nosta valittu maa kartalla päälimmäiseksi ja päivitä kaikki värit.
-function select(id){
+function select(id,cityId=null){
   if(troopMoveSelection&&id!==troopMoveSelection.fromRegionId)troopMoveSelection=null;
   const previous=sel;
   sel=id;
+  selectedCityId=cityId;
   land.appendChild(regions.get(id));
   const regionIds=previous&&previous!==id?[previous,id]:[id];
   render({regionIds,updateBorders:false,updateLabels:false});
@@ -1240,8 +1498,9 @@ function moveSelectedTroop(destinationId){
     path=getShortestOwnedPath(troopMoveSelection.fromRegionId,destinationId);
   }else{
     enemyOwner=owner[destinationId];
+    const hasLandRoute=neighborsByRegion.get(troopMoveSelection.fromRegionId).has(destinationId);
     if(!isAtWarWith(enemyOwner)
-      ||!neighborsByRegion.get(troopMoveSelection.fromRegionId).has(destinationId)){
+      ||(!hasLandRoute&&!hasTransportLink(troopMoveSelection.fromRegionId,destinationId))){
       return false;
     }
     path=[troopMoveSelection.fromRegionId,destinationId];
@@ -1264,6 +1523,7 @@ function moveSelectedTroop(destinationId){
     dirtyLabels.add(formerOwner);
     dirtyLabels.add(me);
     setRegionOwner(destinationId,me);
+    window.POPULATION_DATA.updateControlledPopulations(owner);
     troopMoveSelection=null;
     select(destinationId);
     if(!regionIdsByOwner.get(formerOwner).size){
@@ -1278,9 +1538,10 @@ function moveSelectedTroop(destinationId){
     return true;
   }
   const troop=sourceTroops[troopIndex];
+  const travelSchedule=getTroopTravelSchedule(troop,path);
   const totalDays=enemyCapture
     ?Math.max(1,Math.ceil(5/getTroopSpeed(troop)))
-    :getTroopTravelDays(troop,troopMoveSelection.fromRegionId,destinationId);
+    :travelSchedule.totalDays;
   if(!totalDays){
     troopMoveSelection=null;
     return false;
@@ -1289,6 +1550,7 @@ function moveSelectedTroop(destinationId){
     fromRegionId:troopMoveSelection.fromRegionId,
     destinationId,
     path,
+    hopDays:travelSchedule.hopDays,
     totalDays,
     elapsedDays:0,
     remainingDays:totalDays,
@@ -1319,6 +1581,7 @@ function resetGame(){
     owner[id]=initialOwner[id];
     regionIdsByOwner.get(owner[id]).add(id);
   });
+  resetConstruction();
   moneyBalance=calculateMoneyBalance();
   window.POPULATION_DATA.updateControlledPopulations(owner,true);
   sovietUnionFormed=false;
@@ -1328,6 +1591,7 @@ function resetGame(){
     dirtyLabels.add(record.id);
   });
   sel=null;
+  selectedCityId=null;
   updateNationFlag();
   render();
 }
@@ -1423,16 +1687,23 @@ svg.addEventListener('pointermove',e=>{
 const up=e=>{
   if(!P.has(e.pointerId))return;
   if(P.size===1&&moved<=6&&e.type==='pointerup'){
+    const cityTarget=e.target.closest('.city-dot,.city-label');
     const marker=e.target.closest('.troop-marker');
     const t=e.target.closest('.r');
     if(troopMoveSelection){
-      const destinationId=marker?marker.dataset.region:t&&t.id;
+      const destinationId=cityTarget
+        ?cityById.get(cityTarget.dataset.cityId).regionId
+        :marker?marker.dataset.region:t&&t.id;
       if(destinationId)moveSelectedTroop(destinationId);
+    }else if(cityTarget){
+      const city=cityById.get(cityTarget.dataset.cityId);
+      if(city)select(city.regionId,city.id);
     }else if(marker){
       openTroopInterface(marker.dataset.region);
     }else if(t)select(t.id);else{
       const previous=sel;
       sel=null;
+      selectedCityId=null;
       render({regionIds:previous?[previous]:[],updateBorders:false,updateLabels:false});
     }
   }
@@ -1441,6 +1712,13 @@ const up=e=>{
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('pointerleave',()=>{tip.hidden=true});
 svg.addEventListener('keydown',event=>{
+  const city=event.target.closest('.city-dot,.city-label');
+  if(city&&(event.key==='Enter'||event.key===' ')){
+    event.preventDefault();
+    const selectedCity=cityById.get(city.dataset.cityId);
+    if(selectedCity)select(selectedCity.regionId,selectedCity.id);
+    return;
+  }
   const marker=event.target.closest('.troop-marker');
   if(marker&&(event.key==='Enter'||event.key===' ')){
     event.preventDefault();

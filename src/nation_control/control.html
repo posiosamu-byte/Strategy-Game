@@ -146,6 +146,57 @@
       margin-top: 8px;
     }
 
+    .management-tabs,
+    .city-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin: 10px 0;
+    }
+
+    .management-tabs .act,
+    .city-list .act {
+      width: 100%;
+      margin: 0;
+      background: var(--bg);
+      border-color: var(--edge);
+      text-align: left;
+    }
+
+    .management-tabs .act[aria-pressed="true"],
+    .city-list .act[aria-pressed="true"] {
+      border-color: var(--btn);
+      background: #202b38;
+    }
+
+    .construction-group {
+      margin-top: 12px;
+      padding: 10px;
+      border: 1px solid var(--edge);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+
+    .construction-group h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+    }
+
+    .construction-option {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      border-top: 1px solid var(--edge);
+    }
+
+    .construction-option p { margin: 2px 0; }
+    .construction-option .act { flex: 0 0 auto; width: auto; margin: 0; }
+    .construction-notice { margin-top: 10px; color: var(--mute); }
+    .construction-notice[data-success="true"] { color: #82d69a; }
+    .construction-notice[data-success="false"] { color: #ff8585; }
+
     #russia-control-frame,
     #german-control-frame {
       display: block;
@@ -323,6 +374,10 @@
     const warJustificationProgress = document.getElementById('war-justification-progress');
     let latestState = null;
     let recruitingStateId = null;
+    let activeTab = 'overview';
+    let activeTabRegionId = null;
+    let constructionNotice = '';
+    let constructionNoticeSuccess = true;
 
     function sendRussiaControlState() {
       if (!latestState || latestState.playerId !== 'ru') return;
@@ -364,7 +419,20 @@
       if (recruitingStateId && recruitingStateId !== selected.id) {
         recruitPanel.hidden = true;
         recruitingStateId = null;
+      } else {
+        sendRecruitmentState();
       }
+    }
+
+    function sendRecruitmentState() {
+      const selected = latestState && latestState.selected;
+      if (!recruitingStateId || !selected || selected.id !== recruitingStateId) return;
+      recruitFrame.contentWindow.postMessage({
+        type: 'recruitment-state',
+        stateId: selected.id,
+        cost: selected.recruitmentCost,
+        balance: latestState.moneyBalance
+      }, '*');
     }
 
     function addParagraph(parent, text, className) {
@@ -375,7 +443,96 @@
       return paragraph;
     }
 
+    function renderConstruction(parent, construction) {
+      if (!construction) {
+        addParagraph(parent, 'Construction data is unavailable.', 'mute');
+        return;
+      }
+
+      const notice = addParagraph(parent, constructionNotice, 'construction-notice');
+      notice.dataset.success = String(constructionNoticeSuccess);
+      notice.setAttribute('aria-live', 'polite');
+      notice.hidden = !constructionNotice;
+      addParagraph(parent, `Available money: €${construction.treasury}`);
+
+      function addOptions(target, group, options, cityId) {
+        const section = document.createElement('section');
+        section.className = 'construction-group';
+        const heading = document.createElement('h3');
+        heading.textContent = group;
+        section.appendChild(heading);
+        options.forEach(option => {
+          const row = document.createElement('div');
+          row.className = 'construction-option';
+          const description = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = `${option.name} · Level ${option.level}${option.queued ? ` (+${option.queued} queued)` : ''}`;
+          description.appendChild(title);
+          addParagraph(description, `${option.effect} · ${option.days} days`);
+          const button = document.createElement('button');
+          button.className = 'act';
+          button.type = 'button';
+          button.dataset.action = 'start-construction';
+          button.dataset.buildingId = option.id;
+          if (cityId) button.dataset.cityId = cityId;
+          button.textContent = `Build · €${option.cost}`;
+          button.disabled = !construction.canBuild || option.disabled
+            || construction.treasury < option.cost;
+          row.append(description, button);
+          section.appendChild(row);
+        });
+        target.appendChild(section);
+      }
+
+      addOptions(parent, 'State construction', construction.stateOptions);
+      const citySection = document.createElement('section');
+      citySection.className = 'construction-group';
+      const cityHeading = document.createElement('h3');
+      cityHeading.textContent = 'Cities';
+      citySection.appendChild(cityHeading);
+      const cityList = document.createElement('div');
+      cityList.className = 'city-list';
+      construction.cities.forEach(city => {
+        const button = document.createElement('button');
+        button.className = 'act';
+        button.type = 'button';
+        button.dataset.action = 'select-city';
+        button.dataset.cityId = city.id;
+        button.setAttribute('aria-pressed', String(city.selected));
+        button.textContent = `${city.name} · ${new Intl.NumberFormat().format(city.population)}${city.coastal ? ' · Coastal' : ''}`;
+        cityList.appendChild(button);
+      });
+      citySection.appendChild(cityList);
+      const selectedCity = construction.cities.find(city => city.selected);
+      if (selectedCity) {
+        addOptions(citySection, `${selectedCity.name} construction`, selectedCity.options, selectedCity.id);
+      } else {
+        addParagraph(citySection, 'Select a city to view its construction options.', 'mute');
+      }
+      parent.appendChild(citySection);
+
+      if (construction.projects.length) {
+        const projectsSection = document.createElement('section');
+        projectsSection.className = 'construction-group';
+        const projectsHeading = document.createElement('h3');
+        projectsHeading.textContent = 'Under construction';
+        projectsSection.appendChild(projectsHeading);
+        construction.projects.forEach(project => {
+          addParagraph(projectsSection,
+            `${project.name} · ${project.location} · ${project.remainingDays} days remaining`);
+        });
+        parent.appendChild(projectsSection);
+      }
+    }
+
     function render(state) {
+      const previousSelection = latestState && latestState.selected;
+      if (previousSelection && state.selected
+        && previousSelection.id === state.selected.id
+        && previousSelection.cityId !== state.selected.cityId
+        && state.selected.cityId) {
+        activeTab = 'construction';
+      }
       latestState = state;
       sendTroopState();
       nationControls.hidden = state.playerId !== 'ru';
@@ -400,6 +557,8 @@
       details.replaceChildren();
 
       if (!state.selected) {
+        activeTabRegionId = null;
+        activeTab = 'overview';
         modeTitle.textContent = 'Management';
         warGoalPanel.hidden = true;
         warStatus.hidden = true;
@@ -409,6 +568,11 @@
       }
 
       const selected = state.selected;
+      if (activeTabRegionId !== selected.id) {
+        activeTabRegionId = selected.id;
+        activeTab = selected.cityId ? 'construction' : 'overview';
+        constructionNotice = '';
+      }
       const isPlayerTerritory = selected.ownerId === state.playerId;
       modeTitle.textContent = isPlayerTerritory ? 'Management' : 'Diplomacy';
 
@@ -423,13 +587,30 @@
         warGoalPanel.hidden = true;
         warStatus.hidden = true;
         warJustification.hidden = true;
-        addParagraph(details, 'This territory is under your management.', 'mute');
-        const recruitButton = document.createElement('button');
-        recruitButton.className = 'act';
-        recruitButton.type = 'button';
-        recruitButton.dataset.action = 'open-recruit';
-        recruitButton.textContent = 'Recruit';
-        details.appendChild(recruitButton);
+        const tabs = document.createElement('div');
+        tabs.className = 'management-tabs';
+        [['overview', 'Overview'], ['construction', 'Construction']].forEach(([tab, label]) => {
+          const button = document.createElement('button');
+          button.className = 'act';
+          button.type = 'button';
+          button.dataset.action = 'management-tab';
+          button.dataset.tab = tab;
+          button.setAttribute('aria-pressed', String(activeTab === tab));
+          button.textContent = label;
+          tabs.appendChild(button);
+        });
+        details.appendChild(tabs);
+        if (activeTab === 'construction') {
+          renderConstruction(details, selected.construction);
+        } else {
+          addParagraph(details, 'This territory is under your management.', 'mute');
+          const recruitButton = document.createElement('button');
+          recruitButton.className = 'act';
+          recruitButton.type = 'button';
+          recruitButton.dataset.action = 'open-recruit';
+          recruitButton.textContent = 'Recruit';
+          details.appendChild(recruitButton);
+        }
         return;
       }
 
@@ -491,6 +672,11 @@
     control.addEventListener('click', event => {
       const button = event.target.closest('button[data-action]');
       if (!button) return;
+      if (button.dataset.action === 'management-tab') {
+        activeTab = button.dataset.tab;
+        if (latestState) render(latestState);
+        return;
+      }
       if (button.dataset.action === 'open-recruit') {
         if (!latestState || !latestState.selected || latestState.selected.ownerId !== latestState.playerId) {
           console.error('Recruitment can only be opened for a player-owned state.');
@@ -501,6 +687,24 @@
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
           recruitFrame.src = `../troops/recruit.html?state=${encodeURIComponent(recruitingStateId)}`;
         }
+        sendRecruitmentState();
+        return;
+      }
+      if (button.dataset.action === 'select-city') {
+        window.parent.postMessage({
+          type: 'control-action',
+          action: 'select-city',
+          cityId: button.dataset.cityId
+        }, '*');
+        return;
+      }
+      if (button.dataset.action === 'start-construction') {
+        window.parent.postMessage({
+          type: 'control-action',
+          action: 'start-construction',
+          buildingId: button.dataset.buildingId,
+          cityId: button.dataset.cityId || null
+        }, '*');
         return;
       }
       window.parent.postMessage({
@@ -586,6 +790,12 @@
         render(event.data);
         return;
       }
+      if (event.source === window.parent && event.data && event.data.type === 'construction-result') {
+        constructionNotice = event.data.message;
+        constructionNoticeSuccess = Boolean(event.data.success);
+        if (latestState) render(latestState);
+        return;
+      }
       if (event.source === window.parent && event.data && event.data.type === 'recruitment-result') {
         recruitFrame.contentWindow.postMessage(event.data, '*');
         return;
@@ -619,6 +829,7 @@
     russiaControlFrame.addEventListener('load', sendRussiaControlState);
     germanControlFrame.addEventListener('load', sendGermanControlState);
     troopFrame.addEventListener('load', sendTroopState);
+    recruitFrame.addEventListener('load', sendRecruitmentState);
     window.parent.postMessage({ type: 'control-ready' }, '*');
   </script>
 </body>

@@ -145,6 +145,7 @@
   const citiesByNation = new Map(
     Object.keys(POPULATION_BY_NATION).map(id => [id, []])
   );
+  const populationBaselineByNation = new Map();
 
   function distributePopulation(total, cities, getWeight) {
     const weightedCities = cities.map(city => ({ city, weight: getWeight(city) }));
@@ -216,11 +217,12 @@
     });
 
     Object.entries(window.NATIONS).forEach(([nationId, nation]) => {
-      const previousPopulation = Number.isFinite(nation.population) ? nation.population : 0;
       const nextPopulation = totals.get(nationId);
+      if (resetChange) populationBaselineByNation.set(nationId, nextPopulation);
+      const baselinePopulation = populationBaselineByNation.get(nationId) || 0;
       nation.population = nextPopulation;
-      nation.populationChangePercent = !resetChange && previousPopulation
-        ? (nextPopulation - previousPopulation) / previousPopulation * 100
+      nation.populationChangePercent = baselinePopulation
+        ? (nextPopulation - baselinePopulation) / baselinePopulation * 100
         : 0;
     });
   }
@@ -260,7 +262,7 @@
     birthsPer1000: BIRTHS_PER_1000,
     deathsPer1000: DEATHS_PER_1000,
     updateControlledPopulations,
-    updateDaily(date, regionOwners) {
+    updateDaily(date, regionOwners, regionalGrowthBonusPercent = {}, cityDeathReductionPercent = {}) {
       if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {
         throw new Error('Daily population updates require a valid game date.');
       }
@@ -275,9 +277,12 @@
         );
         const deaths = samplePoisson(
           previousPopulation * DEATHS_PER_1000[nationId] / 1000 / daysInYear
+            * (1 - (cityDeathReductionPercent[city.id] || 0) / 100)
         );
         const naturalGrowthPercent = (BIRTHS_PER_1000[nationId] - DEATHS_PER_1000[nationId]) / 10;
-        const migrationPercent = ANNUAL_GROWTH_PERCENT[nationId] - naturalGrowthPercent;
+        const migrationPercent = ANNUAL_GROWTH_PERCENT[nationId]
+          - naturalGrowthPercent
+          + (regionalGrowthBonusPercent[city.regionId] || 0);
         const migration = roundRandomly(
           previousPopulation * migrationPercent / 100 / daysInYear
         );

@@ -75,8 +75,8 @@
     const populationFormatter = new Intl.NumberFormat('en-US');
     const percentFormatter = new Intl.NumberFormat('en-US', {
       signDisplay: 'always',
-      minimumFractionDigits: 5,
-      maximumFractionDigits: 5
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 4
     });
 
     function send(payload) { window.parent.postMessage({ type: 'time-control', ...payload }, '*'); }

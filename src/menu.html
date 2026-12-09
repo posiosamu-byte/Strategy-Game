@@ -325,17 +325,6 @@
       opacity: .7;
     }
 
-    .map-preview {
-      display: block;
-      width: 100%;
-      height: 190px;
-      margin-top: 12px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: #0c74b4;
-      pointer-events: none;
-    }
-
     .start-button:focus-visible,
     .country-card:focus-visible {
       outline: 2px solid #fff;
@@ -423,7 +412,6 @@
           <button class="start-button" id="start-button" type="button">
             <span>Start campaign</span><span class="arrow" aria-hidden="true">→</span>
           </button>
-          <iframe class="map-preview" id="continent-map" title="Map of Europe" tabindex="-1"></iframe>
           <p class="status" id="status" role="status" aria-live="polite"></p>
         </div>
       </aside>
@@ -444,44 +432,12 @@
     const selectedColor = document.getElementById('selected-color');
     const countryCount = document.getElementById('country-count');
     const startButton = document.getElementById('start-button');
-    const continentMap = document.getElementById('continent-map');
     const status = document.getElementById('status');
     const game = document.getElementById('game');
     const menu = document.getElementById('menu');
     const playableCountries = Object.entries(countries)
       .sort(([, a], [, b]) => a.name.localeCompare(b.name));
     let selectedCountry = 'de';
-    let displayedContinent = '';
-
-    function continentFor(id) {
-      // Nation data has no continent field, so use its existing map anchor coordinates.
-      const [x, y] = countries[id].lp;
-      if (x < 1250 && y > 1900) return { id: 'africa', name: 'Africa' };
-      if (x >= 1250) return { id: 'asia', name: 'Asia' };
-      return { id: 'europe', name: 'Europe' };
-    }
-
-    function updateContinentMap(id) {
-      const continent = continentFor(id);
-      continentMap.title = `Map of ${continent.name}`;
-      if (displayedContinent === continent.id) {
-        continentMap.contentWindow.postMessage(
-          { type: 'preview-country', country: id },
-          window.location.origin
-        );
-        return;
-      }
-      displayedContinent = continent.id;
-      continentMap.src = `map/Map.html?preview=1&country=${encodeURIComponent(id)}`;
-    }
-
-    continentMap.addEventListener('load', () => {
-      continentMap.contentWindow.postMessage(
-        { type: 'preview-country', country: selectedCountry },
-        window.location.origin
-      );
-    });
-
     function flagFor(id) {
       return countryFlags[id];
     }
@@ -568,7 +524,6 @@
       selectedCode.textContent = `Nation code · ${id.toUpperCase()}`;
       selectedColor.style.backgroundColor = country.color;
       status.textContent = '';
-      updateContinentMap(id);
       renderCountries();
     }
 

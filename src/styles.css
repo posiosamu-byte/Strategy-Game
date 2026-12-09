@@ -97,6 +97,11 @@ select {
   pointer-events: none;
 }
 
+#cities .city-dot,
+#cities .city-label {
+  pointer-events: auto;
+}
+
 #troops-layer {
   pointer-events: auto;
 }
