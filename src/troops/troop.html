@@ -69,9 +69,9 @@
       const moveTargets = data.moveTargets || [];
       movementStatus.textContent = data.movingTroopId
         ? moveTargets.length
-          ? 'Move mode: click a highlighted adjacent state that you own.'
-          : 'This state has no adjacent states under your control.'
-        : 'Select Move, then click a highlighted adjacent state you own.';
+          ? 'Move mode: click a highlighted state in your country.'
+          : 'This state has no other reachable states under your control.'
+        : 'Select Move, then click a highlighted state in your country.';
 
       data.units.forEach(unit => {
         const definition = window.GROUND_UNITS && window.GROUND_UNITS[unit.type];
@@ -101,14 +101,20 @@
         info.append(name, stats);
         const moveButton = document.createElement('button');
         const isMoving = data.movingTroopId === unit.id;
+        const isEnRoute = Boolean(unit.movement);
         moveButton.type = 'button';
-        moveButton.textContent = isMoving ? 'Cancel move' : 'Move';
+        moveButton.textContent = isMoving ? 'Cancel move'
+          : isEnRoute ? 'Cancel march' : 'Move';
         moveButton.disabled = Boolean(data.movingTroopId && !isMoving)
-          || (!isMoving && moveTargets.length === 0);
+          || (!isMoving && !isEnRoute && moveTargets.length === 0);
+        if (isEnRoute) {
+          stats.textContent += ` · Marching via ${unit.movement.currentRegionName || 'route'} to ${unit.movement.destinationRegionName || 'destination'} · ${unit.movement.remainingDays}/${unit.movement.totalDays} days`;
+        }
         moveButton.addEventListener('click', () => {
           window.parent.postMessage({
             type: 'troop-action',
-            action: isMoving ? 'cancel-troop-move' : 'begin-troop-move',
+            action: isMoving ? 'cancel-troop-move'
+              : isEnRoute ? 'cancel-troop-movement' : 'begin-troop-move',
             stateId: data.regionId,
             unitId: unit.id
           }, '*');

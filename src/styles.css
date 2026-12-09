@@ -101,6 +101,81 @@ select {
   pointer-events: auto;
 }
 
+#war-widget {
+  position: fixed;
+  z-index: 12;
+  left: 14px;
+  bottom: 14px;
+  width: 82px;
+  overflow: visible;
+  border-radius: 8px;
+  background: rgba(12, 18, 24, .92);
+}
+
+#war-widget[hidden] {
+  display: none;
+}
+
+#war-surrender-progress {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 5px);
+  width: 82px;
+  height: 8px;
+  border: 1px solid #111;
+  border-radius: 2px;
+  accent-color: #d6342c;
+}
+
+#war-enemy-button {
+  display: grid;
+  width: 82px;
+  height: 52px;
+  padding: 4px;
+  border: 1px solid #111;
+  border-radius: 8px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+#war-enemy-button img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+#peace-options {
+  position: absolute;
+  left: 88px;
+  bottom: 0;
+  display: grid;
+  width: 150px;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid #111;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+#peace-options[hidden] {
+  display: none;
+}
+
+#peace-options button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--btn);
+  color: var(--btnink);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+#peace-options button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
 .troop-marker {
   cursor: pointer;
   pointer-events: all;
@@ -121,6 +196,11 @@ select {
   stroke: #1d2330;
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
+}
+
+.troop-marker.marching .troop-tile {
+  stroke: #ffe66d;
+  stroke-width: 2.5;
 }
 
 .troop-marker image {
@@ -191,7 +271,7 @@ select {
 
 #coast path,
 #borders path {
-  stroke: var(--line);
+  stroke: #26313b;
   stroke-width: 0.8;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -214,16 +294,32 @@ select {
   pointer-events: none;
 }
 
-#nation-gui {
+#top-hud {
   position: absolute;
   top: 12px;
   left: 12px;
   z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+}
+
+#nation-gui {
+  position: static;
   width: 190px;
   height: 120px;
   border: 0;
   background: transparent;
   pointer-events: none;
+}
+
+#time-gui {
+  width: 460px;
+  height: 80px;
+  margin-top: 2px;
+  border: 0;
+  background: transparent;
 }
 
 .map-label {
@@ -236,11 +332,11 @@ select {
   letter-spacing: 0.035em;
   white-space: nowrap;
   -webkit-text-stroke: 0.6px #26313b;
-  text-shadow: -1px -1px 0 #26313b, 1px -1px 0 #26313b, -1px 1px 0 #26313b, 1px 1px 0 #26313b, 0 2px 2px rgba(0, 0, 0, 0.55);
+  text-shadow: none;
 }
 
 .r:hover {
-  filter: brightness(1.12);
+  opacity: .92;
 }
 
 .r.sel {
@@ -251,7 +347,7 @@ select {
 .r.move-target {
   stroke: #ffe66d;
   stroke-width: 3;
-  filter: brightness(1.18);
+  opacity: .92;
 }
 
 #zoom {
@@ -295,8 +391,6 @@ select {
   white-space: nowrap;
 }
 
-<<<<<<< HEAD
-=======
 #troop-interface[hidden] {
   display: none;
 }
@@ -319,7 +413,7 @@ select {
   border: 1px solid var(--edge);
   border-radius: 12px;
   background: var(--panel);
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: none;
 }
 
 #troop-interface-close {
@@ -371,7 +465,7 @@ select {
   border: 1px solid #b7a16b;
   background: #171b21;
   color: #f3eddd;
-  box-shadow: 0 18px 70px rgba(0, 0, 0, 0.6);
+  box-shadow: none;
 }
 
 #super-event-header {
@@ -471,12 +565,6 @@ select {
   cursor: not-allowed;
 }
 
-#super-event-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-}
-
 #super-event-continue {
   background: #5a4524;
 }
@@ -506,5 +594,8 @@ select {
     max-height: 42vh;
     border-top: 1px solid var(--edge);
   }
+
+  #top-hud {
+    flex-wrap: wrap;
+  }
 }
->>>>>>> 2abf455b6a412d04364653fa110d39b5a4d2e1b4

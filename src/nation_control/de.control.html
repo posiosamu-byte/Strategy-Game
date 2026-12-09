@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #1d2330;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color: #e6e9ef;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2px 4px 10px;
+      background: transparent;
+    }
+
+    h2 {
+      margin: 0 0 6px;
+      font-size: 17px;
+    }
+
+    p {
+      margin: 4px 0 8px;
+    }
+
+    .eyebrow,
+    .mute {
+      color: #5d6676;
+    }
+
+    .eyebrow {
+      margin: 0 0 3px;
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .eyebrow,
+      .mute {
+        color: #9aa3b2;
+      }
+    }
+
+    #reform {
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 7px;
+      background: #8b0000;
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 600;
+    }
+
+    #reform:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    #status {
+      min-height: 1.4em;
+    }
+
+    details {
+      margin-top: 6px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    ul {
+      margin: 6px 0 0;
+      padding-left: 20px;
+    }
+
+    li.complete {
+      color: #198754;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      li.complete {
+        color: #71d39a;
+      }
+    }
+  </style>
+</head>
+<body>
+  <section aria-labelledby="title">
+    <p class="eyebrow">German national decision</p>
+    <h2 id="title">Bring back the glory of the German nation</h2>
+    <button id="reform" type="button" disabled>Reform the German Reich</button>
+    <p id="status" class="mute" role="status" aria-live="polite">Waiting for game state.</p>
+    <details open>
+      <summary id="progress">Core nations (0/4)</summary>
+      <ul id="core-list"></ul>
+    </details>
+  </section>
+  <script>
+    const reformButton = document.getElementById('reform');
+    const status = document.getElementById('status');
+    const progress = document.getElementById('progress');
+    const coreList = document.getElementById('core-list');
+
+    function render(state) {
+      if (!Array.isArray(state.cores)) {
+        console.error('Germany control panel received invalid core progress data.');
+        reformButton.disabled = true;
+        progress.textContent = 'Core nations unavailable';
+        coreList.replaceChildren();
+        status.textContent = 'Core requirement data could not be loaded.';
+        return;
+      }
+
+      const cores = state.cores;
+      const completed = cores.filter(core => core.complete).length;
+      progress.textContent = `Core nations (${completed}/${cores.length})`;
+      coreList.replaceChildren();
+
+      cores.forEach(core => {
+        const item = document.createElement('li');
+        item.classList.toggle('complete', core.complete);
+        item.textContent = `${core.name}: ${core.owned}/${core.total} core states`;
+        coreList.appendChild(item);
+      });
+
+      reformButton.disabled = state.formed || !state.canReform;
+      reformButton.textContent = state.formed ? 'German Reich Reformed' : 'Reform the German Reich';
+      if (state.formed) {
+        status.textContent = 'Germany has been reformed as the German Reich.';
+      } else if (state.canReform) {
+        status.textContent = 'All required core states are controlled. The reform is ready.';
+      } else {
+        status.textContent = `Control every core state of the listed nations to unlock reform (${completed}/${cores.length} nations complete).`;
+      }
+    }
+
+    reformButton.addEventListener('click', () => {
+      if (reformButton.disabled) return;
+      window.parent.postMessage({
+        type: 'nation-control-action',
+        action: 'reform-german-reich'
+      }, '*');
+    });
+
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || !event.data || event.data.type !== 'germany-control-state') return;
+      render(event.data);
+    });
+
+    window.parent.postMessage({ type: 'germany-control-ready' }, '*');
+  </script>
+</body>
+</html>

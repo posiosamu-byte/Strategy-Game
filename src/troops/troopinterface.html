@@ -102,7 +102,7 @@
       empty.hidden = data.units.length > 0;
       const moveTargets = data.moveTargets || [];
       status.textContent = data.movingTroopId
-        ? `Move mode is active. Click a highlighted owned state (${moveTargets.length} available).`
+        ? `Move mode is active. Click a highlighted state in your country (${moveTargets.length} available).`
         : '';
 
       data.units.forEach(unit => {
@@ -131,6 +131,9 @@
         stats.className = 'unit-stats';
         stats.textContent =
           `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${definition.maxHealth}`;
+        if (unit.movement) {
+          stats.textContent += ` · Marching via ${unit.movement.currentRegionName || 'route'} to ${unit.movement.destinationRegionName || 'destination'} · ${unit.movement.remainingDays}/${unit.movement.totalDays} days`;
+        }
         info.append(name, stats);
 
         const actions = document.createElement('div');
@@ -139,8 +142,11 @@
           sameTypeCount < 2 || Boolean(data.movingTroopId));
         addAction(actions, count > 1 ? `Disband ×${count}` : 'Disband',
           'disband-unit', unit, Boolean(data.movingTroopId));
-        addAction(actions, 'Move', 'begin-troop-move', unit,
-          moveTargets.length === 0 || Boolean(data.movingTroopId));
+        addAction(actions, unit.movement ? 'Cancel march'
+          : 'Move',
+          unit.movement ? 'cancel-troop-movement' : 'begin-troop-move',
+          unit,
+          (!unit.movement && moveTargets.length === 0) || Boolean(data.movingTroopId));
         card.append(portrait, info, actions);
         unitsContainer.appendChild(card);
       });

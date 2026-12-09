@@ -5045,12 +5045,25 @@
 <g id="cities"></g>
 </svg>
 <div id="labels" aria-hidden="true"></div>
-<iframe id="nation-gui" src="../nation_control/nation_gui.html" title="Controlled nation flag"></iframe>
+<div id="top-hud">
+  <iframe id="nation-gui" src="../nation_control/nation_gui.html" title="Controlled nation flag"></iframe>
+  <iframe id="time-gui" src="../time/time_bar.html" title="Game date, money, population and speed"></iframe>
+</div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
 <iframe id="control-panel" src="../nation_control/control.html" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
+<aside id="war-widget" hidden aria-label="Active war">
+  <progress id="war-surrender-progress" max="100" value="0"></progress>
+  <button id="war-enemy-button" type="button" aria-haspopup="menu">
+    <img id="war-enemy-flag" alt="">
+  </button>
+  <div id="peace-options" hidden role="menu" aria-label="Peace options">
+    <button id="white-peace" type="button" role="menuitem" disabled>White peace</button>
+    <button id="force-demands" type="button" role="menuitem" disabled>Force demands</button>
+  </div>
+</aside>
 <div id="troop-interface" hidden>
   <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
     <button id="troop-interface-close" type="button">Close</button>
@@ -5059,7 +5072,6 @@
 </div>
 <div id="super-event" hidden>
   <section id="super-event-card" role="dialog" aria-modal="true" aria-labelledby="super-event-title" aria-describedby="super-event-story">
-    <button id="super-event-close" class="super-event-button" type="button" aria-label="Close event">Close</button>
     <header id="super-event-header">
       <p id="super-event-kicker">Historic event</p>
       <h1 id="super-event-title"></h1>
@@ -5086,9 +5098,14 @@
   </section>
 </div>
 <script src="cities.js" defer></script>
+<script src="../economy/economy.js" defer></script>
+<script src="../time/time.js" defer></script>
 <script src="country.js" defer></script>
+<script src="../Populaatio/population.js" defer></script>
+<script src="../formable_nations.js" defer></script>
 <script src="../troops/troops.js" defer></script>
 <script src="../news/rs_event.js" defer></script>
+<script src="../news/de_event.js" defer></script>
 <script src="../app.js" defer></script>
 </body>
 </html>

@@ -5,7 +5,7 @@ const NAVAL_ASSETS = {
         defence: 300,
         speed: 10,
         maxHealth: 10000,
-        cost: 800
+        money: 800
     },
     Frigate: {
         name: "Frigate",
@@ -13,7 +13,7 @@ const NAVAL_ASSETS = {
         defence: 150,
         speed: 12,
         maxHealth: 4000,
-        cost: 350
+        money: 350
     },
     Cruiser: {
         name: "Cruiser",
@@ -21,7 +21,7 @@ const NAVAL_ASSETS = {
         defence: 500,
         speed: 8,
         maxHealth: 15000,
-        cost: 1200
+        money: 1200
     }, 
     aircraftCarrier: {
         name: "Aircraft Carrier",
@@ -29,7 +29,7 @@ const NAVAL_ASSETS = {
         defence: 800,
         speed: 6,
         maxHealth: 20000,
-        cost: 3000
+        money: 3000
     },
     Submarine: {
         name: "Submarine",
@@ -37,7 +37,7 @@ const NAVAL_ASSETS = {
         defence: 100,
         speed: 15,
         maxHealth: 3000,
-        cost: 600
+        money: 600
     },
     NuclearSubmarine: {
         name: "Nuclear Submarine",
@@ -45,6 +45,6 @@ const NAVAL_ASSETS = {
         defence: 300,
         speed: 20,
         maxHealth: 5500,
-        cost: 2000
+        money: 2000
     }
 };
