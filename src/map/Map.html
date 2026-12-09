@@ -5018,6 +5018,16 @@
 <iframe id="control-panel" src="../nation_control/control.html" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
+<aside id="war-widget" hidden aria-label="Active war">
+  <progress id="war-surrender-progress" max="100" value="0"></progress>
+  <button id="war-enemy-button" type="button" aria-haspopup="menu">
+    <img id="war-enemy-flag" alt="">
+  </button>
+  <div id="peace-options" hidden role="menu" aria-label="Peace options">
+    <button id="white-peace" type="button" role="menuitem" disabled>White peace</button>
+    <button id="force-demands" type="button" role="menuitem" disabled>Force demands</button>
+  </div>
+</aside>
 <div id="troop-interface" hidden>
   <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
     <button id="troop-interface-close" type="button">Close</button>
