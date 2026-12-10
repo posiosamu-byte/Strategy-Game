@@ -2178,6 +2178,8 @@ function renderTroopMarkers(){
     }));
     marker.setAttribute('transform',`translate(${x+offset} ${y})`);
     marker.setAttribute('data-region',sourceRegionId);
+    marker.dataset.renderRegion=renderRegionId;
+    marker.dataset.offset=String(offset);
     marker.setAttribute('role','button');
     marker.setAttribute('tabindex','0');
     if(marching)marker.classList.add('marching');
@@ -2231,6 +2233,18 @@ function renderTroopMarkers(){
       marker.appendChild(quantity);
     }
     troopLayer.appendChild(marker);
+  });
+  updateTroopMarkerSizes();
+}
+
+function updateTroopMarkerSizes(){
+  const matrix=svg.getScreenCTM();
+  if(!matrix||!matrix.a)return;
+  const scale=Math.min(1,40/(17*Math.abs(matrix.a)));
+  troopLayer.querySelectorAll('.troop-marker').forEach(marker=>{
+    const [x,y]=R[marker.dataset.renderRegion].lp;
+    const offset=Number(marker.dataset.offset)*scale;
+    marker.setAttribute('transform',`translate(${x+offset} ${y}) scale(${scale})`);
   });
 }
 
@@ -2706,6 +2720,7 @@ const apply=()=>{
   cityLayer.classList.toggle('labels-visible',vb.w<=650);
   cityLayer.classList.toggle('minor-cities-visible',vb.w<=500);
   updateCityLabelSizes();
+  updateTroopMarkerSizes();
   updateConstructionMarkerSizes();
   layoutLabels();
 };

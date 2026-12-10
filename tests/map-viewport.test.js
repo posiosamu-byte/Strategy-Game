@@ -22,7 +22,7 @@ function createViewport(width, height) {
       getScreenCTM:()=>({inverse:()=>({})})
     };
     const cityLayer={classList:{toggle:()=>{}}};
-    const updateCityLabelSizes=()=>{},updateConstructionMarkerSizes=()=>{},layoutLabels=()=>{};
+    const updateCityLabelSizes=()=>{},updateTroopMarkerSizes=()=>{},updateConstructionMarkerSizes=()=>{},layoutLabels=()=>{};
     class DOMPoint {
       constructor(x,y){this.x=x;this.y=y;}
       matrixTransform(){return this;}
@@ -62,4 +62,28 @@ test('zoom and resize preserve an in-bounds center and reset restores full view'
   vm.runInContext('zoom(0.5,1300,1270); resetMapView()', ctx);
   assert.equal(vm.runInContext('vb.w', ctx), 2600);
   assert.equal(vm.runInContext('vb.x', ctx), 0);
+});
+
+test('troop markers stay compact at close zoom and group offsets scale with them', () => {
+  const ctx = vm.createContext({});
+  vm.runInContext(`
+    let matrixScale=1;
+    const svg={getScreenCTM:()=>({a:matrixScale})};
+    const R={region:{lp:[100,200]}};
+    const markers=[-9.5,9.5].map(offset=>({
+      dataset:{renderRegion:'region',offset:String(offset)},
+      setAttribute(name,value){this[name]=value;}
+    }));
+    const troopLayer={querySelectorAll:()=>markers};
+    ${section('function updateTroopMarkerSizes(){', 'const constructionMarkerKey=')}
+  `, ctx);
+  vm.runInContext('updateTroopMarkerSizes()', ctx);
+  assert.equal(vm.runInContext('markers[0].transform', ctx), 'translate(90.5 200) scale(1)');
+  vm.runInContext('matrixScale=10; updateTroopMarkerSizes()', ctx);
+  const scaled = vm.runInContext('markers.map(marker=>marker.transform)', ctx);
+  const values = scaled.map(value => value.match(/^translate\(([^ ]+) 200\) scale\(([^)]+)\)$/).slice(1).map(Number));
+  assert.ok(Math.abs(values[0][1] * 10 * 17 - 40) < 1e-10);
+  assert.ok(Math.abs((values[1][0] - values[0][0]) / values[0][1] - 19) < 1e-10);
+  vm.runInContext('matrixScale=1; updateTroopMarkerSizes()', ctx);
+  assert.equal(vm.runInContext('markers[1].transform', ctx), 'translate(109.5 200) scale(1)');
 });
