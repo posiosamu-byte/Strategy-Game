@@ -27,9 +27,17 @@
       min-height: 100vh;
       margin: 0;
       background:
-        radial-gradient(circle at 20% 15%, rgba(78, 112, 158, .16), transparent 28rem),
-        radial-gradient(circle at 82% 78%, rgba(232, 180, 92, .07), transparent 22rem),
-        #111827;
+        radial-gradient(ellipse at 8% 18%, rgba(117, 56, 31, .78) 0 2%, transparent 7%),
+        radial-gradient(ellipse at 18% 46%, rgba(55, 61, 43, .92) 0 4%, transparent 11%),
+        radial-gradient(ellipse at 31% 9%, rgba(91, 96, 63, .68) 0 5%, transparent 13%),
+        radial-gradient(ellipse at 42% 72%, rgba(109, 54, 30, .72) 0 3%, transparent 9%),
+        radial-gradient(ellipse at 57% 26%, rgba(38, 43, 32, .88) 0 6%, transparent 14%),
+        radial-gradient(ellipse at 72% 58%, rgba(128, 62, 34, .62) 0 4%, transparent 11%),
+        radial-gradient(ellipse at 87% 16%, rgba(70, 75, 52, .78) 0 5%, transparent 12%),
+        radial-gradient(ellipse at 94% 82%, rgba(146, 72, 37, .62) 0 3%, transparent 9%),
+        repeating-linear-gradient(137deg, transparent 0 22px, rgba(180, 91, 44, .055) 23px 25px, transparent 26px 48px),
+        repeating-linear-gradient(35deg, transparent 0 34px, rgba(135, 132, 92, .035) 35px 37px, transparent 38px 72px),
+        linear-gradient(135deg, #151a16 0%, #1d211a 42%, #101411 100%);
     }
 
     button, input { font: inherit; }
@@ -81,15 +89,6 @@
     }
 
 
-    .eyebrow {
-      margin: 0 0 10px;
-      color: var(--accent);
-      font-size: 11px;
-      font-weight: 750;
-      letter-spacing: .2em;
-      text-transform: uppercase;
-    }
-
     h1 {
       margin: 0;
       font-family: Georgia, "Times New Roman", serif;
@@ -97,6 +96,17 @@
       font-weight: 500;
       letter-spacing: -.035em;
       line-height: 1.05;
+      color: transparent;
+      background:
+        radial-gradient(ellipse at 18% 38%, #3a1a10 0 3%, transparent 3.5%),
+        radial-gradient(ellipse at 31% 68%, #a65a32 0 4%, transparent 4.8%),
+        radial-gradient(ellipse at 47% 27%, #d0c2a2 0 2%, transparent 3%),
+        radial-gradient(ellipse at 63% 58%, #6d2f1c 0 5%, transparent 6%),
+        radial-gradient(ellipse at 82% 35%, #b8673d 0 3%, transparent 4%),
+        repeating-linear-gradient(112deg, #b56d43 0 7px, #7d3d29 8px 13px, #d2c5a7 14px 16px, #8f4c32 17px 24px);
+      background-clip: text;
+      -webkit-background-clip: text;
+      filter: drop-shadow(1px 2px 0 rgba(25, 10, 5, .72));
     }
 
     .intro-copy {
@@ -109,9 +119,9 @@
 
     .setup {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 276px;
+      grid-template-columns: minmax(0, 1fr) 220px;
       gap: 22px;
-      align-items: stretch;
+      align-items: start;
     }
 
     .roster {
@@ -120,9 +130,13 @@
       border: 1px solid var(--line);
       border-radius: 14px;
       background:
-        linear-gradient(145deg, rgba(78, 112, 158, .07), transparent 34%),
-        rgba(18, 26, 40, .82);
+        radial-gradient(ellipse at 8% 12%, rgba(142, 70, 35, .28) 0 4%, transparent 8%),
+        radial-gradient(ellipse at 42% 18%, rgba(75, 82, 58, .32) 0 9%, transparent 14%),
+        radial-gradient(ellipse at 88% 25%, rgba(112, 57, 32, .24) 0 7%, transparent 12%),
+        linear-gradient(145deg, rgba(78, 112, 158, .035), transparent 34%),
+        rgba(12, 18, 15, .94);
       box-shadow: none;
+      isolation: isolate;
     }
 
     .roster-head {
@@ -212,7 +226,7 @@
       align-items: center;
       gap: 8px;
       padding: 11px;
-      border: 1px solid var(--line);
+      border: 1px solid var(--country-color, var(--line));
       border-radius: 9px;
       background: rgba(116, 139, 174, .035);
       cursor: pointer;
@@ -222,21 +236,14 @@
 
     .country-card:hover {
       transform: translateY(-1px);
-      border-color: rgba(232, 180, 92, .5);
+      border-color: var(--country-color, rgba(232, 180, 92, .5));
       background: rgba(232, 180, 92, .065);
     }
 
     .country-card[aria-pressed="true"] {
-      border-color: var(--accent);
+      border-color: var(--country-color, var(--accent));
       background: var(--accent-soft);
       box-shadow: none;
-    }
-
-    .swatch {
-      width: 4px;
-      height: 22px;
-      flex: 0 0 4px;
-      border-radius: 3px;
     }
 
     .flag-icon {
@@ -270,6 +277,7 @@
     .selection {
       position: sticky;
       top: 20px;
+      width: 220px;
       overflow: hidden;
       border: 1px solid var(--line);
       border-radius: 14px;
@@ -283,7 +291,7 @@
       transition: background .15s ease;
     }
 
-    .selection-content { padding: 20px; }
+    .selection-content { padding: 16px; }
 
     .selection-label {
       margin: 0 0 12px;
@@ -298,7 +306,7 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      min-height: 62px;
+      min-height: 52px;
       margin: 0 0 6px;
       font-family: Georgia, "Times New Roman", serif;
       font-size: 27px;
@@ -315,7 +323,7 @@
     .selected-name .country-emoji { font-size: 25px; }
 
     .selected-code {
-      margin: 0 0 19px;
+      margin: 0 0 14px;
       color: var(--muted);
       font-size: 11px;
       letter-spacing: .12em;
@@ -323,8 +331,8 @@
     }
 
     .selection-note {
-      min-height: 42px;
-      margin: 0 0 20px;
+      min-height: 38px;
+      margin: 0 0 16px;
       color: var(--muted);
       font-size: 12px;
       line-height: 1.6;
@@ -337,10 +345,10 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      border: 1px solid #f0ca83;
+      border: 1px solid var(--country-color, #f0ca83);
       border-radius: 8px;
-      background: var(--accent);
-      color: #1c2028;
+      background: var(--country-color, var(--accent));
+      color: var(--country-contrast, #1c2028);
       cursor: pointer;
       font-size: 12px;
       font-weight: 800;
@@ -351,7 +359,7 @@
 
     .start-button:hover:not(:disabled) {
       transform: translateY(-1px);
-      background: #f0c875;
+      filter: brightness(1.08);
     }
 
     .start-button:disabled {
@@ -386,6 +394,52 @@
       text-transform: uppercase;
     }
 
+    .transition-screen {
+      position: fixed;
+      z-index: 10;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 1.8s cubic-bezier(.4, 0, .2, 1), visibility 0s linear 1.8s;
+    }
+
+    .transition-screen.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 1.8s cubic-bezier(.4, 0, .2, 1), visibility 0s;
+    }
+
+    .menu-tank,
+    .menu-helmet {
+      position: fixed;
+      z-index: 1;
+      max-height: 38vh;
+      object-fit: contain;
+      pointer-events: none;
+      user-select: none;
+      border: 0;
+      outline: 0;
+    }
+
+    .menu-tank {
+      right: 48px;
+      bottom: 34px;
+      width: min(36vw, 430px);
+      max-height: 38vh;
+      object-fit: contain;
+      object-position: right bottom;
+    }
+
+    .menu-helmet {
+      left: 48px;
+      top: 100px;
+      width: min(18vw, 250px);
+      object-position: left top;
+    }
+
     #game {
       position: fixed;
       z-index: 2;
@@ -405,6 +459,20 @@
 
     [hidden] { display: none !important; }
 
+    @media (max-width: 1100px) {
+      .menu-tank {
+        width: 310px;
+        right: 28px;
+        bottom: 24px;
+      }
+
+      .menu-helmet {
+        width: 180px;
+        left: 28px;
+        top: 90px;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
@@ -418,7 +486,6 @@
 
     <section class="intro" aria-labelledby="page-title">
       <div>
-        <p class="eyebrow">Campaign setup / 01</p>
         <h1 id="page-title">Choose your nation</h1>
       </div>
       <p class="intro-copy">Take command of a country and shape the future of Europe. Choose your starting nation to begin.</p>
@@ -460,6 +527,10 @@
     <footer class="footer"><span>Select a nation to continue</span><span>Every move shapes the map</span></footer>
   </main>
 
+  <img class="menu-helmet" src="Menu_kuvat/Helmet-transparent.png" alt="" aria-hidden="true">
+  <img class="menu-tank" src="Menu_kuvat/Tank1-transparent.png" alt="" aria-hidden="true">
+  <div class="transition-screen" id="transition-screen" aria-hidden="true"></div>
+
   <iframe id="game" title="Europe strategy game"></iframe>
   <script src="map/country.js"></script>
   <script>
@@ -476,6 +547,7 @@
     const status = document.getElementById('status');
     const game = document.getElementById('game');
     const menu = document.getElementById('menu');
+    const transitionScreen = document.getElementById('transition-screen');
     const playableCountries = Object.entries(countries)
       .sort(([, a], [, b]) => a.name.localeCompare(b.name));
     let selectedCountry = 'de';
@@ -555,19 +627,25 @@
         card.type = 'button';
         card.dataset.country = id;
         card.setAttribute('aria-pressed', String(id === selectedCountry));
-
-        const swatch = document.createElement('span');
-        swatch.className = 'swatch';
-        swatch.style.backgroundColor = country.color;
-        swatch.setAttribute('aria-hidden', 'true');
+        card.style.setProperty('--country-color', country.color);
 
         const name = document.createElement('span');
         name.className = 'country-name';
         name.textContent = country.name;
 
-        card.append(createCountryFlag(id), swatch, name);
+        card.append(createCountryFlag(id), name);
         countryGrid.appendChild(card);
       });
+    }
+
+    function contrastingTextColor(color) {
+      const normalized = color.replace('#', '');
+      if (!/^[0-9a-f]{6}$/i.test(normalized)) return '#1c2028';
+      const red = parseInt(normalized.slice(0, 2), 16);
+      const green = parseInt(normalized.slice(2, 4), 16);
+      const blue = parseInt(normalized.slice(4, 6), 16);
+      const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
+      return luminance > 0.62 ? '#1c2028' : '#ffffff';
     }
 
     function selectCountry(id) {
@@ -577,6 +655,8 @@
       selectedName.replaceChildren(createCountryFlag(id), document.createTextNode(country.name));
       selectedCode.textContent = `Nation code · ${id.toUpperCase()}`;
       selectedColor.style.backgroundColor = country.color;
+      startButton.style.setProperty('--country-color', country.color);
+      startButton.style.setProperty('--country-contrast', contrastingTextColor(country.color));
       status.textContent = '';
       renderCountries();
     }
@@ -598,6 +678,7 @@
     });
     startButton.addEventListener('click', () => {
       startButton.disabled = true;
+      transitionScreen.classList.add('active');
       startButton.querySelector('span').textContent = 'Loading campaign…';
       status.textContent = '';
       game.addEventListener('load', () => {
@@ -609,17 +690,22 @@
           console.error('Unable to access the game map from the menu.', error);
           startButton.disabled = false;
           startButton.querySelector('span').textContent = 'Start campaign';
+          transitionScreen.classList.remove('active');
           status.textContent = 'Open this menu from the same web server as the map to start.';
           return;
         }
         if (!mapReady) {
           startButton.disabled = false;
           startButton.querySelector('span').textContent = 'Start campaign';
+          transitionScreen.classList.remove('active');
           status.textContent = 'The map could not be loaded. Please try again.';
           return;
         }
-        menu.hidden = true;
         game.classList.add('visible');
+        window.setTimeout(() => {
+          menu.hidden = true;
+          transitionScreen.classList.remove('active');
+        }, 1100);
       }, { once: true });
       game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}`;
     });
