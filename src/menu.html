@@ -719,7 +719,7 @@
           }
           showCampaign();
         }, { once: true });
-        game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}`;
+        game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}&v=construction-queue`;
       }
       transitionScreen.addEventListener('transitionend', onFadeIn);
       transitionScreen.classList.add('active');

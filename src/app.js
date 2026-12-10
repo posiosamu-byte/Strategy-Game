@@ -86,7 +86,7 @@ const svg=$('map'),land=$('land'),tip=$('tip'),cityLayer=$('cities'),labels=$('l
 const troopLayer=$('troops-layer');
 const constructionLayer=$('construction-layer'),constructionOverlay=$('construction-interface');
 const constructionMarkers=new Map();
-const constructionPositions=new Map(),constructionPurchases=new Map();
+const constructionPositions=new Map(),constructionPurchases=new Map(),constructionIncome=new Map();
 const CONSTRUCTION_MOVE_COST=500000;
 let activeConstruction=null,constructionReturnFocus=null;
 let pendingConstructionPlacement=null;
@@ -663,6 +663,7 @@ function cancelTroopMovement(troop){
 }
 function processTroopMovements(){
   let changed=processTroopRegeneration();
+  const capturedRegions=new Set();
   for(const [troopId,movement] of [...troopMovements]){
     const located=findTroopRegion(troopId);
     if(!located||located.regionId!==movement.fromRegionId){
@@ -731,7 +732,7 @@ function processTroopMovements(){
     const formerOwner=owner[destinationId];
     if(!attackers.length||owner[destinationId]===me)return;
     if(!defenders.length){
-      captureBattledRegion(destinationId,attackEntries,formerOwner);
+      if(captureBattledRegion(destinationId,attackEntries,formerOwner))capturedRegions.add(destinationId);
       changed=true;
       return;
     }
@@ -760,7 +761,7 @@ function processTroopMovements(){
         });
         showBattleMessage(destinationId,`Attackers withdrew from ${R[destinationId].name} at 10% strength.`);
       }else if(!defenders.length){
-        captureBattledRegion(destinationId,attackEntries,formerOwner);
+        if(captureBattledRegion(destinationId,attackEntries,formerOwner))capturedRegions.add(destinationId);
       }
       changed=true;
       return;
@@ -784,11 +785,15 @@ function processTroopMovements(){
     }
     if(retreated)showBattleMessage(destinationId,`Defenders withdrew from ${R[destinationId].name} to hold the next state.`);
     if(!defenders.length){
-      captureBattledRegion(destinationId,attackEntries,formerOwner);
+      if(captureBattledRegion(destinationId,attackEntries,formerOwner))capturedRegions.add(destinationId);
     }
     changed=true;
   });
-  if(changed)render({regionIds:[],updateBorders:false,updateLabels:false});
+  if(changed)render({
+    regionIds:[...capturedRegions],
+    updateBorders:capturedRegions.size>0,
+    updateLabels:capturedRegions.size>0
+  });
 }
 function showBattleMessage(regionId,message){
   if(!combatToast)return;
@@ -800,8 +805,6 @@ function showBattleMessage(regionId,message){
 function captureBattledRegion(destinationId,attackEntries,formerOwner){
   const surviving=attackEntries.filter(entry=>getTroopHealth(entry.troop)>0);
   if(!surviving.length)return;
-  dirtyLabels.add(formerOwner);
-  dirtyLabels.add(me);
   setRegionOwner(destinationId,me);
   if(window.POPULATION_DATA&&typeof window.POPULATION_DATA.updateControlledPopulations==='function'){
     window.POPULATION_DATA.updateControlledPopulations(owner);
@@ -823,6 +826,7 @@ function captureBattledRegion(destinationId,attackEntries,formerOwner){
     delete troop.movement;
   });
   showBattleMessage(destinationId,`Victory at ${R[destinationId].name}. Enemy forces are gone and the state is occupied.`);
+  return true;
 }
 function processWarGoalJustifications(){
   let changed=false;
@@ -898,6 +902,8 @@ function setRegionOwner(id,nextOwner){
   regionIdsByOwner.get(previousOwner).delete(id);
   regionIdsByOwner.get(nextOwner).add(id);
   owner[id]=nextOwner;
+  dirtyLabels.add(previousOwner);
+  dirtyLabels.add(nextOwner);
   entrenchmentByRegion.set(id,0);
   refreshAllBorders();
   if(pendingConstructionPlacement&&pendingConstructionPlacement.regionId===id&&nextOwner!==me){
@@ -995,13 +1001,27 @@ function calculateTroopUpkeep(nationId){
   });
   return Math.max(0,upkeep);
 }
-function calculateMonthlyEconomy(nationId=me){
+function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false){
   const credits=new Map();
   const ownedCities=[];
+  const incomeParts=[];
   for(const regionId of regionIdsByOwner.get(nationId)){
     const cities=citiesByRegion.get(regionId);
     const baseIncome=cities.reduce((sum,city)=>sum+(city.capital?2000:1000),0);
     const regionIncome=getRegionMonthlyIncome(regionId,baseIncome);
+    if(trackConstructionIncome){
+      const parts=[{key:null,amount:baseIncome}];
+      const addBuildings=(buildings,cityId)=>{
+        Object.entries(buildings).forEach(([buildingId,level])=>{
+          const amount=level*(CONSTRUCTION_TYPES[buildingId].monthlyIncome||0);
+          if(amount)parts.push({key:constructionMarkerKey(regionId,buildingId,cityId),amount});
+        });
+      };
+      addBuildings(regionBuildings.get(regionId),null);
+      cities.forEach(city=>addBuildings(cityBuildings.get(city.id),city.id));
+      const shares=window.ECONOMY.allocate(regionIncome,parts.map(part=>part.amount));
+      parts.forEach((part,index)=>incomeParts.push({key:part.key,amount:shares[index]}));
+    }
     if(cities.length){
       const weights=cities.map(city=>(city.capital?2000:1000)
         +getBuildingIncome(cityBuildings.get(city.id)));
@@ -1018,6 +1038,7 @@ function calculateMonthlyEconomy(nationId=me){
   const taxation=nationId===me?laws.taxation:20;
   const conscription=nationId===me?laws.conscription:3;
   const tax=Math.floor(population/100000)*TAXATION_REVENUE_PER_100K.get(taxation);
+  if(trackConstructionIncome)incomeParts.push({key:null,amount:tax});
   if(tax){
     const shares=window.ECONOMY.allocate(tax,ownedCities.map(city=>city.population));
     ownedCities.forEach((city,index)=>credits.set(city.id,credits.get(city.id)+shares[index]));
@@ -1027,7 +1048,14 @@ function calculateMonthlyEconomy(nationId=me){
   const adjusted=window.ECONOMY.allocate(income,[...credits.values()]);
   [...credits.keys()].forEach((id,index)=>credits.set(id,adjusted[index]));
   const upkeep=calculateTroopUpkeep(nationId);
-  return {income,upkeep,netIncome:income-upkeep,credits};
+  const constructionCredits=new Map();
+  if(trackConstructionIncome){
+    const shares=window.ECONOMY.allocate(income,incomeParts.map(part=>part.amount));
+    incomeParts.forEach((part,index)=>{
+      if(part.key)constructionCredits.set(part.key,shares[index]);
+    });
+  }
+  return {income,upkeep,netIncome:income-upkeep,credits,constructionCredits};
 }
 function postLawsState(){
   if(!lawsFrame.contentWindow)return;
@@ -1105,6 +1133,9 @@ function getConstructionOption(regionId,buildingId,cityId=null){
     disabled:level+queued>=definition.maxLevel
   };
 }
+function getRegionConstructionProjects(regionId){
+  return constructionQueue.filter(project=>project.regionId===regionId);
+}
 function getConstructionData(regionId){
   return {
     canBuild:owner[regionId]===me,
@@ -1123,14 +1154,15 @@ function getConstructionData(regionId){
       options:['commercial','bank','hospital','airport',...(city.coastal?['port']:[])]
         .map(id=>getConstructionOption(regionId,id,city.id))
     })),
-    projects:constructionQueue.filter(project=>project.regionId===regionId)
-      .map(project=>({
+    projects:getRegionConstructionProjects(regionId)
+      .map((project,index)=>({
         buildingId:project.buildingId,
         cityId:project.cityId,
         name:CONSTRUCTION_TYPES[project.buildingId].name,
         location:project.cityId?cityById.get(project.cityId).city:R[regionId].name,
         remainingDays:project.remainingDays,
-        totalDays:project.totalDays
+        totalDays:project.totalDays,
+        queuePosition:index+1
       }))
   };
 }
@@ -1190,6 +1222,7 @@ function startConstruction(regionId,buildingId,cityId,position=null){
   }
 
   if(position)constructionPositions.set(key,position);
+  const waiting=getRegionConstructionProjects(regionId).length>0;
   constructionQueue.push({
     id:nextConstructionId++,
     regionId,
@@ -1200,14 +1233,19 @@ function startConstruction(regionId,buildingId,cityId,position=null){
     totalDays:definition.days
   });
   syncConstructionMarker(regionId,buildingId,cityId);
-  reportConstructionResult(true,`${definition.name} construction started (${definition.days} days).`);
+  reportConstructionResult(true,waiting
+    ?`${definition.name} added to the construction queue (${definition.days} days).`
+    :`${definition.name} construction started (${definition.days} days).`);
   postEconomyState();
   postControlState();
   return true;
 }
 function advanceConstruction(){
-  for(let index=constructionQueue.length-1;index>=0;index--){
-    const project=constructionQueue[index];
+  const activeByRegion=new Map();
+  constructionQueue.forEach(project=>{
+    if(!activeByRegion.has(project.regionId))activeByRegion.set(project.regionId,project);
+  });
+  for(const project of activeByRegion.values()){
     project.remainingDays-=1;
     if(project.remainingDays>0){
       syncConstructionMarker(project.regionId,project.buildingId,project.cityId);
@@ -1221,8 +1259,10 @@ function advanceConstruction(){
     if(!constructionPurchases.has(key))constructionPurchases.set(key,[]);
     constructionPurchases.get(key).push({id:project.id,cost:project.cost});
     constructionPurchases.get(key).sort((a,b)=>a.id-b.id);
-    constructionQueue.splice(index,1);
+    constructionQueue.splice(constructionQueue.indexOf(project),1);
     syncConstructionMarker(project.regionId,project.buildingId,project.cityId);
+    const next=getRegionConstructionProjects(project.regionId)[0];
+    if(next)syncConstructionMarker(next.regionId,next.buildingId,next.cityId);
     if(activeConstruction&&activeConstruction.regionId===project.regionId
       &&activeConstruction.buildingId===project.buildingId&&activeConstruction.cityId===project.cityId){
       $('construction-notice').textContent=`${CONSTRUCTION_TYPES[project.buildingId].name} upgrade completed.`;
@@ -1242,6 +1282,7 @@ function resetConstruction(){
   cancelConstructionPlacement();
   constructionPositions.clear();
   constructionPurchases.clear();
+  constructionIncome.clear();
   constructionMarkers.forEach(marker=>marker.remove());
   constructionMarkers.clear();
   closeConstructionInterface();
@@ -1338,8 +1379,13 @@ GameTime.onDay(date=>{
   }
   if(isMonthlyIncomeDay){
     nationIds.forEach(nationId=>{
-      const {credits,upkeep}=calculateMonthlyEconomy(nationId);
+      const {credits,upkeep,constructionCredits}=calculateMonthlyEconomy(nationId,true);
       treasury.credit(credits);
+      constructionCredits.forEach((amount,key)=>{
+        const total=(constructionIncome.get(key)||0)+amount;
+        if(!Number.isSafeInteger(total))throw new Error(`Construction income exceeds the safe integer limit: ${key}`);
+        constructionIncome.set(key,total);
+      });
       treasury.spend(nationId,Math.min(upkeep,treasury.total(nationId)));
     });
   }
@@ -1531,7 +1577,6 @@ forceDemands.addEventListener('click',()=>{
   const claimedRegions=goal
     ?(goal.annexFully?[...regionIdsByOwner.get(enemyId)]:[...goal.regionIds])
     :[];
-  dirtyLabels.add(enemyId);dirtyLabels.add(me);
   claimedRegions.forEach(regionId=>setRegionOwner(regionId,me));
   window.POPULATION_DATA.updateControlledPopulations(owner);
   activeWars.delete(enemyId);
@@ -1553,7 +1598,6 @@ function postControlState(){
     id:sel,
     name:R[sel].name,
     cityId:selectedCityId,
-    homeName:nationName(home(sel)),
     coreName:nationName(R[sel].core),
     ownerId:owner[sel],
     ownerName:nationName(owner[sel]),
@@ -1902,8 +1946,6 @@ window.addEventListener('message',event=>{
       console.error('Control panel requested an invalid annexation.');
       return;
     }
-    const formerOwner=owner[sel];
-    dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     setRegionOwner(sel,me);
     updateControlledPopulations();
     postEconomyState();
@@ -1915,7 +1957,6 @@ window.addEventListener('message',event=>{
     }
     const formerOwner=owner[sel];
     const annexedRegions=[...regionIdsByOwner.get(formerOwner)];
-    dirtyLabels.add(formerOwner);dirtyLabels.add(me);
     annexedRegions.forEach(id=>setRegionOwner(id,me));
     updateControlledPopulations();
     postEconomyState();
@@ -2101,7 +2142,7 @@ function layoutLabels(){
   const labelZoomFactor=1-COUNTRY_LABEL_CLOSE_ZOOM_SHRINK*easedLabelZoomProgress;
   labelRecords.slice().sort((a,b)=>b.area-a.area).forEach(({id,label,point,baseFontSize})=>{
     label.style.fontSize=`${Math.min(96,baseFontSize*zoomScale)*labelZoomFactor}px`;
-    if(vb.w<=MIN_MAP_ZOOM_WIDTH||owner[id]!==id||!point||(isMapPreview&&id!==me)){
+    if(vb.w<=MIN_MAP_ZOOM_WIDTH||!point||(isMapPreview&&id!==me)){
       label.style.display='none';
       return;
     }
@@ -2318,14 +2359,16 @@ function syncConstructionMarker(regionId,buildingId,cityId=null){
     constructionMarkers.set(key,marker);
   }
   const location=getConstructionLocation(regionId,cityId);
-  const percent=projects.length?Math.max(...projects.map(project=>
-    Math.floor(100*(project.totalDays-project.remainingDays)/project.totalDays))):null;
+  const active=getRegionConstructionProjects(regionId)[0];
+  const activeProject=projects.includes(active)?active:null;
+  const percent=activeProject
+    ?Math.floor(100*(activeProject.totalDays-activeProject.remainingDays)/activeProject.totalDays):null;
   const label=`${option.name} level ${option.level} in ${location}, owned by ${nationName(owner[regionId])}`
-    +(percent===null?'':`, construction ${percent}% complete`);
+    +(percent!==null?`, construction ${percent}% complete`:projects.length?', queued for construction':'');
   marker.setAttribute('aria-label',label);
   marker.querySelector('title').textContent=label;
   marker.querySelector('.construction-count').textContent=`×${option.level}`;
-  marker.querySelector('.construction-progress').textContent=percent===null?'':`${percent}%`;
+  marker.querySelector('.construction-progress').textContent=percent!==null?`${percent}%`:projects.length?'Queued':'';
   updateConstructionMarkerSizes();
 }
 
@@ -2407,6 +2450,7 @@ function sellConstructionLevel(){
   buildings[buildingId]-=1;
   if(!buildings[buildingId]&&!getConstructionProjects(regionId,buildingId,cityId).length){
     constructionPositions.delete(key);
+    constructionIncome.delete(key);
   }
   syncConstructionMarker(regionId,buildingId,cityId);
   const message=`Sold one ${option.name} level for €${window.ECONOMY.formatMoney(refund)}.`;
@@ -2428,6 +2472,7 @@ function updateConstructionInterface(){
   const estimated=Math.round(base*(1+development/100)*(1-penalty/100));
   const money=value=>`€${value.toLocaleString('en-US')}`;
   const projects=getConstructionProjects(regionId,buildingId,cityId);
+  const regionProjects=getRegionConstructionProjects(regionId);
   const location=getConstructionLocation(regionId,cityId);
   $('construction-title').textContent=option.name;
   $('construction-location').textContent=`${location} · ${nationName(owner[regionId])}`;
@@ -2435,11 +2480,16 @@ function updateConstructionInterface(){
   $('construction-level').textContent=`${option.level} / ${option.maxLevel}`;
   $('construction-base-income').textContent=`${money(base)} / month`;
   $('construction-adjusted-income').textContent=`≈${money(estimated)} / month`;
+  $('construction-total-income').textContent=money(constructionIncome.get(constructionMarkerKey(regionId,buildingId,cityId))||0);
   $('construction-modifiers').textContent=`+${development}% / −${penalty}%`;
   $('construction-treasury').textContent=controlled?money(treasury.total(me)):'Not controlled';
   $('construction-projects').textContent=projects.length
-    ?`Upgrades in progress: ${projects.map(project=>`${project.remainingDays} days left`).join(', ')}`
-    :'No upgrades in progress.';
+    ?`Construction: ${projects.map(project=>{
+      const position=regionProjects.indexOf(project)+1;
+      return position===1?`In progress: ${project.remainingDays} days left`
+        :`Queued #${position}: ${project.totalDays} days to build`;
+    }).join('; ')}`
+    :'No construction projects.';
   const upgrade=$('construction-upgrade');
   upgrade.disabled=!controlled||option.disabled||treasury.total(me)<option.cost;
   upgrade.textContent=option.disabled?'Maximum level reached'
@@ -2521,7 +2571,7 @@ function closeTroopInterface(){
 function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
   regionIds.forEach(id=>{
     const e=regions.get(id);
-    e.style.fill=col(owner[id]);
+    e.style.fill=col(id);
     e.classList.toggle('sel',id===sel);
     e.classList.toggle('mine',owner[id]===me);
   });

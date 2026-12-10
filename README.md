@@ -18,6 +18,8 @@ stops the automatic camera movement.
 The map fills the available viewport; drag it to reach areas outside the
 current view. Use the zoom controls or mouse wheel to zoom, and the home button
 to return to the default view.
+Captured states immediately take their new owner's map color. Country labels
+follow their remaining territory and disappear once no states remain.
 
 ## Economy
 
@@ -33,7 +35,12 @@ and population-based tax revenue, then pays troop upkeep (up to its available
 funds). Basic city and tax income is small; buildings are the main way to grow
 income. Farms produce €20k and factories €50k per month per level before
 development and conscription modifiers. Buildings can be upgraded to level 10;
-their construction screen shows their base monthly production and upgrade cost.
+their construction screen shows their base monthly production, total direct
+income earned and upgrade cost. Total income is recorded at monthly payouts
+after development and conscription modifiers, excluding taxes and troop upkeep;
+rounded payouts are allocated proportionally. The total follows the building
+through upgrades and ownership changes, and resets when its last level is sold
+with no construction in progress.
 For a new state or city building, choose a point inside its state on the map;
 cancel placement without paying if needed. Its icon shows its completed level
 and construction progress. Additional levels share that location. Select the
@@ -42,6 +49,9 @@ purchased completed level for 40% of its original price, or move the building
 within its state for €500k. Only completed levels can be sold; moving or
 selling requires ownership. Placement and movement are charged only after a
 valid map location is selected.
+Each state builds one project at a time, including city projects; later projects
+wait in that state's queue and begin after the preceding project completes.
+Projects in different states can proceed simultaneously.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
 State income is shared between its cities in proportion to their base and city

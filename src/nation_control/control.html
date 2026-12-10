@@ -528,7 +528,7 @@
           row.className = 'construction-option';
           const description = document.createElement('div');
           const title = document.createElement('strong');
-          title.textContent = `${option.name} · Level ${option.level}/${option.maxLevel}${option.queued ? ` (+${option.queued} queued)` : ''}`;
+          title.textContent = `${option.name} · Level ${option.level}/${option.maxLevel}${option.queued ? ` (+${option.queued} scheduled)` : ''}`;
           description.appendChild(title);
           addParagraph(description, `${option.effect} · ${option.days} days`);
           if (option.monthlyIncome) {
@@ -583,11 +583,13 @@
         const projectsSection = document.createElement('section');
         projectsSection.className = 'construction-group';
         const projectsHeading = document.createElement('h3');
-        projectsHeading.textContent = 'Under construction';
+        projectsHeading.textContent = 'Construction queue';
         projectsSection.appendChild(projectsHeading);
         construction.projects.forEach(project => {
           addParagraph(projectsSection,
-            `${project.name} · ${project.location} · ${project.remainingDays} days remaining`);
+            project.queuePosition === 1
+              ? `${project.name} · ${project.location} · ${project.remainingDays} days remaining`
+              : `Queued #${project.queuePosition} · ${project.name} · ${project.location} · ${project.totalDays} days to build`);
         });
         parent.appendChild(projectsSection);
       }
@@ -693,7 +695,7 @@
       const heading = document.createElement('h2');
       heading.textContent = selected.name;
       details.appendChild(heading);
-      if (selected.homeName && selected.homeName !== selected.name) addParagraph(details, `Region of ${selected.homeName}`, 'mute');
+      if (selected.ownerName && selected.ownerName !== selected.name) addParagraph(details, `Region of ${selected.ownerName}`, 'mute');
       addParagraph(details, `Owner: ${selected.ownerName}`);
       addParagraph(details, `Core nation: ${selected.coreName}`, 'mute');
 

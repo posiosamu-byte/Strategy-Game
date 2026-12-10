@@ -60,3 +60,66 @@ test('zero-population cities still receive a fair share of the initial treasury'
   assert.equal(ledger.accounts.get('a').balance, 750000);
   assert.equal(ledger.accounts.get('b').balance, 750000);
 });
+
+test('monthly payouts accumulate direct construction income with modifiers and ownership changes', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  const section = (start, end) => {
+    const first = source.indexOf(start), last = source.indexOf(end, first);
+    assert.ok(first >= 0 && last > first, `Missing economy section: ${start}`);
+    return source.slice(first, last);
+  };
+  const ctx = vm.createContext({ window: { ECONOMY: context.window.ECONOMY } });
+  vm.runInContext(`
+    ${section('const CONSTRUCTION_TYPES=', 'const isMapPreview=')}
+    const me='player', nationIds=['player','enemy'], owner={a:'player',b:'enemy'};
+    const regionIdsByOwner=new Map([['player',new Set(['a'])],['enemy',new Set(['b'])]]);
+    const city={id:'city',regionId:'a',population:200000,capital:false};
+    const citiesByRegion=new Map([['a',[city]],['b',[]]]);
+    const regionBuildings=new Map([
+      ['a',{factory:1,farm:1,development:1}],
+      ['b',{factory:0,farm:1,development:0}]
+    ]);
+    const cityBuildings=new Map([['city',{bank:1,hospital:1}]]);
+    const constructionIncome=new Map(), constructionQueue=[];
+    const constructionMarkerKey=(regionId,buildingId,cityId)=>JSON.stringify([regionId,buildingId,cityId]);
+    const laws={taxation:20,conscription:10};
+    const TAXATION_REVENUE_PER_100K=new Map([[20,100]]);
+    const CONSCRIPTION_LEVELS=new Map([[3,0],[10,10],[0,0]]);
+    const calculateTroopUpkeep=()=>0;
+    const treasury={
+      balances:new Map(),
+      credit(credits){credits.forEach((value,id)=>this.balances.set(id,(this.balances.get(id)||0)+value));},
+      total:()=>0,spend:()=>true
+    };
+    let day,updates=0;
+    const GameTime={onDay:fn=>{day=fn;}};
+    const advanceConstruction=()=>{},postEconomyState=()=>{updates++;},postControlState=()=>{};
+    ${section('function calculateMonthlyEconomy(', 'function postLawsState(')}
+    ${section('function getBuildingIncome(', 'function getInfantryRecruitmentCost(')}
+    ${section('GameTime.onDay(date=>{', 'GameTime.onDay(processTroopMovements);')}
+  `, ctx);
+  vm.runInContext('calculateMonthlyEconomy(); day(new Date("2022-01-02T00:00:00Z"))', ctx);
+  assert.equal(vm.runInContext('constructionIncome.size', ctx), 0);
+  vm.runInContext('day(new Date("2022-02-01T00:00:00Z"))', ctx);
+  assert.equal(vm.runInContext("treasury.balances.get('city')", ctx), 115020);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','factory',null))", ctx), 49500);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','farm',null))", ctx), 19800);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','bank','city'))", ctx), 44550);
+  assert.equal(vm.runInContext("constructionIncome.has(constructionMarkerKey('a','hospital','city'))", ctx), false);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('b','farm',null))", ctx), 20000);
+
+  vm.runInContext(`
+    owner.b='player';
+    regionIdsByOwner.get('enemy').delete('b');
+    regionIdsByOwner.get('player').add('b');
+    regionBuildings.get('a').factory=2;
+    regionBuildings.get('a').development=0;
+    laws.conscription=0;
+    day(new Date('2022-03-01T00:00:00Z'));
+  `, ctx);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','factory',null))", ctx), 149500);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','farm',null))", ctx), 39800);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','bank','city'))", ctx), 89550);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('b','farm',null))", ctx), 40000);
+  assert.equal(vm.runInContext('updates', ctx), 3);
+});

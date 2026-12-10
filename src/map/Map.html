@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../styles.css?v=construction-queue">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -5057,7 +5057,7 @@
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
-<iframe id="control-panel" src="../nation_control/control.html" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/control.html?v=construction-queue" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="combat-toast" hidden role="status" aria-live="polite"></div>
@@ -5081,6 +5081,7 @@
       <div><dt>Level</dt><dd id="construction-level"></dd></div>
       <div><dt>Base monthly income</dt><dd id="construction-base-income"></dd></div>
       <div><dt>Estimated income after modifiers</dt><dd id="construction-adjusted-income"></dd></div>
+      <div><dt>Total income earned</dt><dd id="construction-total-income"></dd></div>
       <div><dt>Development / conscription</dt><dd id="construction-modifiers"></dd></div>
       <div><dt>Available money</dt><dd id="construction-treasury"></dd></div>
     </dl>
@@ -5141,6 +5142,6 @@
 <script src="../troops/troops.js" defer></script>
 <script src="../news/ru_event.js" defer></script>
 <script src="../news/de_event.js" defer></script>
-<script src="../app.js" defer></script>
+<script src="../app.js?v=construction-queue" defer></script>
 </body>
 </html>

@@ -36,17 +36,22 @@ function createGame() {
     const svg={getScreenCTM:()=>({a:2}),classList:{add:()=>{},remove:()=>{}}};
     const vb={w:2600},getMaxViewWidth=()=>2600;
     const svgNamespace='svg',constructionLayer=new Element(),constructionOverlay=new Element();
-    const constructionMarkers=new Map(),regionBuildings=new Map([['a',{factory:0,farm:0,development:0}]]);
-    const constructionPositions=new Map(),constructionPurchases=new Map(),CONSTRUCTION_MOVE_COST=500000;
+    const constructionMarkers=new Map(),regionBuildings=new Map([
+      ['a',{factory:0,farm:0,development:0}],['b',{factory:0,farm:0,development:0}]
+    ]);
+    const constructionPositions=new Map(),constructionPurchases=new Map(),constructionIncome=new Map(),CONSTRUCTION_MOVE_COST=500000;
     const cityBuildings=new Map([['one',{hospital:0}],['two',{hospital:0}]]);
     const cityById=new Map([['one',{id:'one',city:'First',regionId:'a'}],['two',{id:'two',city:'Second',regionId:'a'}]]);
-    const regions=new Map([['a',{isPointInFill:point=>point.x>=0&&point.x<=200&&point.y>=0&&point.y<=200}]]),constructionQueue=[],R={a:{lp:[100,200],name:'State'}};
+    const citiesByRegion=new Map([['a',[cityById.get('one'),cityById.get('two')]],['b',[]]]);
+    const regions=new Map(['a','b'].map(id=>[id,{isPointInFill:point=>point.x>=0&&point.x<=200&&point.y>=0&&point.y<=200}]));
+    const constructionQueue=[],R={a:{lp:[100,200],name:'State'},b:{lp:[100,200],name:'Other State'}};
     ${section('const CONSTRUCTION_TYPES=', 'const isMapPreview=')}
-    const owner={a:'player'},me='player',laws={conscription:3};
+    const owner={a:'player',b:'player'},me='player',laws={conscription:3};
     const CONSCRIPTION_LEVELS=new Map([[3,0],[10,10]]);
     const treasury={balance:2000000,total:()=>treasury.balance,spend:(_,cost)=>{
       if(treasury.balance<cost)return false;treasury.balance-=cost;return true;
-    },credit:credits=>{credits.forEach(amount=>{treasury.balance+=amount;});}};
+    },credit:credits=>{credits.forEach(amount=>{treasury.balance+=amount;});},
+    accounts:new Map([['one',{balance:0}],['two',{balance:0}]])};
     const nationName=id=>id,isMapPreview=false;
     const window={ECONOMY:{formatMoney:value=>String(value)}};
     const controlPanel={contentWindow:{postMessage:()=>{}}};
@@ -54,7 +59,7 @@ function createGame() {
     let sel='a',selectedCityId=null,troopMoveSelection=null;
     const select=(id,cityId=null)=>{sel=id;selectedCityId=cityId;};
     const postEconomyState=()=>updateConstructionInterface(),postControlState=()=>{};
-    ${section('function getConstructionOption(', 'function getConstructionData(')}
+    ${section('function getConstructionOption(', 'function reportConstructionResult(')}
     ${section('function reportConstructionResult(', 'initializeTroopGarrisons();')}
     ${section('const constructionMarkerKey=', 'function postTroopInterfaceState()')}
   `, context);
@@ -105,10 +110,12 @@ test('state and city markers appear on completion, stay distinct and reset', () 
       {id:2,cost:450000,regionId:'a',buildingId:'hospital',cityId:'one',remainingDays:2,totalDays:2},
       {id:3,cost:450000,regionId:'a',buildingId:'hospital',cityId:'two',remainingDays:2,totalDays:2}
     );
+    constructionQueue.forEach(project=>syncConstructionMarker(project.regionId,project.buildingId,project.cityId));
     advanceConstruction();
   `, ctx);
   assert.equal(vm.runInContext('constructionMarkers.size', ctx), 3);
   assert.equal(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','factory',null)).querySelector('.construction-progress').textContent", ctx), '50%');
+  assert.equal(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','hospital','one')).querySelector('.construction-progress').textContent", ctx), 'Queued');
   vm.runInContext('advanceConstruction()', ctx);
   assert.equal(vm.runInContext('constructionMarkers.size', ctx), 3);
   assert.match(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','hospital','one')).attributes['aria-label']", ctx), /First, State/);
@@ -116,9 +123,41 @@ test('state and city markers appear on completion, stay distinct and reset', () 
   assert.equal(vm.runInContext("new Set([...constructionMarkers.values()].map(m=>m.attributes.transform)).size", ctx), 3);
   vm.runInContext("owner.a='enemy'; syncConstructionMarker('a','factory')", ctx);
   assert.match(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','factory',null)).attributes['aria-label']", ctx), /enemy/);
+  vm.runInContext("constructionIncome.set(constructionMarkerKey('a','factory',null),50000)", ctx);
   vm.runInContext('resetConstruction()', ctx);
   assert.equal(vm.runInContext('constructionMarkers.size', ctx), 0);
+  assert.equal(vm.runInContext('constructionIncome.size', ctx), 0);
   assert.equal(vm.runInContext('constructionOverlay.hidden', ctx), true);
+});
+
+test('one project per state progresses in order, while other states build independently', () => {
+  const ctx = createGame();
+  vm.runInContext(`
+    startConstruction('a','farm',null,{x:20,y:30});
+    startConstruction('a','hospital','one',{x:40,y:50});
+    startConstruction('a','farm',null);
+    select('b');
+    startConstruction('b','farm',null,{x:60,y:70});
+    openConstructionInterface('a','hospital','one');
+  `, ctx);
+  assert.match(vm.runInContext("$('construction-projects').textContent", ctx), /Queued #2: 25 days to build/);
+  assert.deepEqual(Array.from(vm.runInContext("getConstructionData('a').projects.map(project=>project.queuePosition)", ctx)), [1,2,3]);
+  assert.equal(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','hospital','one')).querySelector('.construction-progress').textContent", ctx), 'Queued');
+  vm.runInContext('for(let i=0;i<15;i++)advanceConstruction(); updateConstructionInterface()', ctx);
+  assert.equal(vm.runInContext("regionBuildings.get('a').farm", ctx), 1);
+  assert.equal(vm.runInContext("regionBuildings.get('b').farm", ctx), 1);
+  assert.equal(vm.runInContext("cityBuildings.get('one').hospital", ctx), 0);
+  assert.equal(vm.runInContext("getRegionConstructionProjects('a')[0].remainingDays", ctx), 25);
+  assert.match(vm.runInContext("$('construction-projects').textContent", ctx), /In progress: 25 days left/);
+  assert.equal(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','hospital','one')).querySelector('.construction-progress').textContent", ctx), '0%');
+  assert.equal(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','farm',null)).querySelector('.construction-progress').textContent", ctx), 'Queued');
+  vm.runInContext('for(let i=0;i<25;i++)advanceConstruction()', ctx);
+  assert.equal(vm.runInContext("cityBuildings.get('one').hospital", ctx), 1);
+  assert.equal(vm.runInContext("regionBuildings.get('a').farm", ctx), 1);
+  assert.equal(vm.runInContext("getRegionConstructionProjects('a')[0].remainingDays", ctx), 15);
+  vm.runInContext('for(let i=0;i<15;i++)advanceConstruction()', ctx);
+  assert.equal(vm.runInContext("regionBuildings.get('a').farm", ctx), 2);
+  assert.equal(vm.runInContext("getRegionConstructionProjects('a').length", ctx), 0);
 });
 
 test('management shows the selected building, effect, income and its own upgrade queue', () => {
@@ -127,6 +166,7 @@ test('management shows the selected building, effect, income and its own upgrade
     regionBuildings.get('a').farm=2;
     constructionPositions.set(constructionMarkerKey('a','farm',null),{x:20,y:30});
     regionBuildings.get('a').development=2;
+    constructionIncome.set(constructionMarkerKey('a','farm',null),123400);
     laws.conscription=10;
     constructionQueue.push({regionId:'a',buildingId:'farm',cityId:null,remainingDays:7,totalDays:15});
     syncConstructionMarker('a','farm');
@@ -136,6 +176,7 @@ test('management shows the selected building, effect, income and its own upgrade
   assert.match(vm.runInContext("$('construction-effect').textContent", ctx), /population growth/);
   assert.equal(vm.runInContext("$('construction-base-income').textContent", ctx), '€40,000 / month');
   assert.equal(vm.runInContext("$('construction-adjusted-income').textContent", ctx), '≈€43,200 / month');
+  assert.equal(vm.runInContext("$('construction-total-income').textContent", ctx), '€123,400');
   assert.match(vm.runInContext("$('construction-projects').textContent", ctx), /7 days left/);
   assert.equal(vm.runInContext("$('construction-upgrade').disabled", ctx), false);
   vm.runInContext("treasury.balance=100; updateConstructionInterface()", ctx);
@@ -163,6 +204,7 @@ test('city management keeps city-specific queues and identifies non-income effec
   assert.match(vm.runInContext("$('construction-location').textContent", ctx), /First, State/);
   assert.match(vm.runInContext("$('construction-effect').textContent", ctx), /expected deaths/);
   assert.equal(vm.runInContext("$('construction-base-income').textContent", ctx), '€0 / month');
+  assert.equal(vm.runInContext("$('construction-total-income').textContent", ctx), '€0');
   assert.match(vm.runInContext("$('construction-projects').textContent", ctx), /3 days left/);
   assert.doesNotMatch(vm.runInContext("$('construction-projects').textContent", ctx), /8 days left/);
 });
@@ -197,14 +239,17 @@ test('selling refunds 40% of each completed level price and keeps queued work', 
     for(let i=0;i<15;i++)advanceConstruction();
     startConstruction('a','farm',null);
     openConstructionInterface('a','farm');
+    constructionIncome.set(constructionMarkerKey('a','farm',null),50000);
   `, ctx);
   assert.equal(vm.runInContext('treasury.balance', ctx), 800000);
   vm.runInContext('sellConstructionLevel()', ctx);
   assert.equal(vm.runInContext('treasury.balance', ctx), 960000);
   assert.equal(vm.runInContext("regionBuildings.get('a').farm", ctx), 1);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','farm',null))", ctx), 50000);
   vm.runInContext('sellConstructionLevel()', ctx);
   assert.equal(vm.runInContext('treasury.balance', ctx), 1040000);
   assert.equal(vm.runInContext('constructionMarkers.size', ctx), 1);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','farm',null))", ctx), 50000);
   assert.equal(vm.runInContext("$('construction-sell').disabled", ctx), true);
   vm.runInContext('sellConstructionLevel()', ctx);
   assert.equal(vm.runInContext('treasury.balance', ctx), 1040000);
@@ -212,6 +257,7 @@ test('selling refunds 40% of each completed level price and keeps queued work', 
   assert.equal(vm.runInContext('treasury.balance', ctx), 1280000);
   assert.equal(vm.runInContext('constructionMarkers.size', ctx), 0);
   assert.equal(vm.runInContext('constructionPositions.size', ctx), 0);
+  assert.equal(vm.runInContext('constructionIncome.size', ctx), 0);
 });
 
 test('moving stays in the original state and costs 500k only after a valid click', () => {
