@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Europe | Main Menu</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --rust: #a84e2d;
+      --line: rgba(214, 220, 226, .16);
+      --text: #f7f3e8;
+      --muted: #abb2bf;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 900px;
+      min-height: 100vh;
+      margin: 0;
+      overflow: hidden;
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--text);
+      background:
+        linear-gradient(rgba(8, 12, 10, .48), rgba(8, 12, 10, .48)),
+        url("Menu_kuvat/map.jpg") center / cover no-repeat;
+    }
+
+    .menu {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      width: 100%;
+      min-height: 100vh;
+      place-items: center;
+      padding: 40px;
+    }
+
+    .menu-panel {
+      position: relative;
+      width: min(620px, 72vw);
+      padding: 54px 58px 48px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(13, 18, 15, .88);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .48);
+      text-align: center;
+    }
+
+    .brand {
+      margin: 0 0 10px;
+      color: var(--rust);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(48px, 7vw, 82px);
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: .02em;
+      text-transform: uppercase;
+      text-shadow: 2px 3px 0 rgba(24, 9, 5, .75);
+    }
+
+    .subtitle {
+      margin: 0 0 38px;
+      color: var(--muted);
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .country-button {
+      display: flex;
+      width: 100%;
+      min-height: 58px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #c36d43;
+      border-radius: 8px;
+      background: #8f4429;
+      color: #fff7e9;
+      cursor: pointer;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-decoration: none;
+      text-transform: uppercase;
+      transition: transform .15s ease, background .15s ease;
+    }
+
+    .country-button:hover,
+    .country-button:focus-visible {
+      transform: translateY(-2px);
+      background: #a65332;
+      outline: 2px solid #f7f3e8;
+      outline-offset: 3px;
+    }
+
+  </style>
+</head>
+<body>
+  <main class="menu">
+    <section class="menu-panel" aria-label="Main menu">
+      <h1 class="brand">Europe</h1>
+      <p class="subtitle">Strategy command</p>
+      <a class="country-button" href="menu.html">Go to country choosing</a>
+    </section>
+  </main>
+
+</body>
+</html>
