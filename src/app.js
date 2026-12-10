@@ -2724,12 +2724,11 @@ const apply=()=>{
   updateConstructionMarkerSizes();
   layoutLabels();
 };
-function updatePreviewCountry(countryId){
-  me=countryId;
+function getCountryView(countryId){
   const countryRegions=ids.filter(id=>owner[id]===countryId);
   if(!countryRegions.length){
-    console.error(`Map preview has no regions for nation "${countryId}".`);
-    return;
+    console.error(`Map has no regions for nation "${countryId}".`);
+    return null;
   }
 
   let minX=MAPW,minY=MAPH,maxX=0,maxY=0;
@@ -2755,14 +2754,39 @@ function updatePreviewCountry(countryId){
     height*=scale;
   }
 
-  vb.x=centerX-width/2;
-  vb.y=centerY-height/2;
-  vb.w=width;
-  vb.h=height;
+  return {x:centerX-width/2,y:centerY-height/2,w:width,h:height};
+}
+function updatePreviewCountry(countryId){
+  me=countryId;
+  const view=getCountryView(countryId);
+  if(!view)return;
+  Object.assign(vb,view);
   labelRecords.forEach(({id,label})=>{
     label.classList.toggle('preview-country-label',id===countryId);
   });
   apply();
+}
+let campaignZoomFrame=null;
+function cancelCampaignZoom(){
+  if(campaignZoomFrame!==null)cancelAnimationFrame(campaignZoomFrame);
+  campaignZoomFrame=null;
+}
+function startCampaignZoom(){
+  cancelCampaignZoom();
+  resetMapView();
+  const target=getCountryView(me);
+  if(!target)return;
+  const start={...vb},duration=2000;
+  let startTime=null;
+  function animate(time){
+    if(startTime===null)startTime=time;
+    const progress=Math.min(1,(time-startTime)/duration);
+    const eased=progress*progress*(3-2*progress);
+    for(const key of ['x','y','w','h'])vb[key]=start[key]+(target[key]-start[key])*eased;
+    apply();
+    campaignZoomFrame=progress<1?requestAnimationFrame(animate):null;
+  }
+  campaignZoomFrame=requestAnimationFrame(animate);
 }
 function zoom(f,cx,cy){
   const p=new DOMPoint(cx,cy).matrixTransform(svg.getScreenCTM().inverse());
@@ -2770,15 +2794,16 @@ function zoom(f,cx,cy){
   const nw=Math.min(maxWidth,Math.max(Math.min(MIN_MAP_ZOOM_WIDTH,maxWidth),vb.w*f));f=nw/vb.w;
   vb.x=p.x-(p.x-vb.x)*f;vb.y=p.y-(p.y-vb.y)*f;vb.w=nw;vb.h*=f;apply();
 }
-svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
+svg.addEventListener('wheel',e=>{e.preventDefault();cancelCampaignZoom();zoom(e.deltaY>0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
 document.querySelectorAll('#zoom button').forEach(b=>b.onclick=()=>{
+  cancelCampaignZoom();
   const z=+b.dataset.z,r=svg.getBoundingClientRect();
   if(!z)resetMapView();else zoom(z,r.left+r.width/2,r.top+r.height/2)});
 
 // P tallentaa jokaisen aktiivisen hiiren tai sormen koordinaatit.
 const P=new Map();let moved=0,last=0;
 const dist=()=>{const v=[...P.values()];return v.length===2?Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y):0};
-svg.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;last=dist()});
+svg.addEventListener('pointerdown',e=>{cancelCampaignZoom();P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;last=dist()});
 const hoverOutline=document.createElementNS('http://www.w3.org/2000/svg','path');
 hoverOutline.id='hover-outline';
 document.getElementById('borders').parentNode.appendChild(hoverOutline);
@@ -2944,7 +2969,13 @@ if(isMapPreview){
     updatePreviewCountry(message.country);
     render();
   });
-}else resetMapView();
+}else{
+  resetMapView();
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||event.origin!==window.location.origin)return;
+    if(event.data&&event.data.type==='start-campaign-zoom')startCampaignZoom();
+  });
+}
 render();
 
 
@@ -3001,5 +3032,5 @@ svg.addEventListener('pointerup',event=>{
 },true);
 // === VÄLIAIKAISEN KOORDINAATTITYÖKALUN LOPPU ===
 
-window.addEventListener('resize',resizeMapView);
+window.addEventListener('resize',()=>{cancelCampaignZoom();resizeMapView();});
 render();

@@ -402,14 +402,14 @@
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
-      transition: opacity 1.8s cubic-bezier(.4, 0, .2, 1), visibility 0s linear 1.8s;
+      transition: opacity 1s ease-in-out, visibility 0s linear 1s;
     }
 
     .transition-screen.active {
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
-      transition: opacity 1.8s cubic-bezier(.4, 0, .2, 1), visibility 0s;
+      transition: opacity 1s cubic-bezier(.4, 0, .2, 1) .5s, visibility 0s;
     }
 
     .menu-tank,
@@ -475,6 +475,8 @@
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+      .transition-screen { transition-duration: 1s, 0s !important; }
+      .transition-screen.active { transition-duration: 1s, 0s !important; }
     }
   </style>
 </head>
@@ -678,36 +680,49 @@
     });
     startButton.addEventListener('click', () => {
       startButton.disabled = true;
-      transitionScreen.classList.add('active');
       startButton.querySelector('span').textContent = 'Loading campaign…';
       status.textContent = '';
-      game.addEventListener('load', () => {
-        let mapReady;
-        try {
-          mapReady = game.contentDocument.getElementById('map')
-            && game.contentDocument.getElementById('control-panel');
-        } catch (error) {
-          console.error('Unable to access the game map from the menu.', error);
-          startButton.disabled = false;
-          startButton.querySelector('span').textContent = 'Start campaign';
-          transitionScreen.classList.remove('active');
-          status.textContent = 'Open this menu from the same web server as the map to start.';
-          return;
-        }
-        if (!mapReady) {
-          startButton.disabled = false;
-          startButton.querySelector('span').textContent = 'Start campaign';
-          transitionScreen.classList.remove('active');
-          status.textContent = 'The map could not be loaded. Please try again.';
-          return;
-        }
+      function showCampaign() {
         game.classList.add('visible');
-        window.setTimeout(() => {
-          menu.hidden = true;
-          transitionScreen.classList.remove('active');
-        }, 1100);
-      }, { once: true });
-      game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}`;
+        menu.hidden = true;
+        transitionScreen.addEventListener('transitionend', onFadeOut);
+        transitionScreen.classList.remove('active');
+      }
+      function onFadeOut(event) {
+        if (event.target !== transitionScreen || event.propertyName !== 'opacity') return;
+        transitionScreen.removeEventListener('transitionend', onFadeOut);
+        game.contentWindow.postMessage({ type: 'start-campaign-zoom' }, window.location.origin);
+      }
+      function failCampaign(message) {
+        startButton.disabled = false;
+        startButton.querySelector('span').textContent = 'Start campaign';
+        transitionScreen.classList.remove('active');
+        status.textContent = message;
+      }
+      function onFadeIn(event) {
+        if (event.target !== transitionScreen || event.propertyName !== 'opacity'
+          || !transitionScreen.classList.contains('active')) return;
+        transitionScreen.removeEventListener('transitionend', onFadeIn);
+        game.addEventListener('load', () => {
+          let mapReady;
+          try {
+            mapReady = game.contentDocument.getElementById('map')
+              && game.contentDocument.getElementById('control-panel');
+          } catch (error) {
+            console.error('Unable to access the game map from the menu.', error);
+            failCampaign('Open this menu from the same web server as the map to start.');
+            return;
+          }
+          if (!mapReady) {
+            failCampaign('The map could not be loaded. Please try again.');
+            return;
+          }
+          showCampaign();
+        }, { once: true });
+        game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}`;
+      }
+      transitionScreen.addEventListener('transitionend', onFadeIn);
+      transitionScreen.classList.add('active');
     });
 
     selectCountry(selectedCountry);

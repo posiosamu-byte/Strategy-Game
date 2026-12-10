@@ -87,3 +87,32 @@ test('troop markers stay compact at close zoom and group offsets scale with them
   vm.runInContext('matrixScale=1; updateTroopMarkerSizes()', ctx);
   assert.equal(vm.runInContext('markers[1].transform', ctx), 'translate(109.5 200) scale(1)');
 });
+
+test('campaign camera animates even with reduced motion and stops on cancellation', () => {
+  const ctx = vm.createContext({});
+  vm.runInContext(`
+    const MAPW=2600,MAPH=2540;
+    const vb={x:0,y:500,w:2600,h:1462.5};
+    const R={a:{},b:{}},ids=['a','b'],owner={a:'de',b:'fi'};
+    const regions=new Map([
+      ['a',{getBBox:()=>({x:700,y:1200,width:150,height:200})}],
+      ['b',{getBBox:()=>({x:1000,y:700,width:120,height:250})}]
+    ]);
+    const svg={getBoundingClientRect:()=>({width:1600,height:900})};
+    const labelRecords=[],me='fi';
+    const window={matchMedia:()=>({matches:true})};
+    let callback=null,frameId=0;
+    const requestAnimationFrame=fn=>{callback=fn;return ++frameId;};
+    const cancelAnimationFrame=()=>{callback=null;};
+    const resetMapView=()=>Object.assign(vb,{x:0,y:500,w:2600,h:1462.5});
+    const apply=()=>{};
+    ${section('function getCountryView(', 'function zoom(f,cx,cy){')}
+  `, ctx);
+  vm.runInContext('startCampaignZoom(); callback(100); callback(1100)', ctx);
+  assert.ok(vm.runInContext('vb.w < 2600 && vb.w > getCountryView(me).w', ctx));
+  vm.runInContext('callback(2100)', ctx);
+  assert.ok(vm.runInContext('Math.abs(vb.w-getCountryView(me).w)<1e-8', ctx));
+  assert.equal(vm.runInContext('vb.x + vb.w/2', ctx), 1060);
+  vm.runInContext('startCampaignZoom(); cancelCampaignZoom()', ctx);
+  assert.equal(vm.runInContext('callback', ctx), null);
+});

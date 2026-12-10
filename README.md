@@ -11,6 +11,9 @@ docker compose up
 Then open [http://localhost:8082](http://localhost:8082). The root page opens the
 nation-selection menu; choose a nation and select **Start campaign** to load the
 map.
+Starting a campaign fades the menu to the map, then zooms toward the selected
+nation, including when reduced motion is enabled. Dragging or zooming manually
+stops the automatic camera movement.
 
 The map fills the available viewport; drag it to reach areas outside the
 current view. Use the zoom controls or mouse wheel to zoom, and the home button
