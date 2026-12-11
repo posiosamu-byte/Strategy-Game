@@ -107,7 +107,7 @@ select {
 }
 
 #ships-layer { pointer-events: none; }
-#ship-destinations, #ship-range { pointer-events: none; }
+#ship-destinations, #ship-range, #missile-layer { pointer-events: none; }
 .ship-range-circle {
   fill: rgba(72, 173, 255, .08);
   stroke: #58baff;
@@ -147,12 +147,20 @@ select {
 .ship-marker.enemy circle { fill: #9c3434; }
 .ship-marker.selected circle { stroke: #ffd34e; stroke-width: 3; }
 .ship-marker path { fill: #fff; pointer-events: none; }
+.ship-marker text { pointer-events: none; }
 #aircraft-layer, #aircraft-range { pointer-events: none; }
 .aircraft-marker { pointer-events: auto; cursor: pointer; }
 .aircraft-marker circle { fill: #416420; stroke: #fff; stroke-width: 1.5; }
+.aircraft-marker.enemy circle { fill: #9c3434; }
 .aircraft-marker.selected circle { stroke: #ffd34e; stroke-width: 3; }
 .aircraft-marker.attacking circle { stroke: #ff6b5b; stroke-width: 3; }
 .aircraft-marker path { fill: #fff; pointer-events: none; }
+.aircraft-marker text { pointer-events: none; }
+.ship-marker:focus circle, .aircraft-marker:focus circle { stroke: #ffd34e; stroke-width: 3; }
+#missile-layer, .support-missile { pointer-events: none; }
+.support-missile image { filter: drop-shadow(0 0 1px white); }
+.support-missile-range { fill: none; stroke: #ff805b; stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.anti-air-range { fill: rgba(73, 206, 232, .06); stroke: #49cee8; stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .aircraft-range-circle {
   fill: rgba(255, 215, 72, .08);
   stroke: #ffd748;

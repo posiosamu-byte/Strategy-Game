@@ -161,13 +161,22 @@ const up=e=>{
     }
     const cityTarget=e.target.closest('.city-dot,.city-label');
     const marker=e.target.closest('.troop-marker');
+    const support=e.target.closest('.aircraft-marker,.ship-marker');
     const construction=e.target.closest('.construction-marker');
     const t=e.target.closest('.r');
     if(troopMoveSelection){
       const destinationId=cityTarget
         ?cityById.get(cityTarget.dataset.cityId).regionId
-        :marker?marker.dataset.region:construction?construction.dataset.region:t&&t.id;
+        :marker?marker.dataset.region:support?support.dataset.region:construction?construction.dataset.region:t&&t.id;
       if(destinationId)moveSelectedTroop(destinationId);
+    }else if(support&&support.dataset.ownerId===me){
+      toggleSupportSelection(support.dataset.kind,support.dataset.baseId,support.dataset.type,
+        support.dataset.unitIds.split(',').map(Number));
+    }else if(supportOrdersActive){
+      const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      orderSelectedSupport(e.target,point);
+    }else if(support){
+      showBattleMessage(null,'Select your aircraft to attack an enemy unit.');
     }else if(cityTarget){
       const city=cityById.get(cityTarget.dataset.cityId);
       if(city)select(city.regionId,city.id);
@@ -186,8 +195,29 @@ const up=e=>{
 };
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('pointerleave',()=>{tip.hidden=true;setHoveredRegion(null)});
+window.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&supportOrdersActive){
+    selectedAircraftIds.clear();selectedShipIds.clear();supportOrdersActive=false;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    showBattleMessage(null,'Aircraft and ship orders cancelled.');
+  }
+});
 svg.addEventListener('keydown',event=>{
   if(pendingConstructionPlacement)return;
+  const support=event.target.closest('.aircraft-marker,.ship-marker');
+  if(support&&(event.key==='Enter'||event.key===' ')){
+    event.preventDefault();
+    if(troopMoveSelection)moveSelectedTroop(support.dataset.region);
+    else if(support.dataset.ownerId===me){
+      const {kind,baseId,type,unitIds}=support.dataset;
+      toggleSupportSelection(kind,baseId,type,unitIds.split(',').map(Number));
+      const replacement=[...document.querySelectorAll('.aircraft-marker,.ship-marker')].find(marker=>
+        marker.dataset.kind===kind&&marker.dataset.baseId===baseId&&marker.dataset.type===type
+      );
+      if(replacement)replacement.focus();
+    }else if(supportOrdersActive)orderSelectedSupport(support,{x:Number(support.dataset.x),y:Number(support.dataset.y)});
+    return;
+  }
   const city=event.target.closest('.city-dot,.city-label');
   if(city&&(event.key==='Enter'||event.key===' ')){
     event.preventDefault();
@@ -198,13 +228,22 @@ svg.addEventListener('keydown',event=>{
   const marker=event.target.closest('.troop-marker');
   if(marker&&(event.key==='Enter'||event.key===' ')){
     event.preventDefault();
-    openTroopInterface(marker.dataset.region);
+    if(supportOrdersActive){
+      const [x,y]=R[marker.dataset.renderRegion||marker.dataset.region].lp;
+      orderSelectedSupport(event.target,{x,y});
+    }else openTroopInterface(marker.dataset.region);
     return;
   }
   const construction=event.target.closest('.construction-marker');
   if(construction&&(event.key==='Enter'||event.key===' ')){
     event.preventDefault();
     if(troopMoveSelection)moveSelectedTroop(construction.dataset.region);
+    else if(supportOrdersActive){
+      const position=constructionPositions.get(constructionMarkerKey(
+        construction.dataset.region,construction.dataset.building,construction.dataset.cityId||null
+      ));
+      if(position)orderSelectedSupport(event.target,position);
+    }
     else openConstructionInterface(construction.dataset.region,construction.dataset.building,construction.dataset.cityId||null);
   }
 });
