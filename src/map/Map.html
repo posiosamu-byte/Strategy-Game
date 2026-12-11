@@ -5072,8 +5072,40 @@
     <img id="war-enemy-flag" alt="">
   </button>
   <div id="peace-options" hidden role="menu" aria-label="Peace options">
-    <button id="white-peace" type="button" role="menuitem">White peace</button>
-    <button id="force-demands" type="button" role="menuitem" title="Requires 80% surrender progress" disabled>Force demands</button>
+    <section id="peace-dialog" role="document">
+      <button id="peace-close" type="button" aria-label="Close peace menu">Close</button>
+      <div id="peace-flags">
+        <img id="peace-own-flag" alt="">
+        <div>
+          <span id="peace-war-label">War</span>
+          <strong id="peace-war-name">War</strong>
+        </div>
+        <img id="peace-enemy-flag" alt="">
+      </div>
+      <div id="peace-progress-grid">
+        <div>
+          <span id="peace-own-name"></span>
+          <progress id="peace-own-progress" max="100" value="0"></progress>
+          <strong id="peace-own-progress-text">0%</strong>
+        </div>
+        <div>
+          <span id="peace-enemy-name"></span>
+          <progress id="peace-enemy-progress" max="100" value="0"></progress>
+          <strong id="peace-enemy-progress-text">0%</strong>
+        </div>
+      </div>
+      <div id="peace-casualties">
+        <span id="peace-own-casualties"></span>
+        <strong>Manpower casualties</strong>
+        <span id="peace-enemy-casualties"></span>
+      </div>
+      <div id="peace-actions">
+        <button id="white-peace" type="button" role="menuitem">White peace</button>
+        <button id="force-demands" type="button" role="menuitem" disabled>Force demands</button>
+        <button id="surrender" type="button" role="menuitem" disabled>Surrender</button>
+      </div>
+      <p id="peace-requirements"></p>
+    </section>
   </div>
 </aside>
 <div id="construction-interface" hidden>

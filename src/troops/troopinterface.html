@@ -14,7 +14,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; padding: 20px; }
     h1 { margin: 0 42px 4px 0; font-size: 19px; }
-    #state-name, #empty, #status { margin: 0 0 12px; opacity: .75; }
+    #state-name, #empty, #status, #selection { margin: 0 0 12px; opacity: .8; }
     #units { display: grid; gap: 10px; }
     .unit {
       display: grid;
@@ -25,6 +25,7 @@
       border: 1px solid color-mix(in srgb, CanvasText 18%, transparent);
       border-radius: 9px;
     }
+    .unit.selected { border-color: #d3a33c; background: rgba(211, 163, 60, .12); }
     .portrait {
       display: grid;
       width: 58px;
@@ -86,8 +87,11 @@
   <p id="state-name">Click a troop icon on the map to manage units.</p>
   <p id="empty">No units are stationed in this state.</p>
   <p id="status" role="status" aria-live="polite"></p>
+  <p id="selection" role="status" aria-live="polite"></p>
   <div id="command-actions">
-    <button type="button" data-action="set-frontline">Frontline</button>
+    <button type="button" data-action="select-all-units">Select all units</button>
+    <button type="button" data-action="clear-selected-units">Clear selection</button>
+    <button type="button" data-action="set-frontline" aria-expanded="false">Assign frontline</button>
     <button type="button" data-action="auto-advance">Auto Advance</button>
   </div>
   <div id="frontline-options" hidden></div>
@@ -98,9 +102,11 @@
     const stateName = document.getElementById('state-name');
     const empty = document.getElementById('empty');
     const status = document.getElementById('status');
+    const selection = document.getElementById('selection');
     const unitsContainer = document.getElementById('units');
     const commandActions = document.getElementById('command-actions');
     let currentState = null;
+    let frontlineOptionsOpen = false;
 
     function sendAction(action, unitId) {
       if (!currentState) return;
@@ -119,11 +125,13 @@
       button.textContent = label;
       button.dataset.action = action;
       button.disabled = disabled;
+      if(action === 'select-unit')button.setAttribute('aria-pressed',String(unit.selected));
       button.addEventListener('click', () => sendAction(action, unit.id));
       parent.appendChild(button);
     }
 
     function render(data) {
+      if(currentState && currentState.regionId !== data.regionId)frontlineOptionsOpen = false;
       currentState = data;
       stateName.textContent = data.controllable
         ? data.name
@@ -131,6 +139,10 @@
       unitsContainer.replaceChildren();
       empty.hidden = data.units.length > 0;
       const moveTargets = data.moveTargets || [];
+      const selectedIds = new Set(data.selectedUnitIds || []);
+      selection.textContent = data.controllable
+        ? `${data.selectedSummary || 'Selected: no units.'}${selectedIds.size ? '' : ' Frontline will use units in this state.'}`
+        : '';
       status.textContent = !data.controllable
         ? `Enemy garrison owned by ${data.ownerName || 'another nation'}; inspection only.`
         : data.movingTroopId
@@ -142,8 +154,11 @@
       frontlineOptions.replaceChildren();
       const choices=data.borderingNationIds||[];
       frontlineButton.disabled=!data.controllable||choices.length===0;
-      frontlineButton.textContent='Choose frontline';
-      frontlineOptions.hidden=choices.length===0;
+      frontlineButton.textContent='Assign frontline';
+      frontlineButton.setAttribute('aria-expanded',String(frontlineOptionsOpen && choices.length>0));
+      frontlineOptions.hidden=!frontlineOptionsOpen||choices.length===0;
+      commandActions.querySelector('[data-action="select-all-units"]').disabled=!data.controllable;
+      commandActions.querySelector('[data-action="clear-selected-units"]').disabled=!data.controllable||selectedIds.size===0;
       choices.forEach(choice=>{
         const button=document.createElement('button');
         button.type='button';
@@ -151,7 +166,7 @@
         button.dataset.enemyId=choice.id;
         button.textContent=choice.name;
         button.disabled=!data.controllable;
-        if(choice.id===data.frontlineTargetId)button.classList.add('active');
+        if(data.frontlineReady && choice.id===data.frontlineTargetId)button.classList.add('active');
         frontlineOptions.appendChild(button);
       });
       advanceButton.disabled = !data.controllable || !data.frontlineReady || !data.canAutoAdvance;
@@ -166,6 +181,7 @@
         const sameTypeCount = data.units.filter(candidate => candidate.type === unit.type).length;
         const card = document.createElement('article');
         card.className = 'unit';
+        card.classList.toggle('selected',selectedIds.has(unit.id));
         const portrait = document.createElement('div');
         portrait.className = 'portrait';
         const image = document.createElement('img');
@@ -197,6 +213,8 @@
 
         const actions = document.createElement('div');
         actions.className = 'actions';
+        addAction(actions, selectedIds.has(unit.id) ? 'Selected' : 'Select', 'select-unit',
+          {...unit,selected:selectedIds.has(unit.id)}, !data.controllable);
         addAction(actions, 'Merge same type', 'merge-units', unit,
           !data.controllable || data.autoAdvanceEnabled || sameTypeCount < 2 || Boolean(data.movingTroopId));
         addAction(actions, 'Divide', 'divide-unit', unit,
@@ -229,6 +247,11 @@
       const button = event.target.closest('button[data-action]');
       if (!button || button.disabled) return;
       if (!currentState) return;
+      if(button.dataset.action==='set-frontline'){
+        frontlineOptionsOpen=!frontlineOptionsOpen;
+        render(currentState);
+        return;
+      }
       window.parent.postMessage({
         type: 'troop-interface-action',
         action: button.dataset.action,
@@ -239,6 +262,7 @@
     document.getElementById('frontline-options').addEventListener('click', event=>{
       const button=event.target.closest('button[data-action]');
       if(!button||button.disabled||!currentState)return;
+      frontlineOptionsOpen=false;
       window.parent.postMessage({
         type:'troop-interface-action',
         action:'set-frontline',

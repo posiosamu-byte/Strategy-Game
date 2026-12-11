@@ -292,6 +292,13 @@
       gap: 8px;
       padding: 4px 0;
     }
+    #war-goal-regions label.selected {
+      margin: 2px -5px;
+      padding: 6px 5px;
+      border: 1px solid #f0ca83;
+      border-radius: 6px;
+      background: rgba(240, 202, 131, .12);
+    }
     .war-actions {
       display: flex;
       flex-wrap: wrap;
@@ -411,6 +418,7 @@
     let constructionNoticeSuccess = true;
     let recruitmentNotice = '';
     let recruitmentNoticeSuccess = true;
+    let warGoalDraft = null;
 
     function sendRussiaControlState() {
       if (!latestState || latestState.playerId !== 'ru') return;
@@ -821,20 +829,54 @@
       warStatus.hidden = !selected.atWar;
       warGoalTarget.textContent = `Enemy: ${selected.ownerName} · Treasury: €${window.ECONOMY.formatMoney(selected.enemyTreasury)}`;
       warGoalRegions.replaceChildren();
+      if (!warGoalDraft || warGoalDraft.nationId !== selected.ownerId) {
+        const existing = selected.warGoal;
+        warGoalDraft = {
+          nationId: selected.ownerId,
+          regionIds: new Set(existing && !existing.annexFully ? existing.regionIds : []),
+          annexFully: Boolean(existing && existing.annexFully)
+        };
+      }
       (selected.enemyRegions || []).forEach(region => {
         const item = document.createElement('li');
         const label = document.createElement('label');
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = region.id;
-        checkbox.checked = Boolean(selected.warGoal
-          && (selected.warGoal.annexFully || selected.warGoal.regionIds.includes(region.id)));
+        const checked = warGoalDraft.annexFully
+          || warGoalDraft.regionIds.has(region.id);
+        checkbox.checked = checked;
+        label.classList.toggle('selected', checked);
+        checkbox.addEventListener('change', () => {
+          if (!warGoalDraft || warGoalDraft.nationId !== selected.ownerId) return;
+          if (checkbox.checked) {
+            warGoalDraft.regionIds.add(region.id);
+            warGoalDraft.annexFully = false;
+            annexFully.checked = false;
+          } else {
+            warGoalDraft.regionIds.delete(region.id);
+            warGoalDraft.annexFully = false;
+          }
+          label.classList.toggle('selected', checkbox.checked);
+          if (!warGoalDraft.annexFully) annexFully.checked = false;
+        });
         label.append(checkbox, document.createTextNode(region.name));
         item.appendChild(label);
         warGoalRegions.appendChild(item);
       });
-      annexFully.checked = Boolean(selected.warGoal && selected.warGoal.annexFully);
-      declareWar.disabled = !selected.warGoal;
+      annexFully.checked = warGoalDraft.annexFully;
+      annexFully.onchange = () => {
+        if (!warGoalDraft || warGoalDraft.nationId !== selected.ownerId) return;
+        warGoalDraft.annexFully = annexFully.checked;
+        if (annexFully.checked) {
+          warGoalDraft.regionIds.clear();
+          warGoalRegions.querySelectorAll('input[type="checkbox"]').forEach(input => {
+            input.checked = false;
+            input.closest('label').classList.remove('selected');
+          });
+        }
+      };
+      declareWar.disabled = !selected.justification?.complete;
       if (selected.justification) {
         warJustification.hidden = false;
         warJustificationTitle.textContent = selected.justification.complete
@@ -949,7 +991,9 @@
       if (!latestState || !latestState.selected || latestState.selected.ownerId === latestState.playerId) return;
       const regionIds = annexFully.checked
         ? (latestState.selected.enemyRegions || []).map(region => region.id)
-        : [...warGoalRegions.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
+        : warGoalDraft && warGoalDraft.nationId === latestState.selected.ownerId
+          ? [...warGoalDraft.regionIds]
+          : [...warGoalRegions.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
       if (!regionIds.length) {
         console.error('A war goal requires at least one enemy state or annex fully.');
         return;

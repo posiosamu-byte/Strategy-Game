@@ -452,11 +452,8 @@ function postTroopInterfaceState(){
   if(!activeTroopRegion)return;
   const troops=troopsByRegion.get(activeTroopRegion);
   if(!troops)return;
-  const borderingNationIds=[...new Set(
-    [...neighborsByRegion.get(activeTroopRegion)]
-      .map(regionId=>owner[regionId])
-      .filter(ownerId=>ownerId!==me)
-  )];
+  const selected=getSelectedPlayerTroops();
+  const borderingNationIds=getPlayerBorderingNationIds();
   const frontlineTargetId=borderingNationIds.includes(frontlineEnabledEnemyId)
     ?frontlineEnabledEnemyId
     :borderingNationIds[0]||[...activeWars.keys()][0]||null;
@@ -467,6 +464,8 @@ function postTroopInterfaceState(){
     regionId:activeTroopRegion,
     name:R[activeTroopRegion].name,
     units:troops,
+    selectedUnitIds:selected.map(entry=>entry.troop.id),
+    selectedSummary:getSelectedTroopSummary(selected),
     controllable:owner[activeTroopRegion]===me,
     ownerName:nationName(owner[activeTroopRegion]),
     movingTroopId:troopMoveSelection&&troopMoveSelection.fromRegionId===activeTroopRegion

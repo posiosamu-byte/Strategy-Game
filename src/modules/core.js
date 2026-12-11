@@ -102,6 +102,7 @@ const superEventVideoPath=$('super-event-video-path'),superEventAudio=$('super-e
 const warWidget=$('war-widget'),warSurrenderProgress=$('war-surrender-progress');
 const warEnemyButton=$('war-enemy-button'),warEnemyFlag=$('war-enemy-flag');
 const peaceOptions=$('peace-options'),whitePeace=$('white-peace'),forceDemands=$('force-demands');
+const peaceClose=$('peace-close'),surrenderButton=$('surrender');
 const superEventMusicButton=$('super-event-music'),superEventMusicStatus=$('super-event-music-status');
 let activeSuperEvent=null,superEventMusicAttempt=0;
 let activeTroopRegion=null;
@@ -255,6 +256,7 @@ const REGEN_HEALTH_PER_DAY=0.03;
 const activeWars=new Map();
 const justifiedWarGoals=new Map();
 const warGoalJustifications=new Map();
+const warCasualties=new Map(nationIds.map(nationId=>[nationId,0]));
 ids.forEach(id=>{
   const initial=R[id].owner||id;
   owner[id]=initialOwner[id]=initial;
