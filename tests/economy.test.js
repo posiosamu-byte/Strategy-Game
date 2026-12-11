@@ -62,7 +62,11 @@ test('zero-population cities still receive a fair share of the initial treasury'
 });
 
 test('monthly payouts accumulate direct construction income with modifiers and ownership changes', () => {
-  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  const source = [
+    'modules/core.js',
+    'modules/economy.js',
+    'modules/events.js'
+  ].map(file => fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8')).join('\n');
   const section = (start, end) => {
     const first = source.indexOf(start), last = source.indexOf(end, first);
     assert.ok(first >= 0 && last > first, `Missing economy section: ${start}`);

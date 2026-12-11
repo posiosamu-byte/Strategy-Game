@@ -112,6 +112,114 @@ test('inland states cannot construct a state port', () => {
   assert.equal(vm.runInContext('treasury.balance', ctx), 2000000);
 });
 
+test('every ground unit has an existing unit sprite', () => {
+  const context=vm.createContext({window:{}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops','troops.js'),'utf8'),context);
+  const units=vm.runInContext('Object.entries(GROUND_UNITS)',context);
+  for(const [unitId,definition] of units){
+    assert.ok(definition.sprite,`Missing sprite mapping for ${unitId}`);
+    assert.ok(fs.existsSync(path.join(__dirname,'..','src','troops','unit_sprite',definition.sprite)),
+      `Missing sprite file for ${unitId}: ${definition.sprite}`);
+  }
+});
+
+test('construction markers stay hidden for non-player nations outside war', () => {
+  const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','rendering.js'),'utf8');
+  assert.ok(rendering.includes('const visibleOwner=owner[regionId]===me'));
+  assert.ok(rendering.includes('typeof isAtWarWith'));
+  assert.ok(rendering.includes('isMapPreview||!visibleOwner'));
+  assert.ok(rendering.includes('refreshConstructionMarkers'));
+});
+
+test('unit portraits use absolute sprite paths with cache busting', () => {
+  for(const file of ['troopinterface.html','troop.html','recruit.html']){
+    const source=fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8');
+    assert.match(source,/\/troops\/unit_sprite\/\$\{[^}]+\}\?v=unit-sprites/);
+    assert.match(source,/image\.onerror\s*=/);
+  }
+  const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','rendering.js'),'utf8');
+  assert.ok(rendering.includes('/troops/unit_sprite/${sprite}?v=unit-sprites'));
+});
+
+test('management tabs open a centered panel with unit and building cards', () => {
+  const mapSource=fs.readFileSync(path.join(__dirname,'..','src','map','Map.html'),'utf8');
+  const controlSource=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
+  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  assert.match(mapSource,/id="management-panel"/);
+  assert.match(controlSource,/type:\s*'management-panel-open'/);
+  assert.match(eventsSource,/renderManagementRecruitment/);
+  assert.match(eventsSource,/renderManagementConstruction/);
+  assert.match(eventsSource,/renderManagementMilitary/);
+  assert.ok(eventsSource.includes('/troops/unit_sprite/${definition.sprite'));
+  assert.ok(eventsSource.includes('/construction icons/${encodeURIComponent(icon)}'));
+});
+
+test('construction management panel separates state and city buildings', () => {
+  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const economySource=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  assert.ok(eventsSource.includes("stateHeading.textContent='State buildings'"));
+  assert.ok(eventsSource.includes("cityHeading.textContent='City buildings'"));
+  assert.ok(eventsSource.includes("dataset.action='management-select-city'"));
+  assert.ok(eventsSource.includes("Select a city to view its buildings."));
+  assert.ok(eventsSource.includes("Coastal city required"));
+  assert.ok(economySource.includes("'commercial','bank','hospital','airport','port'"));
+});
+
+test('troop recruitment uses one 30-day slot per state and queues later recruits', () => {
+  const coreSource=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
+  const economySource=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  assert.ok(coreSource.includes('RECRUITMENT_TRAINING_DAYS=30'));
+  assert.ok(economySource.includes('troopRecruitmentQueue'));
+  assert.ok(economySource.includes('getRegionRecruitmentQueue(regionId)'));
+  assert.ok(economySource.includes('remainingDays:RECRUITMENT_TRAINING_DAYS'));
+});
+
+test('non-player nations receive an immediate capital factory and a quarterly building chance', () => {
+  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_economy.js'),'utf8');
+  assert.ok(aiSource.includes('getOwnedCapitalOrFallback(nationId)'));
+  assert.ok(aiSource.includes('[0,3,6,9]'));
+  assert.ok(!aiSource.includes('nationId===me||N[nationId]?.virtual'));
+  const context=vm.createContext({
+    window:{},
+    Date
+  });
+  vm.runInContext(`
+    Math.random=()=>0;
+    const nationIds=['player','ai'];
+    const ids=['capital','other'];
+    const N={player:{name:'Player',virtual:false},ai:{name:'AI Nation',virtual:false}};
+    const me='player';
+    let owner={capital:'ai',other:'ai'};
+    const CITIES=[
+      {country:'AI Nation',city:'Capital',capital:true,regionId:'capital',id:'ai:capital',x:10,y:20},
+      {country:'AI Nation',city:'Other',capital:false,regionId:'other',id:'ai:other',x:30,y:40,coastal:true}
+    ];
+    const R={capital:{lp:[10,20]},other:{lp:[30,40]}};
+    const regionIdsByOwner=new Map([['player',new Set()],['ai',new Set(['capital','other'])]]);
+    const regionBuildings=new Map([
+      ['capital',{factory:0,farm:0,development:0,market:0,mine:0,solar:0,barracks:0,railway:0,nuclear:0}],
+      ['other',{factory:0,farm:0,development:0,market:0,mine:0,solar:0,barracks:0,railway:0,nuclear:0}]
+    ]);
+    const cityBuildings=new Map([
+      ['ai:other',{airport:0,port:0,commercial:0,bank:0,hospital:0}]
+    ]);
+    const citiesByRegion=new Map([['capital',[]],['other',[CITIES[1]]]]);
+    const cityById=new Map(CITIES.map(city=>[city.id,city]));
+    const constructionPositions=new Map();
+    const constructionMarkerKey=(regionId,buildingId,cityId)=>JSON.stringify([regionId,buildingId,cityId]);
+    const getConstructionOption=(regionId,buildingId,cityId)=>({
+      id:buildingId,level:0,disabled:false,maxLevel:10,coastalRequired:false
+    });
+    const syncConstructionMarker=()=>{};
+    let registered=null;
+    const GameTime={onDay:fn=>{registered=fn;}};
+    ${aiSource}
+  `,context);
+  assert.equal(vm.runInContext("regionBuildings.get('capital').factory",context),1);
+  vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,3,1)))",context);
+  assert.ok(vm.runInContext("[...regionBuildings.values()].some(buildings=>Object.values(buildings).some(level=>level>0))",context));
+});
+
 test('construction markers grow with zoom but keep their chosen coordinates', () => {
   const ctx = createGame();
   vm.runInContext(`
