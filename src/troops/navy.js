@@ -1,7 +1,8 @@
 const NAVAL_ASSETS = {
     Destroyer: {
         name: "Destroyer",
-        attack: 400,
+        sprite: "destrpyer (1).png",
+        attack: 400, airRange: 120,
         defence: 300,
         speed: 10,
         maxHealth: 10000,
@@ -9,6 +10,7 @@ const NAVAL_ASSETS = {
     },
     Frigate: {
         name: "Frigate",
+        sprite: "frigate (1).png",
         attack: 200,
         defence: 150,
         speed: 12,
@@ -17,7 +19,8 @@ const NAVAL_ASSETS = {
     },
     Cruiser: {
         name: "Cruiser",
-        attack: 600,
+        sprite: "cruiser (1).png",
+        attack: 600, airRange: 120,
         defence: 500,
         speed: 8,
         maxHealth: 15000,
@@ -25,6 +28,7 @@ const NAVAL_ASSETS = {
     }, 
     aircraftCarrier: {
         name: "Aircraft Carrier",
+        sprite: "carrier (1).png",
         attack: 1000,
         defence: 800,
         speed: 6,
@@ -33,6 +37,7 @@ const NAVAL_ASSETS = {
     },
     Submarine: {
         name: "Submarine",
+        sprite: "submarine (1).png",
         attack: 400,
         defence: 100,
         speed: 15,
@@ -41,6 +46,7 @@ const NAVAL_ASSETS = {
     },
     NuclearSubmarine: {
         name: "Nuclear Submarine",
+        sprite: "nuclear_submarine (1).png",
         attack: 800,
         defence: 300,
         speed: 20,

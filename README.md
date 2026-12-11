@@ -60,8 +60,9 @@ recruitment in that state. Ground units, aircraft and ships share one
 its completed unit waits until that facility is restored. Aircraft and ships
 cost their listed price and 2% of that price per month in upkeep. Select them
 individually in Military or select a group by clicking its map marker. Aircraft
-and ships use their own movement and attack orders; merge and frontline orders
-apply only to ground units.
+and ship markers show a health bar; grouped markers show their combined health.
+Aircraft and ships use their own movement and attack orders; merge and frontline
+orders apply only to ground units.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
 State income is shared between its cities in proportion to their base and city
@@ -87,7 +88,11 @@ current routing resolution. During a war, select a ship and click an enemy
 coastal state with troops to send it to reachable water and bombard those
 troops daily. Bombardment stops when the troops are destroyed, ownership changes,
 peace is made, or the ship receives another order. Ships cannot capture land;
-there is no return fire or enemy naval AI.
+bombarding ships do not receive return fire from ground troops, and there is no
+enemy naval AI. Deployed destroyers and cruisers automatically fire missiles at
+the nearest hostile airborne aircraft within 120 map units, even while moving
+or bombarding. They use the same reload and missile travel rules as anti-air
+troops; docked ships cannot fire. Select one to show its anti-air range.
 
 ## Aircraft
 
@@ -108,11 +113,13 @@ defender for the landing. Embarked troops keep their health and continue to
 use manpower and upkeep.
 
 During a war, select an attack aircraft and click an enemy troop marker, ship,
-or completed building within missile range. Fighters can also target enemy
-aircraft. Aircraft fire at most once every five game days while the target
+or completed building within missile range. Fighters and stealth fighters can
+also target enemy aircraft; the stealth fighter has higher air attack, defence,
+speed and range. Aircraft fire at most once every five game days while the target
 remains in range and the war continues. Missiles travel 40 map units per game
 day and follow moving targets; they are lost if the target is destroyed,
-grounded, captured or no longer at war. The dashed circle shows missile range
+grounded, captured or no longer at war. Missiles deal twice their normal damage
+after target defence. The dashed circle shows missile range
 from the aircraft's current position; the other circle shows flight range from
 its base. Anti-air troops automatically fire at the nearest hostile airborne
 aircraft within 120 map units, using the same reload and missile travel rules.

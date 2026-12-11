@@ -5,9 +5,17 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const source=fs.readFileSync(path.join(__dirname,'..','src','modules','support.js'),'utf8');
+const navalDefinitions=vm.runInNewContext(
+  `${fs.readFileSync(path.join(__dirname,'..','src','troops','navy.js'),'utf8')}\nNAVAL_ASSETS`,
+  {window:{}}
+);
+const airDefinitions=vm.runInNewContext(
+  `${fs.readFileSync(path.join(__dirname,'..','src','troops','Air.js'),'utf8')}\nAIR_UNITS`,
+  {window:{}}
+);
 
 function createGame(){
-  const ctx=vm.createContext({console});
+  const ctx=vm.createContext({console,navalDefinitions,airDefinitions});
   vm.runInContext(`
     const me='player',owner={a:'player',b:'enemy'};
     const R={a:{name:'A',lp:[0,0]},b:{name:'B',lp:[30,0]}};
@@ -18,11 +26,12 @@ function createGame(){
     const regionBuildings=new Map([['a',{port:0}],['b',{port:0}]]);
     const regionIdsByOwner=new Map([['player',new Set(['a'])],['enemy',new Set(['b'])]]);
     const AIR_UNITS={
+      Stealth_Fighter:airDefinitions.Stealth_Fighter,
       Fighter:{name:'Fighter',AirAttack:100,attack:30,AirDefence:100,AirMaxHealth:500,money:800,speed:10,range:100,manpower:10},
       GroundAttack:{name:'Ground attack',attack:100,AirDefence:50,AirMaxHealth:400,speed:10,range:100,manpower:10},
       Transport:{name:'Transport',capacity:5,AirDefence:20,AirMaxHealth:300,speed:10,range:100,manpower:10}
     };
-    const NAVAL_ASSETS={ship:{name:'Ship',attack:50,defence:20,maxHealth:200,speed:10,range:100,manpower:20}};
+    const NAVAL_ASSETS={...navalDefinitions,ship:{name:'Ship',attack:50,defence:20,maxHealth:200,speed:10,range:100,manpower:20}};
     const GROUND_UNITS={infantry:{name:'Infantry',manpower:100,maxHealth:100},
       aa:{name:'Anti-air',manpower:100,maxHealth:100,airAttack:100,airRange:120}};
     const troop={id:10,type:'infantry',count:3,health:300,maxHealth:300};
@@ -74,13 +83,36 @@ test('fighter missiles travel before impact and reload even when reordered',()=>
   assert.equal(vm.runInContext('defender.health',ctx),500);
   assert.equal(vm.runInContext('supportMissiles.length',ctx),1);
   vm.runInContext("orderSupportAttack(attacker,{kind:'aircraft',id:2,ownerId:'enemy'}); processSupportUnits()",ctx);
-  assert.equal(vm.runInContext('defender.health',ctx),450);
+  assert.equal(vm.runInContext('defender.health',ctx),400);
   vm.runInContext('processSupportUnits(); processSupportUnits(); processSupportUnits()',ctx);
   assert.equal(vm.runInContext('supportMissiles.length',ctx),0);
   vm.runInContext('processSupportUnits()',ctx);
   assert.equal(vm.runInContext('supportMissiles.length',ctx),1);
   vm.runInContext('processSupportUnits()',ctx);
-  assert.equal(vm.runInContext('defender.health',ctx),400);
+  assert.equal(vm.runInContext('defender.health',ctx),300);
+});
+
+test('a selected stealth fighter can order missiles against enemy aircraft and troops',()=>{
+  const ctx=createGame();
+  vm.runInContext(`
+    attacker.type='Stealth_Fighter'; defender.health=5000;
+    selectedAircraftIds.add(attacker.id); supportOrdersActive=true;
+    const enemyMarker={dataset:{kind:'aircraft',unitIds:'2',ownerId:'enemy'}};
+    orderSelectedSupport({closest:selector=>selector==='.aircraft-marker,.ship-marker'?enemyMarker:null},{x:30,y:0});
+    processSupportUnits();
+  `,ctx);
+  assert.equal(vm.runInContext('attacker.attack.kind',ctx),'aircraft');
+  assert.equal(vm.runInContext('supportMissiles.length',ctx),1);
+  assert.equal(vm.runInContext('defender.health',ctx),5000);
+  vm.runInContext('processSupportUnits()',ctx);
+  assert.ok(vm.runInContext('defender.health<5000',ctx));
+  vm.runInContext(`
+    selectedAircraftIds.add(attacker.id); supportOrdersActive=true;
+    const enemyTroopMarker={dataset:{region:'b',unitIds:'11'}};
+    orderSelectedSupport({closest:selector=>selector==='.troop-marker'?enemyTroopMarker:null},{x:30,y:0});
+    processSupportUnits(); processSupportUnits(); processSupportUnits(); processSupportUnits(); processSupportUnits(); processSupportUnits();
+  `,ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('b').length",ctx),0);
 });
 
 test('missiles home on moving targets and continue after their launcher is destroyed',()=>{
@@ -91,7 +123,7 @@ test('missiles home on moving targets and continue after their launcher is destr
   vm.runInContext('defender.x=120; processSupportUnits()',ctx);
   assert.equal(vm.runInContext('supportMissiles[0].x',ctx),80);
   vm.runInContext('processSupportUnits()',ctx);
-  assert.equal(vm.runInContext('defender.health',ctx),450);
+  assert.equal(vm.runInContext('defender.health',ctx),400);
 });
 
 test('missiles are cancelled when peace is made or their target becomes unavailable',()=>{
@@ -118,11 +150,17 @@ test('anti-air targets only the nearest hostile airborne aircraft within range',
   assert.equal(vm.runInContext('supportMissiles[0].attack.id',ctx),2);
   assert.equal(vm.runInContext('defender.health',ctx),500);
   vm.runInContext('processSupportUnits(); processSupportUnits(); processSupportUnits()',ctx);
-  assert.equal(vm.runInContext('defender.health',ctx),450);
+  assert.equal(vm.runInContext('defender.health',ctx),400);
   vm.runInContext('processSupportUnits()',ctx);
   assert.equal(vm.runInContext('supportMissiles.length',ctx),0);
   vm.runInContext('processSupportUnits()',ctx);
   assert.equal(vm.runInContext('supportMissiles.length',ctx),1);
+});
+
+test('missile minimum damage is doubled even for a heavily damaged anti-air unit',()=>{
+  const ctx=createGame();
+  vm.runInContext("troop.type='aa'; troop.count=1; troop.health=1; troop.maxHealth=100; processSupportUnits(); processSupportUnits()",ctx);
+  assert.equal(vm.runInContext('defender.health',ctx),498);
 });
 
 test('anti-air follows its current marching location and enemy anti-air defends too',()=>{
@@ -148,6 +186,54 @@ test('anti-air does not fire outside its range or during peace',()=>{
   assert.equal(vm.runInContext('supportMissiles.length',ctx),0);
 });
 
+test('destroyers and cruisers fire at nearby hostile aircraft while moving and bombarding',()=>{
+  for(const type of ['Destroyer','Cruiser']){
+    const ctx=createGame();
+    vm.runInContext(`
+      defender.x=100; defender.health=5000;
+      aircraft.push(plane(3,'player','home','Fighter',5),plane(4,'neutral','home','Fighter',6),
+        plane(5,'enemy','enemy-base','Fighter',7));
+      aircraft.find(unit=>unit.id===5).grounded=true;
+      ships.push({id:3,ownerId:'player',type:'${type}',x:0,y:0,route:[{x:5,y:0}],
+        health:10000,dockedPortId:null,returningPortId:null,attackRegionId:'b',attackOwnerId:'enemy'});
+      processSupportUnits();
+    `,ctx);
+    assert.equal(vm.runInContext('supportMissiles.length',ctx),1,type);
+    assert.equal(vm.runInContext('supportMissiles[0].attack.id',ctx),2,type);
+    assert.equal(vm.runInContext('supportMissiles[0].x',ctx),5,type);
+    assert.equal(vm.runInContext('enemyTroop.health',ctx),0,type);
+    assert.equal(vm.runInContext('defender.health',ctx),5000,type);
+    vm.runInContext('processSupportUnits(); processSupportUnits(); processSupportUnits()',ctx);
+    const power=navalDefinitions[type].attack;
+    assert.equal(vm.runInContext('defender.health',ctx),5000-2*power*power/(power+100),type);
+    assert.equal(vm.runInContext('supportMissiles.length',ctx),0,type);
+    vm.runInContext('processSupportUnits(); processSupportUnits()',ctx);
+    assert.equal(vm.runInContext('supportMissiles.length',ctx),1,type);
+  }
+});
+
+test('naval air defense respects range, docking, peace and ship type',()=>{
+  for(const type of ['Frigate','aircraftCarrier','Submarine','NuclearSubmarine']){
+    const ctx=createGame();
+    vm.runInContext(`ships.push({id:3,ownerId:'player',type:'${type}',x:0,y:0,route:[],dockedPortId:null}); processSupportUnits()`,ctx);
+    assert.equal(vm.runInContext('supportMissiles.length',ctx),0,type);
+  }
+  const ctx=createGame();
+  vm.runInContext(`
+    ships.push({id:3,ownerId:'enemy',type:'Destroyer',x:0,y:0,route:[],dockedPortId:'enemy-base'});
+    attacker.x=120; defender.grounded=true;
+    processSupportUnits();
+  `,ctx);
+  assert.equal(vm.runInContext('supportMissiles.length',ctx),0);
+  vm.runInContext('ships[0].dockedPortId=null; attacker.x=121; processSupportUnits()',ctx);
+  assert.equal(vm.runInContext('supportMissiles.length',ctx),0);
+  vm.runInContext('attacker.x=120; processSupportUnits()',ctx);
+  assert.equal(vm.runInContext('supportMissiles[0].attack.id',ctx),1);
+  vm.runInContext("activeWars.clear(); processSupportUnits()",ctx);
+  assert.equal(vm.runInContext('supportMissiles.length',ctx),0);
+  assert.equal(vm.runInContext('attacker.health',ctx),500);
+});
+
 test('fighter stops firing when its target leaves missile range',()=>{
   const ctx=createGame();
   vm.runInContext("defender.x=90; orderSupportAttack(attacker,{kind:'aircraft',id:2,ownerId:'enemy'}); processSupportUnits(); defender.x=101; processSupportUnits()",ctx);
@@ -155,20 +241,20 @@ test('fighter stops firing when its target leaves missile range',()=>{
   assert.equal(vm.runInContext('defender.health',ctx),500);
   assert.equal(vm.runInContext('supportMissiles[0].x',ctx),40);
   vm.runInContext('processSupportUnits(); processSupportUnits()',ctx);
-  assert.equal(vm.runInContext('defender.health',ctx),450);
+  assert.equal(vm.runInContext('defender.health',ctx),400);
 });
 
 test('ground attack missiles require war and range and record troop casualties',()=>{
   const ctx=createGame();
-  vm.runInContext("attacker.type='GroundAttack'",ctx);
+  vm.runInContext("attacker.type='GroundAttack'; enemyTroop.count=3; enemyTroop.health=300; enemyTroop.maxHealth=300",ctx);
   assert.equal(vm.runInContext("orderSupportAttack(attacker,{kind:'aircraft',id:2,ownerId:'enemy'}).success",ctx),false);
   vm.runInContext('attacker.x=500',ctx);
   assert.equal(vm.runInContext("orderSupportAttack(attacker,{kind:'troops',ids:[11],ownerId:'enemy'}).success",ctx),false);
   vm.runInContext('attacker.x=0',ctx);
   assert.equal(vm.runInContext("orderSupportAttack(attacker,{kind:'troops',ids:[11],ownerId:'enemy'}).success",ctx),true);
   vm.runInContext('processSupportUnits(); processSupportUnits()',ctx);
-  assert.equal(vm.runInContext("troopsByRegion.get('b').length",ctx),0);
-  assert.equal(vm.runInContext("warCasualties.get('enemy')",ctx),100);
+  assert.equal(vm.runInContext('enemyTroop.health',ctx),100);
+  assert.equal(vm.runInContext("warCasualties.get('enemy')",ctx),200);
 });
 
 test('aircraft missiles damage enemy buildings and remove a destroyed level',()=>{
@@ -178,13 +264,31 @@ test('aircraft missiles damage enemy buildings and remove a destroyed level',()=
     const key=constructionMarkerKey('b','bank','enemy-base');
     constructionPositions.set(key,{x:30,y:0});
     constructionPurchases.set(key,[{id:1,cost:100}]);
-    supportBuildingDamage.set(key,1975);
+    supportBuildingDamage.set(key,1945);
   `,ctx);
   assert.equal(vm.runInContext("orderSupportAttack(attacker,{kind:'building',regionId:'b',buildingId:'bank',cityId:'enemy-base',ownerId:'enemy'}).success",ctx),true);
   vm.runInContext('processSupportUnits(); processSupportUnits()',ctx);
   assert.equal(vm.runInContext("cityBuildings.get('enemy-base').bank",ctx),0);
   assert.equal(vm.runInContext('constructionPurchases.has(key)',ctx),false);
   assert.equal(vm.runInContext('constructionPositions.has(key)',ctx),false);
+});
+
+test('missile damage doubles after ship defence and for building progress',()=>{
+  const ctx=createGame();
+  vm.runInContext(`
+    ships.push({id:3,ownerId:'enemy',type:'ship',x:30,y:0,route:[],health:200,dockedPortId:null});
+    orderSupportAttack(attacker,{kind:'ship',id:3,ownerId:'enemy'});
+    processSupportUnits(); processSupportUnits();
+  `,ctx);
+  assert.equal(vm.runInContext('ships[0].health',ctx),164);
+  vm.runInContext(`
+    cityBuildings.get('enemy-base').bank=1;
+    const key=constructionMarkerKey('b','bank','enemy-base');
+    constructionPositions.set(key,{x:30,y:0});
+    orderSupportAttack(attacker,{kind:'building',regionId:'b',buildingId:'bank',cityId:'enemy-base',ownerId:'enemy'});
+    processSupportUnits(); processSupportUnits(); processSupportUnits(); processSupportUnits(); processSupportUnits(); processSupportUnits();
+  `,ctx);
+  assert.equal(vm.runInContext('supportBuildingDamage.get(key)',ctx),60);
 });
 
 test('port construction requires an actual nearby water launch point',()=>{

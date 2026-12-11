@@ -122,16 +122,16 @@ function closeManagementPanel(){
   managementRecruitmentRenderKey=null;
 }
 
-function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=false,buttonData={}){
+function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=false,buttonData={},fallbackIconPath=null){
   const card=document.createElement('article');
   card.className='management-panel-card';
   const image=document.createElement('img');
   image.src=iconPath;
   image.alt='';
   image.onerror=()=>{
-    if(iconPath.includes('unit_sprite')&&!image.dataset.fallback){
-      image.dataset.fallback='infantry';
-      image.src='/troops/unit_sprite/infantry.png?v=unit-sprites';
+    if((fallbackIconPath||iconPath.includes('unit_sprite'))&&!image.dataset.fallback){
+      image.dataset.fallback='true';
+      image.src=fallbackIconPath||'/troops/unit_sprite/infantry.png?v=unit-sprites';
     }
   };
   const text=document.createElement('div');
@@ -147,6 +147,12 @@ function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=
   Object.entries(buttonData).forEach(([key,value])=>button.dataset[key]=String(value));
   card.append(image,text,button);
   return card;
+}
+
+function supportUnitIconPath(definition,icon){
+  return definition.sprite
+    ?`/troops/unit_sprite/${encodeURIComponent(definition.sprite)}?v=unit-sprites`
+    :`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`;
 }
 
 function openManagementPanel(tab){
@@ -228,11 +234,12 @@ function renderManagementRecruitment(){
       cards.className='management-panel-grid';
       Object.entries(definitions).forEach(([unitId,definition])=>{
         cards.appendChild(createManagementCard(
-          `/construction icons/${encodeURIComponent(icon)}`,
+          supportUnitIconPath(definition,icon),
           `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`,
           `Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · 30 days`,
           'Recruit',treasury.total(me)<definition.money,
-          {action:'management-recruit-support',unitId,category}
+          {action:'management-recruit-support',unitId,category},
+          definition.sprite?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:null
         ));
       });
       section.appendChild(cards);
@@ -409,11 +416,12 @@ function renderManagementMilitary(){
       units.forEach(unit=>{
         const isSelected=selectedIds.has(unit.id);
         const card=createManagementCard(
-          `/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`,
+          supportUnitIconPath(definitions[unit.type],icon),
           `${definitions[unit.type].name} #${unit.id}`,
-          `${R[unit.homeRegionId].name} · Health ${Math.ceil(unit.health)}/${category==='aircraft'?definitions[unit.type].AirMaxHealth:definitions[unit.type].maxHealth} · ${unit.grounded||unit.dockedPortId?'At base':unit.attack||unit.attackRegionId?'Attacking':unit.target||unit.route?.length?'Moving':'Ready'}`,
+          `${R[unit.homeRegionId].name} · Health ${Math.ceil(unit.health)}/${category==='aircraft'?definitions[unit.type].AirMaxHealth:definitions[unit.type].maxHealth} · ${unit.grounded||unit.dockedPortId?'At base':unit.attack||unit.attackRegionId?'Attacking':unit.target||unit.route?.length?'Moving':'Ready'}${category==='ship'&&definitions[unit.type].airRange?` · Anti-air range ${definitions[unit.type].airRange}`:''}`,
           isSelected?'Selected':'Select',false,
-          {action:'management-select-support',category,unitId:unit.id}
+          {action:'management-select-support',category,unitId:unit.id},
+          definitions[unit.type].sprite?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:null
         );
         card.classList.toggle('selected',isSelected);
         card.querySelector('button').setAttribute('aria-pressed',String(isSelected));

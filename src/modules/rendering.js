@@ -234,14 +234,16 @@ function renderSupportMarkers(){
     units.filter(unit=>(unit.ownerId===me||isAtWarWith(unit.ownerId))
       &&!unit.grounded&&!unit.dockedPortId).forEach(unit=>{
       const key=JSON.stringify([unit.ownerId,unit.baseCityId,unit.type,unit.x,unit.y]);
-      if(!groups.has(key))groups.set(key,{unit,count:0,selected:0});
-      groups.get(key).count++;
-      if(selectedIds.has(unit.id))groups.get(key).selected++;
+      if(!groups.has(key))groups.set(key,{unit,count:0,selected:0,health:0});
+      const group=groups.get(key);
+      group.count++;
+      group.health+=unit.health;
+      if(selectedIds.has(unit.id))group.selected++;
     });
     const baseCounts=new Map();
     groups.forEach(({unit})=>baseCounts.set(unit.baseCityId,(baseCounts.get(unit.baseCityId)||0)+1));
     const baseIndexes=new Map();
-    groups.forEach(({unit,count,selected})=>{
+    groups.forEach(({unit,count,selected,health})=>{
       const index=baseIndexes.get(unit.baseCityId)||0;
       baseIndexes.set(unit.baseCityId,index+1);
       const marker=document.createElementNS(svgNamespace,'g');
@@ -264,14 +266,35 @@ function renderSupportMarkers(){
       marker.setAttribute('role','button');
       marker.setAttribute('tabindex','0');
       if(unit.ownerId===me)marker.setAttribute('aria-pressed',selected===0?'false':selected===count?'true':'mixed');
-      marker.setAttribute('aria-label',`${unit.ownerId===me?'':'Enemy '}${count} ${definitions[unit.type].name} based in ${R[unit.homeRegionId].name}`);
+      const maxHealth=count*(kind==='aircraft'?definitions[unit.type].AirMaxHealth:definitions[unit.type].maxHealth);
+      marker.setAttribute('aria-label',`${unit.ownerId===me?'':'Enemy '}${count} ${definitions[unit.type].name} based in ${R[unit.homeRegionId].name} · Health ${Math.ceil(health)}/${maxHealth}`);
       const title=document.createElementNS(svgNamespace,'title');
       title.textContent=marker.getAttribute('aria-label');
       const circle=document.createElementNS(svgNamespace,'circle');
       circle.setAttribute('r','9');
-      const icon=document.createElementNS(svgNamespace,'path');
-      icon.setAttribute('d',path);
-      marker.append(title,circle,icon);
+      marker.append(title,circle);
+      if(definitions[unit.type].sprite){
+        const icon=document.createElementNS(svgNamespace,'image');
+        icon.classList.add('support-sprite');
+        icon.setAttribute('x','-7');icon.setAttribute('y','-7');
+        icon.setAttribute('width','14');icon.setAttribute('height','14');
+        icon.setAttribute('href',`/troops/unit_sprite/${encodeURIComponent(definitions[unit.type].sprite)}?v=unit-sprites`);
+        marker.appendChild(icon);
+      }else{
+        const icon=document.createElementNS(svgNamespace,'path');
+        icon.setAttribute('d',path);
+        marker.appendChild(icon);
+      }
+      const healthTrack=document.createElementNS(svgNamespace,'rect');
+      healthTrack.classList.add('support-health-track');
+      healthTrack.setAttribute('x','-9');healthTrack.setAttribute('y','-13');
+      healthTrack.setAttribute('width','18');healthTrack.setAttribute('height','2.5');healthTrack.setAttribute('rx','1.25');
+      const healthBar=document.createElementNS(svgNamespace,'rect');
+      healthBar.classList.add('support-health-bar');
+      healthBar.setAttribute('x','-9');healthBar.setAttribute('y','-13');
+      healthBar.setAttribute('width',String(18*Math.max(0,Math.min(1,health/maxHealth))));
+      healthBar.setAttribute('height','2.5');healthBar.setAttribute('rx','1.25');
+      marker.append(healthTrack,healthBar);
       if(count>1){
         const quantity=document.createElementNS(svgNamespace,'text');
         quantity.setAttribute('x','7');
@@ -297,6 +320,13 @@ function renderSupportMarkers(){
         missileRange.setAttribute('cx',String(unit.x));missileRange.setAttribute('cy',String(unit.y));
         missileRange.setAttribute('r',String(definitions[unit.type].range));
         rangeLayer.appendChild(missileRange);
+      }
+      if(kind==='ship'&&definitions[unit.type].airRange){
+        const airRange=document.createElementNS(svgNamespace,'circle');
+        airRange.classList.add('anti-air-range');
+        airRange.setAttribute('cx',String(unit.x));airRange.setAttribute('cy',String(unit.y));
+        airRange.setAttribute('r',String(definitions[unit.type].airRange));
+        rangeLayer.appendChild(airRange);
       }
     });
   });

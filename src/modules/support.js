@@ -6,6 +6,7 @@ const supportCoastalAvailability=new Map();
 const supportMissiles=[];
 const SUPPORT_MISSILE_SPEED=40;
 const SUPPORT_MISSILE_RELOAD_DAYS=5;
+const SUPPORT_MISSILE_DAMAGE_MULTIPLIER=2;
 
 function supportBase(unit){
   if(unit.baseCityId.startsWith('region:')){
@@ -427,12 +428,13 @@ function processSupportMissiles(){
     }else{
       supportMissiles.splice(index,1);
       if(attack.kind==='troops'){
-        damageSupportTroops(target.units,missile.power,attack.ownerId);
+        damageSupportTroops(target.units,missile.power*SUPPORT_MISSILE_DAMAGE_MULTIPLIER,attack.ownerId);
       }else if(attack.kind==='building'){
-        damageSupportBuilding(target,attack,missile.power);
+        damageSupportBuilding(target,attack,missile.power*SUPPORT_MISSILE_DAMAGE_MULTIPLIER);
       }else{
         const defence=attack.kind==='aircraft'?AIR_UNITS[target.unit.type].AirDefence:NAVAL_ASSETS[target.unit.type].defence;
-        target.unit.health=Math.max(0,target.unit.health-Math.max(1,missile.power*missile.power/(missile.power+defence)));
+        const damage=Math.max(1,missile.power*missile.power/(missile.power+defence))*SUPPORT_MISSILE_DAMAGE_MULTIPLIER;
+        target.unit.health=Math.max(0,target.unit.health-damage);
         if(!target.unit.health){
           const crew=attack.kind==='aircraft'?AIR_UNITS[target.unit.type].manpower:NAVAL_ASSETS[target.unit.type].manpower;
           const cargo=(target.unit.cargo||[]).reduce((sum,troop)=>sum+getStackManpower([troop]),0);
@@ -449,6 +451,12 @@ function processSupportMissiles(){
   return changed;
 }
 
+function nearestHostileAircraft(nationId,position,range){
+  return aircraft.filter(plane=>!plane.grounded&&supportEnemies(nationId,plane.ownerId)
+    &&Math.hypot(plane.x-position.x,plane.y-position.y)<=range)
+    .sort((a,b)=>Math.hypot(a.x-position.x,a.y-position.y)-Math.hypot(b.x-position.x,b.y-position.y))[0];
+}
+
 function processAntiAirFire(){
   let changed=false;
   troopsByRegion.forEach((troops,regionId)=>{
@@ -458,18 +466,29 @@ function processAntiAirFire(){
       if(troop.missileCooldown>0)troop.missileCooldown--;
       if(troop.missileCooldown>0)return;
       const nationId=owner[regionId];
-      const position=R[troop.movement?.currentRegionId||regionId].lp;
-      const target=aircraft.filter(plane=>!plane.grounded&&supportEnemies(nationId,plane.ownerId)
-        &&Math.hypot(plane.x-position[0],plane.y-position[1])<=definition.airRange)
-        .sort((a,b)=>Math.hypot(a.x-position[0],a.y-position[1])-Math.hypot(b.x-position[0],b.y-position[1]))[0];
+      const [x,y]=R[troop.movement?.currentRegionId||regionId].lp;
+      const position={x,y};
+      const target=nearestHostileAircraft(nationId,position,definition.airRange);
       if(!target)return;
       const power=getStackCombatPower([troop],'airAttack');
       if(power<=0)return;
-      fireSupportMissile({x:position[0],y:position[1]},target,
+      fireSupportMissile(position,target,
         {kind:'aircraft',id:target.id,ownerId:target.ownerId,attacker:nationId},power);
       troop.missileCooldown=SUPPORT_MISSILE_RELOAD_DAYS;
       changed=true;
     });
+  });
+  ships.forEach(ship=>{
+    const definition=NAVAL_ASSETS[ship.type];
+    if(!definition?.airRange)return;
+    if(ship.missileCooldown>0)ship.missileCooldown--;
+    if(ship.dockedPortId||ship.missileCooldown>0)return;
+    const target=nearestHostileAircraft(ship.ownerId,ship,definition.airRange);
+    if(!target)return;
+    fireSupportMissile(ship,target,
+      {kind:'aircraft',id:target.id,ownerId:target.ownerId,attacker:ship.ownerId},definition.attack);
+    ship.missileCooldown=SUPPORT_MISSILE_RELOAD_DAYS;
+    changed=true;
   });
   return changed;
 }

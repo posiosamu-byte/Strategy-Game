@@ -232,6 +232,7 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
     const CONSTRUCTION_ICONS={airport:'airport.jpg',port:'port.svg'};
     const window={ECONOMY:{formatMoney:n=>String(n)}};
     const createManagementCard=(icon,title,details,label,disabled,data)=>({icon,title,details,label,disabled,data});
+    ${source.slice(source.indexOf('function supportUnitIconPath('),source.indexOf('function openManagementPanel('))}
     ${source.slice(start,end)}
     renderManagementRecruitment();
   `,ctx);
@@ -241,6 +242,9 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
   assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].title',ctx),'Fighter · €800');
   assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].title',ctx),'Ship · €350');
   assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].data.category',ctx),'ship');
+  vm.runInContext("AIR_UNITS.fighter.sprite='stealth_jet (1).png'; NAVAL_ASSETS.ship.sprite='destrpyer (1).png'; managementRecruitmentRenderKey=null; renderManagementRecruitment()",ctx);
+  assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].icon',ctx),'/troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
+  assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].icon',ctx),'/troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
 });
 
 test('state ports are offered only on the coast and use the normal construction queue', () => {
