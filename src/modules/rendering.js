@@ -200,6 +200,72 @@ function updateTroopMarkerSizes(){
 }
 
 const constructionMarkerKey=(regionId,buildingId,cityId)=>JSON.stringify([regionId,buildingId,cityId]);
+function renderSupportMarkers(){
+  const categories=[
+    {layer:$('aircraft-layer'),units:aircraft,definitions:AIR_UNITS,kind:'aircraft',
+      path:'M0 -7 L2 -2 L7 1 L7 3 L2 2 L2 6 L4 7 L4 8 L0 7 L-4 8 L-4 7 L-2 6 L-2 2 L-7 3 L-7 1 L-2 -2 Z'},
+    {layer:$('ships-layer'),units:ships,definitions:NAVAL_ASSETS,kind:'ship',
+      path:'M-6 2 H6 L4 5 H-4 Z M-3 1 V-2 H0 V-5 H2 V1 Z'}
+  ];
+  categories.forEach(({layer,units,definitions,kind,path})=>{
+    layer.replaceChildren();
+    if(isMapPreview)return;
+    const groups=new Map();
+    units.filter(unit=>unit.ownerId===me).forEach(unit=>{
+      const key=JSON.stringify([unit.baseCityId,unit.type]);
+      if(!groups.has(key))groups.set(key,{unit,count:0});
+      groups.get(key).count++;
+    });
+    const baseCounts=new Map();
+    groups.forEach(({unit})=>baseCounts.set(unit.baseCityId,(baseCounts.get(unit.baseCityId)||0)+1));
+    const baseIndexes=new Map();
+    groups.forEach(({unit,count})=>{
+      const index=baseIndexes.get(unit.baseCityId)||0;
+      baseIndexes.set(unit.baseCityId,index+1);
+      const marker=document.createElementNS(svgNamespace,'g');
+      marker.classList.add(`${kind}-marker`);
+      marker.style.pointerEvents='none';
+      marker.dataset.x=String(unit.x);
+      marker.dataset.y=String(unit.y);
+      marker.dataset.dy=kind==='aircraft'?'-14':'14';
+      marker.dataset.offset=String((index-(baseCounts.get(unit.baseCityId)-1)/2)*20);
+      marker.setAttribute('role','img');
+      marker.setAttribute('aria-label',`${count} ${definitions[unit.type].name} in ${R[unit.homeRegionId].name}`);
+      const title=document.createElementNS(svgNamespace,'title');
+      title.textContent=marker.getAttribute('aria-label');
+      const circle=document.createElementNS(svgNamespace,'circle');
+      circle.setAttribute('r','9');
+      const icon=document.createElementNS(svgNamespace,'path');
+      icon.setAttribute('d',path);
+      marker.append(title,circle,icon);
+      if(count>1){
+        const quantity=document.createElementNS(svgNamespace,'text');
+        quantity.setAttribute('x','7');
+        quantity.setAttribute('y','-7');
+        quantity.setAttribute('fill','#fff');
+        quantity.setAttribute('font-size','8');
+        quantity.textContent=String(count);
+        marker.appendChild(quantity);
+      }
+      layer.appendChild(marker);
+    });
+  });
+  updateSupportMarkerSizes();
+}
+
+function updateSupportMarkerSizes(){
+  const matrix=svg.getScreenCTM();
+  if(!matrix||!matrix.a)return;
+  const scale=Math.min(1,28/(18*Math.abs(matrix.a)));
+  [$('aircraft-layer'),$('ships-layer')].forEach(layer=>{
+    layer.querySelectorAll('g').forEach(marker=>{
+      const x=Number(marker.dataset.x)+Number(marker.dataset.offset)*scale;
+      const y=Number(marker.dataset.y)+Number(marker.dataset.dy)*scale;
+      marker.setAttribute('transform',`translate(${x} ${y}) scale(${scale})`);
+    });
+  });
+}
+
 function getConstructionLocation(regionId,cityId){
   if(!cityId)return R[regionId].name;
   const city=cityById.get(cityId).city,region=R[regionId].name;
@@ -326,6 +392,11 @@ function finishConstructionPlacement(point){
   }
   if(!regions.get(regionId).isPointInFill(point)){
     $('construction-placement-message').textContent=`Choose a location inside ${R[regionId].name}, or cancel.`;
+    return;
+  }
+  if(buildingId==='port'&&!cityId
+    &&!getCoastalBoundaryPoints(regionId).some(coast=>Math.hypot(coast.x-point.x,coast.y-point.y)<=12)){
+    $('construction-placement-message').textContent='Choose a coastal location for this port.';
     return;
   }
   const position={x:point.x,y:point.y};

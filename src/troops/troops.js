@@ -74,7 +74,7 @@ const GROUND_UNITS = {
     aa: {
         name: "Anti-Aircraft",
         attack: 45,
-        airAttack: 200,
+        airAttack: 1000,
         defence: 10,
         speed: 5,
         maxHealth: 650,

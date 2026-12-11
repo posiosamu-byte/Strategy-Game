@@ -163,7 +163,6 @@
       text-align: left;
     }
 
-    .management-tabs .act[aria-pressed="true"],
     .city-list .act[aria-pressed="true"] {
       border-color: var(--btn);
       background: #202b38;
@@ -412,7 +411,6 @@
     const warJustificationProgress = document.getElementById('war-justification-progress');
     let latestState = null;
     let recruitingStateId = null;
-    let activeTab = 'overview';
     let activeTabRegionId = null;
     let constructionNotice = '';
     let constructionNoticeSuccess = true;
@@ -719,13 +717,6 @@
     }
 
     function render(state) {
-      const previousSelection = latestState && latestState.selected;
-      if (previousSelection && state.selected
-        && previousSelection.id === state.selected.id
-        && previousSelection.cityId !== state.selected.cityId
-        && state.selected.cityId) {
-        activeTab = 'construction';
-      }
       latestState = state;
       sendTroopState();
       nationControls.hidden = state.playerId !== 'ru';
@@ -757,7 +748,6 @@
 
       if (!state.selected) {
         activeTabRegionId = null;
-        activeTab = 'overview';
         modeTitle.textContent = 'Management';
         warGoalPanel.hidden = true;
         warStatus.hidden = true;
@@ -769,7 +759,6 @@
       const selected = state.selected;
       if (activeTabRegionId !== selected.id) {
         activeTabRegionId = selected.id;
-        activeTab = selected.cityId ? 'construction' : 'overview';
         constructionNotice = '';
       }
       const isPlayerTerritory = selected.ownerId === state.playerId;
@@ -794,16 +783,11 @@
           button.type = 'button';
           button.dataset.action = 'management-tab';
           button.dataset.tab = tab;
-          button.setAttribute('aria-pressed', String(activeTab === tab));
           button.textContent = label;
           tabs.appendChild(button);
         });
         details.appendChild(tabs);
-        if (activeTab === 'construction' || activeTab === 'recruit' || activeTab === 'military') {
-          addParagraph(details, 'Choose an option in the centered management panel.', 'mute');
-        } else {
-          addParagraph(details, 'This territory is under your management.', 'mute');
-        }
+        addParagraph(details, 'This territory is under your management.', 'mute');
         return;
       }
 
@@ -900,12 +884,10 @@
       const button = event.target.closest('button[data-action]');
       if (!button) return;
       if (button.dataset.action === 'management-tab') {
-        activeTab = button.dataset.tab;
         window.parent.postMessage({
           type: 'management-panel-open',
-          tab: activeTab
+          tab: button.dataset.tab
         }, '*');
-        if (latestState) render(latestState);
         return;
       }
       if (button.dataset.action === 'recruit-unit') {

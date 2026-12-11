@@ -25,7 +25,7 @@ function createViewport(width, height) {
       getScreenCTM:()=>({inverse:()=>({})})
     };
     const cityLayer={classList:{toggle:()=>{}}};
-    const updateCityLabelSizes=()=>{},updateTroopMarkerSizes=()=>{},updateShipMarkerSizes=()=>{},updateAircraftMarkerSizes=()=>{},updateConstructionMarkerSizes=()=>{},layoutLabels=()=>{};
+    const updateCityLabelSizes=()=>{},updateTroopMarkerSizes=()=>{},updateSupportMarkerSizes=()=>{},updateShipMarkerSizes=()=>{},updateAircraftMarkerSizes=()=>{},updateConstructionMarkerSizes=()=>{},layoutLabels=()=>{};
     class DOMPoint {
       constructor(x,y){this.x=x;this.y=y;}
       matrixTransform(){return this;}
@@ -89,6 +89,40 @@ test('troop markers stay compact at close zoom and group offsets scale with them
   assert.ok(Math.abs((values[1][0] - values[0][0]) / values[0][1] - 19) < 1e-10);
   vm.runInContext('matrixScale=1; updateTroopMarkerSizes()', ctx);
   assert.equal(vm.runInContext('markers[1].transform', ctx), 'translate(109.5 200) scale(1)');
+});
+
+test('completed aircraft and ships render at their bases and scale with the map', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    class Element {
+      constructor(){this.children=[];this.dataset={};this.style={};this.attributes={};this.classList={add:()=>{}};}
+      setAttribute(name,value){this.attributes[name]=value;}
+      getAttribute(name){return this.attributes[name];}
+      append(...children){this.children.push(...children);}
+      appendChild(child){this.children.push(child);}
+      replaceChildren(){this.children=[];}
+      querySelectorAll(){return this.children;}
+    }
+    const layers={'aircraft-layer':new Element(),'ships-layer':new Element()};
+    const $=id=>layers[id],document={createElementNS:()=>new Element()},svgNamespace='svg';
+    let scale=1;
+    const svg={getScreenCTM:()=>({a:scale})};
+    const me='player',isMapPreview=false,R={a:{name:'A'}};
+    const AIR_UNITS={fighter:{name:'Fighter'}},NAVAL_ASSETS={ship:{name:'Ship'}};
+    const aircraft=[
+      {ownerId:'player',baseCityId:'city',homeRegionId:'a',type:'fighter',x:10,y:20},
+      {ownerId:'player',baseCityId:'city',homeRegionId:'a',type:'fighter',x:10,y:20},
+      {ownerId:'enemy',baseCityId:'city',homeRegionId:'a',type:'fighter',x:10,y:20}
+    ];
+    const ships=[{ownerId:'player',baseCityId:'city',homeRegionId:'a',type:'ship',x:10,y:20}];
+    ${section('const constructionMarkerKey=', 'function getConstructionLocation(')}
+    renderSupportMarkers();
+  `,ctx);
+  assert.equal(vm.runInContext("layers['aircraft-layer'].children.length",ctx),1);
+  assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].attributes['aria-label']",ctx),'2 Fighter in A');
+  assert.equal(vm.runInContext("layers['ships-layer'].children[0].attributes.transform",ctx),'translate(10 34) scale(1)');
+  vm.runInContext('scale=10; updateSupportMarkerSizes()',ctx);
+  assert.match(vm.runInContext("layers['aircraft-layer'].children[0].attributes.transform",ctx),/scale\(0\.155/);
 });
 
 test('campaign camera animates even with reduced motion and stops on cancellation', () => {

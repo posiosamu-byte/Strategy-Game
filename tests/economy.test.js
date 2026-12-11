@@ -127,3 +127,150 @@ test('monthly payouts accumulate direct construction income with modifiers and o
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('b','farm',null))", ctx), 40000);
   assert.equal(vm.runInContext('updates', ctx), 3);
 });
+
+test('all unit types share the state queue while different states recruit independently', () => {
+  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  const section=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const me='player',owner={a:'player',b:'player',enemy:'enemy'};
+    const regions=new Map([['a',{}],['b',{}],['enemy',{}]]);
+    const R={a:{name:'A'},b:{name:'B'},enemy:{name:'Enemy'}};
+    const city={id:'city',regionId:'a',x:10,y:20};
+    const citiesByRegion=new Map([['a',[city]],['b',[]],['enemy',[]]]);
+    const cityById=new Map([['city',city]]);
+    const cityBuildings=new Map([['city',{airport:0,port:0}]]);
+    const regionBuildings=new Map([['a',{port:0}],['b',{port:0}],['enemy',{port:1}]]);
+    const AIR_UNITS={fighter:{name:'Fighter',money:800,manpower:100,upkeep:16}};
+    const NAVAL_ASSETS={ship:{name:'Ship',money:350,manpower:150,upkeep:7}};
+    const GROUND_UNITS={infantry:{name:'Infantry',money:200,manpower:100,upkeep:2}};
+    const troopsByRegion=new Map([['a',[]],['b',[]],['enemy',[]]]),troopRecruitmentQueue=[];
+    const aircraft=[],ships=[];
+    let nextAircraftId=1,nextShipId=1,manpowerSpent=0;
+    const RECRUITMENT_TRAINING_DAYS=30;
+    const constructionMarkerKey=(region,building,city)=>JSON.stringify([region,building,city]);
+    const constructionPositions=new Map([[constructionMarkerKey('b','port',null),{x:30,y:40}]]);
+    const createTroop=type=>({type,count:1});
+    const window={};
+    const laws={conscription:10},N={player:{population:10000}};
+    const getTroopCount=troop=>troop.count||1;
+    const treasury={balance:2000,total(){return this.balance;},
+      spend(_,amount){if(this.balance<amount)return false;this.balance-=amount;return true;}};
+    ${section('function getControlledPopulation(){','function processTroopRegeneration(){')}
+    ${section('function calculateTroopUpkeep(', 'function calculateMonthlyEconomy(')}
+  `,ctx);
+  assert.equal(vm.runInContext("recruitSupportUnit('a','fighter','aircraft').success",ctx),false);
+  assert.equal(vm.runInContext("recruitSupportUnit('b','ship','ship').success",ctx),false);
+  assert.equal(vm.runInContext("recruitSupportUnit('enemy','ship','ship').success",ctx),false);
+  assert.equal(vm.runInContext('treasury.balance',ctx),2000);
+  vm.runInContext("cityBuildings.get('city').airport=1; regionBuildings.get('b').port=1",ctx);
+  assert.equal(vm.runInContext("recruitSupportUnit('a','fighter','aircraft').success",ctx),true);
+  assert.equal(vm.runInContext("recruitSupportUnit('b','ship','ship').success",ctx),true);
+  vm.runInContext("startTroopRecruitment('a','infantry',200)",ctx);
+  assert.equal(vm.runInContext('treasury.balance',ctx),850);
+  assert.equal(vm.runInContext('getAvailableManpower()',ctx),900);
+  assert.equal(vm.runInContext("calculateTroopUpkeep('player')",ctx),0);
+  assert.deepEqual(Array.from(vm.runInContext("getRegionRecruitmentQueue('a').map(project=>project.name)",ctx)),['Fighter','Infantry']);
+  vm.runInContext('for(let day=0;day<29;day++)advanceTroopRecruitment()',ctx);
+  assert.equal(vm.runInContext('aircraft.length+ships.length',ctx),0);
+  vm.runInContext("cityBuildings.get('city').airport=0; advanceTroopRecruitment()",ctx);
+  assert.equal(vm.runInContext('aircraft.length',ctx),0);
+  assert.equal(vm.runInContext("getRegionRecruitmentQueue('a')[0].waitingForFacility",ctx),true);
+  assert.equal(vm.runInContext("ships[0].baseCityId",ctx),'region:b');
+  assert.equal(vm.runInContext("calculateTroopUpkeep('player')",ctx),7);
+  vm.runInContext("cityBuildings.get('city').airport=1; advanceTroopRecruitment()",ctx);
+  assert.equal(vm.runInContext('aircraft.length',ctx),1);
+  assert.equal(vm.runInContext("getRegionRecruitmentQueue('a')[0].remainingDays",ctx),30);
+  assert.equal(vm.runInContext("calculateTroopUpkeep('player')",ctx),23);
+  vm.runInContext('for(let day=0;day<30;day++)advanceTroopRecruitment()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('a').length",ctx),1);
+  assert.equal(vm.runInContext("recruitSupportUnit('a','ship','ship','city').success",ctx),false);
+  vm.runInContext("cityBuildings.get('city').port=1",ctx);
+  assert.equal(vm.runInContext("recruitSupportUnit('a','ship','ship','city').success",ctx),true);
+  assert.equal(vm.runInContext("troopRecruitmentQueue[0].baseId",ctx),'city');
+  vm.runInContext("treasury.balance=0",ctx);
+  assert.equal(vm.runInContext("recruitSupportUnit('a','fighter','aircraft').success",ctx),false);
+  assert.equal(vm.runInContext('aircraft.length',ctx),1);
+  vm.runInContext("owner.a='enemy'; advanceTroopRecruitment()",ctx);
+  assert.equal(vm.runInContext("getRegionRecruitmentQueue('a').length",ctx),0);
+});
+
+test('all aircraft and ships cost exactly two percent of purchase price monthly', () => {
+  const ctx=vm.createContext({window:{}});
+  for(const file of ['Air.js','navy.js']){
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8'),ctx);
+  }
+  const units=vm.runInContext('[...Object.values(AIR_UNITS),...Object.values(NAVAL_ASSETS)]',ctx);
+  for(const unit of units)assert.equal(unit.upkeep,unit.money*0.02,unit.name);
+});
+
+test('recruitment panel shows aircraft and ships only with completed facilities', () => {
+  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const start=source.indexOf('function renderManagementRecruitment(){');
+  const end=source.indexOf('function renderManagementConstruction(){',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    class Element {
+      constructor(){this.children=[];this.textContent='';}
+      appendChild(child){this.children.push(child);return child;}
+      replaceChildren(){this.children=[];}
+    }
+    const document={createElement:()=>new Element()};
+    const managementPanelTitle=new Element(),managementPanelContent=new Element(),managementPanelStatus=new Element();
+    let managementRecruitmentRenderKey=null;
+    const sel='a',regionBuildings=new Map([['a',{port:0}]]);
+    const cityBuildings={airport:0,port:0};
+    const hasCityBuilding=(_,building)=>cityBuildings[building]>0;
+    const getRegionRecruitmentQueue=()=>[],getAvailableManpower=()=>1000;
+    const me='player',treasury={total:()=>2000};
+    const getInfantryRecruitmentCost=()=>200;
+    const GROUND_UNITS={infantry:{name:'Infantry',money:200,manpower:100}};
+    const AIR_UNITS={fighter:{name:'Fighter',money:800,manpower:100,upkeep:8}};
+    const NAVAL_ASSETS={ship:{name:'Ship',money:350,manpower:150,upkeep:4}};
+    const CONSTRUCTION_ICONS={airport:'airport.jpg',port:'port.svg'};
+    const window={ECONOMY:{formatMoney:n=>String(n)}};
+    const createManagementCard=(icon,title,details,label,disabled,data)=>({icon,title,details,label,disabled,data});
+    ${source.slice(start,end)}
+    renderManagementRecruitment();
+  `,ctx);
+  assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].textContent',ctx),'Build an airport in this state to recruit aircraft.');
+  assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].textContent',ctx),'Build a port in this state to recruit ships.');
+  vm.runInContext("cityBuildings.airport=1; regionBuildings.get('a').port=1; renderManagementRecruitment()",ctx);
+  assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].title',ctx),'Fighter · €800');
+  assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].title',ctx),'Ship · €350');
+  assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].data.category',ctx),'ship');
+});
+
+test('state ports are offered only on the coast and use the normal construction queue', () => {
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  const section=(text,start,end)=>text.slice(text.indexOf(start),text.indexOf(end,text.indexOf(start)));
+  const ctx=vm.createContext({console:{info:()=>{},error:()=>{}}});
+  vm.runInContext(`
+    ${section(core,'const CONSTRUCTION_TYPES=','const isMapPreview=')}
+    const me='player',owner={coast:'player',inland:'player'},sel='coast';
+    const R={coast:{name:'Coast'},inland:{name:'Inland'}};
+    const regions=new Map([['coast',{}],['inland',{}]]);
+    const regionBuildings=new Map([['coast',{port:0}],['inland',{port:0}]]);
+    const citiesByRegion=new Map([['coast',[]],['inland',[]]]),cityBuildings=new Map(),cityById=new Map();
+    const getCoastalBoundaryPoints=id=>id==='coast'?[{x:10,y:10}]:[];
+    const constructionQueue=[],constructionPositions=new Map(),constructionPurchases=new Map();
+    const constructionMarkerKey=(region,building,city)=>JSON.stringify([region,building,city]);
+    const treasury={balance:1000000,total(){return this.balance;},spend(_,n){this.balance-=n;return true;},accounts:new Map()};
+    const selectedCityId=null,controlPanel={contentWindow:{postMessage:()=>{}}};
+    const window={ECONOMY:{formatMoney:n=>String(n)}};
+    let pendingConstructionPlacement=null,nextConstructionId=1,activeConstruction=null;
+    const syncConstructionMarker=()=>{},postEconomyState=()=>{},postControlState=()=>{};
+    ${section(source,'function getConstructionOption(', 'function resetConstruction(){')}
+  `,ctx);
+  assert.equal(vm.runInContext("getConstructionData('coast').stateOptions.some(x=>x.id==='port')",ctx),true);
+  assert.equal(vm.runInContext("getConstructionData('inland').stateOptions.some(x=>x.id==='port')",ctx),false);
+  assert.equal(vm.runInContext("startConstruction('coast','port',null,{x:100,y:100})",ctx),undefined);
+  assert.equal(vm.runInContext('treasury.balance',ctx),1000000);
+  assert.equal(vm.runInContext("startConstruction('coast','port',null,{x:10,y:10})",ctx),true);
+  vm.runInContext('for(let i=0;i<25;i++)advanceConstruction()',ctx);
+  assert.equal(vm.runInContext("regionBuildings.get('coast').port",ctx),1);
+  assert.equal(vm.runInContext("getConstructionData('coast').statePort.id",ctx),'region:coast');
+  assert.equal(vm.runInContext('treasury.balance',ctx),500000);
+});

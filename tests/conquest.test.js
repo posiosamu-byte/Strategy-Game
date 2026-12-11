@@ -354,6 +354,26 @@ test('military management lists troops from every player-controlled state', () =
   assert.ok(events.includes('R[regionId].name'));
 });
 
+test('control buttons open their panel on every click without staying pressed', () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
+  const start=html.indexOf("if (button.dataset.action === 'management-tab') {");
+  const end=html.indexOf("if (button.dataset.action === 'recruit-unit') {",start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const messages=[],window={parent:{postMessage:message=>messages.push(message)}};
+    function click(tab){
+      const button={dataset:{action:'management-tab',tab}};
+      ${html.slice(start,end)}
+    }
+    ['overview','military','construction','recruit','recruit'].forEach(click);
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext('messages.map(message=>message.tab)',ctx)),
+    ['overview','military','construction','recruit','recruit']);
+  const tabs=html.slice(html.indexOf("tabs.className = 'management-tabs'"),html.indexOf('details.appendChild(tabs);'));
+  assert.doesNotMatch(tabs,/aria-pressed/);
+});
+
 test('war goal menu preserves checkbox highlights across daily rerenders', () => {
   const control=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
   assert.ok(control.includes('let warGoalDraft = null'));
@@ -417,7 +437,7 @@ test('labels follow remaining territory and region colors use the actual owner',
     const constructionMarkers=new Map(),isAtWarWith=()=>false;
     const colors={player:'#123456',enemy:'#abcdef'},col=id=>colors[owner[id]];
     const regions=new Map(ids.map(id=>[id,{style:{},classList:{toggle:()=>{}}}]));
-    const renderTroopMarkers=()=>{},renderShipMarkers=()=>{},renderAircraftMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
+    const renderTroopMarkers=()=>{},renderSupportMarkers=()=>{},renderShipMarkers=()=>{},renderAircraftMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
     const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
     const activeManagementTab=null;
     ${section('function render({regionIds=ids', '// Nosta valittu maa')}

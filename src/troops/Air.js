@@ -6,7 +6,7 @@ const AIR_UNITS = {
         AirDefence: 200,
         speed: 20,
         AirMaxHealth: 5000,
-        money: 800000, upkeep: 8000, manpower: 100, range: 360
+        money: 800000, upkeep: 16000, manpower: 100, range: 360
     },
     Stealth_Fighter: {
         name: "Stealth Fighter",
@@ -15,7 +15,7 @@ const AIR_UNITS = {
         AirDefence: 500,
         speed: 25,
         AirMaxHealth: 6000,
-        money: 1200000, upkeep: 12000, manpower: 100, range: 440
+        money: 1200000, upkeep: 24000, manpower: 100, range: 440
     },
     Bomber: {
         name: "Bomber",
@@ -23,7 +23,7 @@ const AIR_UNITS = {
         AirDefence: 100,
         speed: 15,
         AirMaxHealth: 10000,
-        money: 900000, upkeep: 9000, manpower: 120, range: 600
+        money: 900000, upkeep: 18000, manpower: 120, range: 600
     },
     GroundAttack: {
         name: "Ground Attack Aircraft",
@@ -31,7 +31,7 @@ const AIR_UNITS = {
         AirDefence: 150,
         speed: 18,
         AirMaxHealth: 8000,
-        money: 600000, upkeep: 6000, manpower: 100, range: 360
+        money: 600000, upkeep: 12000, manpower: 100, range: 360
     },
     Transport: {
         name: "Transport Aircraft",
@@ -39,7 +39,7 @@ const AIR_UNITS = {
         AirDefence: 50,
         speed: 10,
         AirMaxHealth: 5000,
-        money: 500000, upkeep: 5000, manpower: 100, range: 480, capacity: 5
+        money: 500000, upkeep: 10000, manpower: 100, range: 480, capacity: 5
     }, 
 }
 window.AIR_UNITS = AIR_UNITS;

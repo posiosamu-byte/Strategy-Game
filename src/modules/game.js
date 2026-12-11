@@ -30,12 +30,14 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
     );
   });
   renderTroopMarkers();
+  renderSupportMarkers();
   postLawsState();
   postEconomyState();
   updateWarWidget();
   postControlState();
   postTroopInterfaceState();
   if(activeManagementTab==='military'&&!managementPanel.hidden)renderManagementMilitary();
+  if(activeManagementTab==='recruit'&&!managementPanel.hidden)renderManagementRecruitment();
   if(updateLabels){
     updateLabelTerritories();
     layoutLabels();
@@ -140,6 +142,10 @@ function resetGame(){
   warGoalJustifications.clear();
   warCasualties.forEach((value,nationId)=>warCasualties.set(nationId,0));
   troopsByRegion.forEach(troops=>troops.length=0);
+  aircraft.length=0;
+  ships.length=0;
+  nextAircraftId=1;
+  nextShipId=1;
   nextTroopId=1;
   regionIdsByOwner.forEach(regions=>regions.clear());
   ids.forEach(id=>{

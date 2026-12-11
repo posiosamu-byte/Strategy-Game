@@ -50,7 +50,7 @@ test('a completed owned port recruits a ship, charges money, and keeps independe
   assert.equal(vm.runInContext('treasury.balance', ctx), 650000);
   assert.equal(vm.runInContext('ships[0].ownerId', ctx), 'player');
   vm.runInContext("owner.state='enemy'", ctx);
-  assert.equal(vm.runInContext("calculateTroopUpkeep('player')", ctx), 3500);
+  assert.equal(vm.runInContext("calculateTroopUpkeep('player')", ctx), 7000);
   assert.equal(vm.runInContext("calculateTroopUpkeep('enemy')", ctx), 0);
 });
 
@@ -139,7 +139,7 @@ test('port ship list displays operating and inactive combat stats with the appro
   `, ctx);
   assert.equal(vm.runInContext('list.children.length', ctx), 1);
   assert.equal(vm.runInContext('list.children[0].children[0].children[0].textContent', ctx), 'Frigate #1 · Docked at Harbor');
-  assert.match(vm.runInContext('list.children[0].children[0].children[1].textContent', ctx), /Speed 12 map units\/day · Crew 150 · Upkeep €3500\/month/);
+  assert.match(vm.runInContext('list.children[0].children[0].children[1].textContent', ctx), /Speed 12 map units\/day · Crew 150 · Upkeep €7000\/month/);
   assert.match(vm.runInContext('list.children[0].children[0].children[2].textContent', ctx), /Bombardment 200\/day · Naval defence 150 \(not active yet\) · Max health 4,000/);
   assert.equal(vm.runInContext('list.children[0].children[1].textContent', ctx), 'Deploy');
 });

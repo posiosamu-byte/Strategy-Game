@@ -8,6 +8,7 @@ const managementPanelContent=$('management-panel-content');
 let activeManagementTab=null;
 let managementFrontlineOptionsOpen=false;
 let managementMilitaryRenderKey=null;
+let managementRecruitmentRenderKey=null;
 
 function getSelectedPlayerTroops(){
   const selected=[];
@@ -79,6 +80,7 @@ function closeManagementPanel(){
   activeManagementTab=null;
   managementFrontlineOptionsOpen=false;
   managementMilitaryRenderKey=null;
+  managementRecruitmentRenderKey=null;
 }
 
 function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=false,buttonData={}){
@@ -112,6 +114,7 @@ function openManagementPanel(tab){
   if(!managementPanel||!sel||owner[sel]!==me)return;
   activeManagementTab=tab;
   managementMilitaryRenderKey=null;
+  managementRecruitmentRenderKey=null;
   managementPanel.hidden=false;
   managementPanelContent.replaceChildren();
   managementPanelStatus.textContent='';
@@ -123,12 +126,33 @@ function openManagementPanel(tab){
 
 function renderManagementRecruitment(){
   managementPanelTitle.textContent='Recruit units';
-  managementPanelContent.replaceChildren();
   const queue=getRegionRecruitmentQueue(sel);
-  const queueText=queue.length
-    ?` · Recruitment queue: ${queue.map(project=>`${project.name} (${project.remainingDays}/${project.totalDays}d, #${project.queuePosition})`).join(', ')}`
-    :'';
-  managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(treasury.total(me))} · Available manpower: ${new Intl.NumberFormat().format(getAvailableManpower())}${queueText}`;
+  const renderKey=JSON.stringify([
+    sel,treasury.total(me),getAvailableManpower(),queue,
+    hasCityBuilding(sel,'airport'),hasCityBuilding(sel,'port'),regionBuildings.get(sel).port
+  ]);
+  if(renderKey===managementRecruitmentRenderKey)return;
+  managementRecruitmentRenderKey=renderKey;
+  managementPanelContent.replaceChildren();
+  managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(treasury.total(me))} · Available manpower: ${new Intl.NumberFormat().format(getAvailableManpower())}`;
+  const queueSection=document.createElement('section');
+  queueSection.className='management-construction-section';
+  const queueHeading=document.createElement('h3');
+  queueHeading.textContent='State recruitment queue';
+  queueSection.appendChild(queueHeading);
+  if(!queue.length){
+    const empty=document.createElement('p');
+    empty.textContent='No units in training.';
+    queueSection.appendChild(empty);
+  }else queue.forEach(project=>{
+    const item=document.createElement('p');
+    const status=project.waitingForFacility?'Waiting for the original airport or port':
+      project.queuePosition===1?`${project.remainingDays} days remaining`:
+        `Queued #${project.queuePosition} · ${project.totalDays} days`;
+    item.textContent=`${project.name} · ${status}`;
+    queueSection.appendChild(item);
+  });
+  managementPanelContent.appendChild(queueSection);
   const grid=document.createElement('div');
   grid.className='management-panel-grid';
   Object.entries(GROUND_UNITS).forEach(([unitId,definition])=>{
@@ -145,6 +169,36 @@ function renderManagementRecruitment(){
     grid.appendChild(card);
   });
   managementPanelContent.appendChild(grid);
+  [
+    {category:'aircraft',name:'Aircraft',building:'airport',definitions:AIR_UNITS,icon:CONSTRUCTION_ICONS.airport},
+    {category:'ship',name:'Ships',building:'port',definitions:NAVAL_ASSETS,icon:CONSTRUCTION_ICONS.port}
+  ].forEach(({category,name,building,definitions,icon})=>{
+    const section=document.createElement('section');
+    section.className='management-construction-section';
+    const heading=document.createElement('h3');
+    heading.textContent=name;
+    section.appendChild(heading);
+    const available=hasCityBuilding(sel,building)||(building==='port'&&regionBuildings.get(sel).port>0);
+    if(!available){
+      const hint=document.createElement('p');
+      hint.textContent=`Build ${building==='airport'?'an':'a'} ${building} in this state to recruit ${name.toLowerCase()}.`;
+      section.appendChild(hint);
+    }else{
+      const cards=document.createElement('div');
+      cards.className='management-panel-grid';
+      Object.entries(definitions).forEach(([unitId,definition])=>{
+        cards.appendChild(createManagementCard(
+          `/construction icons/${encodeURIComponent(icon)}`,
+          `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`,
+          `Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · 30 days`,
+          'Recruit',treasury.total(me)<definition.money,
+          {action:'management-recruit-support',unitId,category}
+        ));
+      });
+      section.appendChild(cards);
+    }
+    managementPanelContent.appendChild(section);
+  });
 }
 
 function renderManagementConstruction(){
@@ -239,7 +293,8 @@ function renderManagementMilitary(){
       Math.ceil(getTroopHealth(troop)),Math.ceil(getTroopMaxHealth(troop)),
       selectedTroopIds.has(troop.id)
     ]),
-    borderingNationIds,autoAdvanceEnabled,managementFrontlineOptionsOpen
+    borderingNationIds,autoAdvanceEnabled,managementFrontlineOptionsOpen,
+    aircraft.filter(unit=>unit.ownerId===me),ships.filter(unit=>unit.ownerId===me)
   ]);
   if(renderKey===managementMilitaryRenderKey)return;
   managementMilitaryRenderKey=renderKey;
@@ -291,6 +346,30 @@ function renderManagementMilitary(){
     grid.appendChild(card);
   });
   managementPanelContent.appendChild(grid);
+  [
+    {name:'Aircraft',units:aircraft,definitions:AIR_UNITS},
+    {name:'Ships',units:ships,definitions:NAVAL_ASSETS}
+  ].forEach(({name,units,definitions})=>{
+    const section=document.createElement('section');
+    section.className='management-construction-section';
+    const heading=document.createElement('h3');
+    heading.textContent=name;
+    section.appendChild(heading);
+    const owned=units.filter(unit=>unit.ownerId===me);
+    if(!owned.length){
+      const empty=document.createElement('p');
+      empty.textContent=`No ${name.toLowerCase()} recruited.`;
+      section.appendChild(empty);
+    }else owned.forEach(unit=>{
+      const item=document.createElement('p');
+      item.textContent=`${definitions[unit.type].name} · ${R[unit.homeRegionId].name}`;
+      section.appendChild(item);
+    });
+    managementPanelContent.appendChild(section);
+  });
+  const supportNotice=document.createElement('p');
+  supportNotice.textContent='Aircraft and ship movement and combat are not connected in this game view.';
+  managementPanelContent.appendChild(supportNotice);
 }
 
 $('management-panel-close').addEventListener('click',closeManagementPanel);
@@ -318,11 +397,15 @@ managementPanelContent.addEventListener('click',event=>{
       return;
     }
     const project=startTroopRecruitment(sel,button.dataset.unitId,cost);
-    managementPanelStatus.textContent=project
-      ?`${unit.name} training started. Deploys in ${project.remainingDays} days${project.queuePosition>1?` (queue position ${project.queuePosition})`:''}.`
-      :'Unable to start recruitment.';
+    if(!project)throw new Error(`Failed to queue ${unit.name} after payment.`);
+    managementPanelStatus.textContent=`${unit.name} queued (position ${project.queuePosition}).`;
     render({regionIds:[],updateBorders:false,updateLabels:false});
     renderManagementRecruitment();
+  }else if(action==='management-recruit-support'){
+    const result=recruitSupportUnit(sel,button.dataset.unitId,button.dataset.category);
+    if(result.success)render({regionIds:[],updateBorders:false,updateLabels:false});
+    renderManagementRecruitment();
+    managementPanelStatus.textContent=result.message;
   }else if(action==='management-start-construction'){
     closeManagementPanel();
     startConstruction(sel,button.dataset.buildingId,button.dataset.cityId||null);
@@ -1107,6 +1190,16 @@ window.addEventListener('message',event=>{
     updateControlledPopulations();
     postEconomyState();
     render({regionIds:annexedRegions});
+  }else if(action==='recruit-aircraft'||action==='recruit-ship'){
+    const category=action==='recruit-aircraft'?'aircraft':'ship';
+    const result=id===sel
+      ?recruitSupportUnit(id,event.data.unitId,category,event.data.cityId)
+      :{success:false,message:'Select the state where the unit will be recruited.'};
+    if(result.success)render({regionIds:[],updateBorders:false,updateLabels:false});
+    controlPanel.contentWindow.postMessage({
+      type:category==='aircraft'?'aircraft-recruitment-result':'naval-recruitment-result',
+      ...result
+    },'*');
   }else if(action==='recruit-unit'){
     const unit=GROUND_UNITS[event.data.unitId];
     if(!sel||id!==sel||owner[sel]!==me||!unit){
@@ -1156,6 +1249,7 @@ window.addEventListener('message',event=>{
       return;
     }
     const project=startTroopRecruitment(sel,event.data.unitId,recruitmentCost);
+    if(!project)throw new Error(`Failed to queue ${unit.name} after payment.`);
     render({regionIds:[],updateBorders:false,updateLabels:false});
     controlPanel.contentWindow.postMessage({
       type:'recruitment-result',
@@ -1163,8 +1257,8 @@ window.addEventListener('message',event=>{
       cost:recruitmentCost,
       balance:treasury.total(me),
       unitId:event.data.unitId,
-      remainingDays:project?.remainingDays||RECRUITMENT_TRAINING_DAYS,
-      queuePosition:project?.queuePosition||1
+      remainingDays:project.remainingDays,
+      queuePosition:project.queuePosition
     },'*');
   }else if(action==='begin-troop-move'){
     const troop=sel&&troopsByRegion.get(sel).find(unit=>unit.id===event.data.unitId);

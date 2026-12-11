@@ -35,6 +35,7 @@ const apply=()=>{
   cityLayer.classList.toggle('minor-cities-visible',vb.w<=500);
   updateCityLabelSizes();
   updateTroopMarkerSizes();
+  updateSupportMarkerSizes();
   updateConstructionMarkerSizes();
   layoutLabels();
 };

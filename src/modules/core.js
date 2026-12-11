@@ -325,8 +325,11 @@ const regionBuildings=new Map(ids.map(id=>[id,{
   solar:0,
   barracks:0,
   railway:0,
-  nuclear:0
+  nuclear:0,
+  port:0
 }]));
 const cityBuildings=new Map(CITIES.map(city=>[city.id,{airport:0,port:0,commercial:0,bank:0,hospital:0}]));
+const aircraft=[],ships=[];
+let nextAircraftId=1,nextShipId=1;
 const constructionQueue=[];
 let nextConstructionId=1;

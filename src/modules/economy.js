@@ -19,7 +19,7 @@ function calculateManpowerUsed(){
 }
 function getAvailableManpower(){
   const queuedManpower=troopRecruitmentQueue
-    .filter(project=>owner[project.regionId]===me)
+    .filter(project=>owner[project.regionId]===me&&(!project.category||project.category==='ground'))
     .reduce((total,project)=>{
       const definition=GROUND_UNITS[project.unitId];
       return total+Math.max(0,Math.floor(definition?.manpower||0));
@@ -76,29 +76,75 @@ function calculateTroopUpkeep(nationId){
       upkeep+=definition.upkeep*getTroopCount(troop);
     });
   });
+  aircraft.forEach(unit=>{if(unit.ownerId===nationId)upkeep+=AIR_UNITS[unit.type].upkeep;});
+  ships.forEach(unit=>{if(unit.ownerId===nationId)upkeep+=NAVAL_ASSETS[unit.type].upkeep;});
   return Math.max(0,upkeep);
+}
+
+function getRecruitmentDefinition(category,unitId){
+  const definitions=category==='ground'?GROUND_UNITS:
+    category==='aircraft'?AIR_UNITS:category==='ship'?NAVAL_ASSETS:null;
+  return definitions&&Object.prototype.hasOwnProperty.call(definitions,unitId)
+    ?definitions[unitId]:null;
+}
+
+function recruitmentFacilityAvailable(regionId,category,baseId){
+  if(category==='ground')return true;
+  if(category==='ship'&&baseId===`region:${regionId}`)return regionBuildings.get(regionId).port>0;
+  const city=cityById.get(baseId);
+  const buildingId=category==='aircraft'?'airport':'port';
+  return Boolean(city&&city.regionId===regionId&&cityBuildings.get(baseId)[buildingId]>0);
+}
+
+function recruitSupportUnit(regionId,unitId,category,baseId=null){
+  const definition=category==='ground'?null:getRecruitmentDefinition(category,unitId);
+  if(!definition||!regions.has(regionId)||owner[regionId]!==me){
+    return {success:false,message:'Choose a valid unit in a state you control.'};
+  }
+  const buildingId=category==='aircraft'?'airport':'port';
+  const city=citiesByRegion.get(regionId).find(item=>
+    (!baseId||item.id===baseId)&&cityBuildings.get(item.id)[buildingId]>0
+  );
+  const statePort=category==='ship'&&(!baseId||baseId===`region:${regionId}`)
+    &&regionBuildings.get(regionId).port>0;
+  if(!city&&!statePort){
+    return {success:false,message:`A completed ${buildingId} is required in this state.`};
+  }
+  if(treasury.total(me)<definition.money){
+    return {success:false,message:`Not enough money for ${definition.name}.`};
+  }
+  if(!treasury.spend(me,definition.money)){
+    return {success:false,message:`Unable to pay for ${definition.name}.`};
+  }
+  const project=startTroopRecruitment(regionId,unitId,definition.money,category,city?city.id:`region:${regionId}`);
+  if(!project)throw new Error(`Failed to queue ${definition.name} after payment.`);
+  return {success:true,message:`${definition.name} queued in ${R[regionId].name} (position ${project.queuePosition}).`};
 }
 function getRegionRecruitmentQueue(regionId){
   return troopRecruitmentQueue
     .filter(project=>project.regionId===regionId)
     .map((project,index)=>({
       unitId:project.unitId,
-      name:GROUND_UNITS[project.unitId]?.name||project.unitId,
+      category:project.category||'ground',
+      name:getRecruitmentDefinition(project.category||'ground',project.unitId).name,
       remainingDays:project.remainingDays,
       totalDays:project.totalDays,
+      waitingForFacility:project.remainingDays===0&&!recruitmentFacilityAvailable(
+        project.regionId,project.category||'ground',project.baseId),
       queuePosition:index+1
     }));
 }
-function startTroopRecruitment(regionId,unitId,cost){
-  const unit=GROUND_UNITS[unitId];
+function startTroopRecruitment(regionId,unitId,cost,category='ground',baseId=null){
+  const unit=getRecruitmentDefinition(category,unitId);
   const nationId=owner[regionId];
   if(!unit||!nationId||!Number.isSafeInteger(cost)||cost<0)return null;
-  if(getRegionRecruitmentQueue(regionId).length>0)return null;
   const queuePosition=getRegionRecruitmentQueue(regionId).length+1;
   const project={
     regionId,
     nationId,
     unitId,
+    category,
+    baseId,
     cost,
     remainingDays:RECRUITMENT_TRAINING_DAYS,
     totalDays:RECRUITMENT_TRAINING_DAYS
@@ -108,18 +154,43 @@ function startTroopRecruitment(regionId,unitId,cost){
 }
 function advanceTroopRecruitment(){
   let changed=false;
+  for(let index=troopRecruitmentQueue.length-1;index>=0;index--){
+    const project=troopRecruitmentQueue[index];
+    if(owner[project.regionId]!==project.nationId){
+      troopRecruitmentQueue.splice(index,1);
+      changed=true;
+    }
+  }
   const activeByRegion=new Map();
   troopRecruitmentQueue.forEach(project=>{
     if(!activeByRegion.has(project.regionId))activeByRegion.set(project.regionId,project);
   });
   activeByRegion.forEach(project=>{
-    project.remainingDays-=1;
+    if(project.remainingDays>0){
+      project.remainingDays-=1;
+      changed=true;
+    }
     if(project.remainingDays>0)return;
+    const category=project.category||'ground';
+    if(!recruitmentFacilityAvailable(project.regionId,category,project.baseId))return;
+    const base=category==='ground'?null:project.baseId===`region:${project.regionId}`
+      ?constructionPositions.get(constructionMarkerKey(project.regionId,'port',null))
+      :cityById.get(project.baseId);
+    if(category!=='ground'&&(!base||!Number.isFinite(base.x)||!Number.isFinite(base.y))){
+      throw new Error(`Missing deployment location for ${project.unitId} in ${project.regionId}.`);
+    }
     const index=troopRecruitmentQueue.indexOf(project);
     if(index>=0)troopRecruitmentQueue.splice(index,1);
     if(owner[project.regionId]===project.nationId){
-      troopsByRegion.get(project.regionId)?.push(createTroop(project.unitId));
-      if(project.nationId!==me&&window.AI_MILITARY&&typeof window.AI_MILITARY.redistributeNation==='function'){
+      if(category==='ground'){
+        troopsByRegion.get(project.regionId).push(createTroop(project.unitId));
+      }else{
+        const unit={type:project.unitId,ownerId:project.nationId,baseCityId:project.baseId,
+          homeRegionId:project.regionId,x:base.x,y:base.y};
+        if(category==='aircraft')aircraft.push({id:nextAircraftId++,...unit});
+        else ships.push({id:nextShipId++,...unit});
+      }
+      if(category==='ground'&&project.nationId!==me&&window.AI_MILITARY&&typeof window.AI_MILITARY.redistributeNation==='function'){
         window.AI_MILITARY.redistributeNation(project.nationId);
       }
     }
@@ -232,13 +303,14 @@ function hasCityBuilding(regionId,buildingId){
 }
 function hasTransportLink(sourceId,destinationId){
   if(sourceId===destinationId)return false;
+  const hasPort=id=>regionBuildings.get(id).port>0||hasCityBuilding(id,'port');
   return (hasCityBuilding(sourceId,'airport')&&hasCityBuilding(destinationId,'airport'))
-    ||(hasCityBuilding(sourceId,'port')&&hasCityBuilding(destinationId,'port'));
+    ||(hasPort(sourceId)&&hasPort(destinationId));
 }
 function getConstructionOption(regionId,buildingId,cityId=null){
   const definition=CONSTRUCTION_TYPES[buildingId];
   if(!definition)return null;
-  const buildings=definition.scope==='state'
+  const buildings=definition.scope==='state'||(buildingId==='port'&&!cityId)
     ?regionBuildings.get(regionId)
     :cityBuildings.get(cityId);
   if(!buildings)return null;
@@ -248,7 +320,7 @@ function getConstructionOption(regionId,buildingId,cityId=null){
   return {
     id:buildingId,
     name:definition.name,
-    scope:definition.scope,
+    scope:buildingId==='port'&&!cityId?'state':definition.scope,
     cost:definition.cost*(level+queued+1),
     days:definition.days,
     effect:definition.effect,
@@ -267,8 +339,11 @@ function getConstructionData(regionId){
     canBuild:owner[regionId]===me,
     treasury:treasury.total(me),
     stateOptions:Object.keys(CONSTRUCTION_TYPES)
-      .filter(id=>CONSTRUCTION_TYPES[id].scope==='state')
+      .filter(id=>CONSTRUCTION_TYPES[id].scope==='state'
+        ||(id==='port'&&getCoastalBoundaryPoints(regionId).length>0))
       .map(id=>getConstructionOption(regionId,id)),
+    statePort:regionBuildings.get(regionId).port>0
+      ?{id:`region:${regionId}`,name:R[regionId].name}:null,
     cities:citiesByRegion.get(regionId).map(city=>({
       id:city.id,
       name:city.city,
@@ -310,7 +385,7 @@ function startConstruction(regionId,buildingId,cityId,position=null){
     return;
   }
   const city=cityId?cityById.get(cityId):null;
-  if(definition.scope==='city'&&(!city||city.regionId!==regionId)){
+  if(definition.scope==='city'&&!(buildingId==='port'&&!cityId)&&(!city||city.regionId!==regionId)){
     reportConstructionResult(false,'Select a valid city for this construction.');
     return;
   }
@@ -318,12 +393,17 @@ function startConstruction(regionId,buildingId,cityId,position=null){
     reportConstructionResult(false,'This construction must be placed in a state.');
     return;
   }
-  if(buildingId==='port'&&!city.coastal){
-    reportConstructionResult(false,'Ports can only be built in coastal cities.');
+  if(buildingId==='port'&&(city?!city.coastal:!getCoastalBoundaryPoints(regionId).length)){
+    reportConstructionResult(false,'Ports can only be built in coastal states or coastal cities.');
+    return;
+  }
+  if(buildingId==='port'&&!cityId&&position
+    &&!getCoastalBoundaryPoints(regionId).some(point=>Math.hypot(point.x-position.x,point.y-position.y)<=12)){
+    reportConstructionResult(false,'Choose a coastal location for this port.');
     return;
   }
 
-  const buildings=definition.scope==='state'
+  const buildings=definition.scope==='state'||(buildingId==='port'&&!cityId)
     ?regionBuildings.get(regionId)
     :cityBuildings.get(cityId);
   const queued=constructionQueue.filter(project=>project.regionId===regionId

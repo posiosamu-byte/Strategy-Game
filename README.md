@@ -53,6 +53,14 @@ Foreign construction markers are visible only while at war with their owner.
 Each state builds one project at a time, including city projects; later projects
 wait in that state's queue and begin after the preceding project completes.
 Projects in different states can proceed simultaneously.
+Coastal states can build state ports, including states without cities; place
+them near the coast. Completed ports and airports unlock ship and aircraft
+recruitment in that state. Ground units, aircraft and ships share one
+30-day-per-unit recruitment queue per state. If an airport or port is lost,
+its completed unit waits until that facility is restored. Aircraft and ships
+cost their listed price and 2% of that price per month in upkeep. They appear
+on the map and in Military; their movement and combat systems are not connected
+to the split-module map.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
 State income is shared between its cities in proportion to their base and city
