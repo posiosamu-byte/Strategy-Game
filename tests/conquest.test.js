@@ -16,6 +16,38 @@ function section(start, end) {
   return source.slice(first, last);
 }
 
+test('troop panel expands and shrinks with its contents without losing height when hidden', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'nation_control', 'control.html'), 'utf8');
+  const start = html.indexOf('    function observeTroopFrame() {');
+  const end = html.indexOf('    function sendRecruitmentState()', start);
+  assert.ok(start >= 0 && end > start);
+  const ctx = vm.createContext({ console });
+  vm.runInContext(`
+    let height = 0, troopFrameObserver = null, sent = 0;
+    const body = {getBoundingClientRect: () => ({height})};
+    const troopFrame = {contentDocument: {body}, style: {height: '220px'}};
+    class ResizeObserver {
+      constructor(callback) { this.callback = callback; this.disconnected = false; }
+      observe(element) { this.element = element; }
+      disconnect() { this.disconnected = true; }
+    }
+    function sendTroopState() { sent++; }
+    ${html.slice(start, end)}
+    observeTroopFrame();
+    const firstObserver = troopFrameObserver;
+  `, ctx);
+  assert.equal(vm.runInContext('sent', ctx), 1);
+  vm.runInContext('height = 432.2; troopFrameObserver.callback()', ctx);
+  assert.equal(vm.runInContext('troopFrame.style.height', ctx), '433px');
+  vm.runInContext('height = 108; troopFrameObserver.callback()', ctx);
+  assert.equal(vm.runInContext('troopFrame.style.height', ctx), '108px');
+  vm.runInContext('height = 0; troopFrameObserver.callback()', ctx);
+  assert.equal(vm.runInContext('troopFrame.style.height', ctx), '108px');
+  vm.runInContext('observeTroopFrame()', ctx);
+  assert.equal(vm.runInContext('firstObserver.disconnected', ctx), true);
+  assert.equal(vm.runInContext('sent', ctx), 2);
+});
+
 test('battle captures repaint the state and refresh both country labels', () => {
   const ctx = vm.createContext({});
   vm.runInContext(`
