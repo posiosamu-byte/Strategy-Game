@@ -57,7 +57,7 @@
   <div id="units"></div>
   <p id="status" role="status" aria-live="polite"></p>
 
-  <script src="troops.js"></script>
+  <script src="troops.js?v=unit-sprites"></script>
   <script src="../economy/economy.js"></script>
   <script>
     const stateId = new URLSearchParams(window.location.search).get('state');
@@ -78,8 +78,14 @@
         const portrait = document.createElement('div');
         portrait.className = 'portrait';
         const image = document.createElement('img');
-        image.src = `unit_sprite/${definition.sprite}`;
+        image.src = `/troops/unit_sprite/${definition.sprite}?v=unit-sprites`;
         image.alt = '';
+        image.onerror = () => {
+          if (image.dataset.fallback !== 'infantry') {
+            image.dataset.fallback = 'infantry';
+            image.src = '/troops/unit_sprite/infantry.png?v=unit-sprites';
+          }
+        };
         portrait.appendChild(image);
         const info = document.createElement('div');
         const name = document.createElement('p');

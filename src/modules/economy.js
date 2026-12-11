@@ -222,8 +222,14 @@ function getConstructionData(regionId){
       coastal:city.coastal,
       selected:city.id===selectedCityId,
       buildings:{...cityBuildings.get(city.id)},
-      options:['commercial','bank','hospital','airport',...(city.coastal?['port']:[])]
-        .map(id=>getConstructionOption(regionId,id,city.id))
+      options:['commercial','bank','hospital','airport','port']
+        .map(id=>{
+          const option=getConstructionOption(regionId,id,city.id);
+          if(id==='port'&&!city.coastal){
+            return {...option,disabled:true,coastalRequired:true};
+          }
+          return option;
+        })
     })),
     projects:getRegionConstructionProjects(regionId)
       .map((project,index)=>({

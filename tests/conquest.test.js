@@ -7,7 +7,8 @@ const vm = require('node:vm');
 const source = [
   'modules/troops.js',
   'modules/rendering.js',
-  'modules/game.js'
+  'modules/game.js',
+  'modules/events.js'
 ].map(file => fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8')).join('\n');
 function section(start, end) {
   const first = source.indexOf(start), last = source.indexOf(end, first);
@@ -46,6 +47,82 @@ test('battle captures repaint the state and refresh both country labels', () => 
   assert.equal(vm.runInContext("dirtyLabels.has('enemy') && dirtyLabels.has('player')", ctx), true);
   assert.deepEqual(Array.from(vm.runInContext('rendered.regionIds', ctx)), ['enemy']);
   assert.equal(vm.runInContext('rendered.updateBorders && rendered.updateLabels', ctx), true);
+});
+
+test('frontline setup keeps troop stacks separate instead of merging them', () => {
+  const ctx = vm.createContext({});
+  vm.runInContext(`
+    const me='player',regionId='a';
+    const owner={a:'player',c:'player',b:'enemy'};
+    const selectedTroopIds=new Set();
+    const frontlineAssignments=new Map();
+    let frontlineEnabledEnemyId=null,autoAdvanceEnabled=false;
+    const neighborsByRegion=new Map([
+      ['a',new Set(['b','c'])],
+      ['c',new Set(['b','a'])],
+      ['b',new Set(['a','c'])]
+    ]);
+    const regionIdsByOwner=new Map([
+      ['player',new Set(['a','c'])],
+      ['enemy',new Set(['b'])]
+    ]);
+    const first={id:1,type:'infantry',count:2,health:200,maxHealth:200};
+    const second={id:2,type:'infantry',count:3,health:300,maxHealth:300};
+    const troopsByRegion=new Map([['a',[first,second]],['c',[]]]);
+    const troops=troopsByRegion.get(regionId);
+    const findTroopRegion=()=>null;
+    const getTroopCount=troop=>troop.count||1;
+    const getTroopHealth=troop=>troop.health;
+    const isAtWarWith=()=>true;
+    const cancelTroopMovement=()=>true;
+    const render=()=>{};
+    const action='set-frontline';
+    const event={data:{enemyId:'enemy'}};
+    function runSetFrontline(){
+      ${section("if(action==='set-frontline'){", "if(action==='auto-advance'){")}
+    }
+    runSetFrontline();
+  `, ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('a').length", ctx), 1);
+  assert.equal(vm.runInContext("troopsByRegion.get('c').length", ctx), 1);
+  assert.equal(vm.runInContext("troopsByRegion.get('a')[0].id", ctx), 1);
+  assert.equal(vm.runInContext("troopsByRegion.get('c')[0].id", ctx), 2);
+  assert.equal(vm.runInContext("troopsByRegion.get('a')[0].count", ctx), 2);
+  assert.equal(vm.runInContext("troopsByRegion.get('c')[0].count", ctx), 3);
+  assert.equal(vm.runInContext("frontlineAssignments.size", ctx), 2);
+});
+
+test('auto advance routes a troop to reachable owned frontline land', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const me='player';
+    const owner={a:'player',c:'player',d:'enemy'};
+    const neighborsByRegion=new Map([
+      ['a',new Set(['c'])],
+      ['c',new Set(['a','d'])],
+      ['d',new Set(['c'])]
+    ]);
+    let movementDestination=null;
+    const isAtWarWith=()=>true;
+    const cancelTroopMovement=()=>{};
+    const getShortestOwnedPath=()=>['a','c'];
+    const getTroopSpeed=()=>4;
+    const startTroopMovementToOwnedRegion=(troop,from,destination)=>{
+      movementDestination=destination;
+      return true;
+    };
+    const troop={id:1};
+    ${section('function startTroopAdvanceAgainst(', 'function cancelTroopMovement(')}
+  `,ctx);
+  assert.equal(vm.runInContext("startTroopAdvanceAgainst(troop,'a','enemy')",ctx), true);
+  assert.equal(vm.runInContext('movementDestination',ctx),'c');
+});
+
+test('troop interface provides all bordering wartime nations for frontline selection', () => {
+  const source=fs.readFileSync(path.join(__dirname,'..','src','troops','troopinterface.html'),'utf8');
+  assert.match(source,/data\.borderingNationIds/);
+  assert.match(source,/dataset\.enemyId=choice\.id/);
+  assert.match(source,/action:'set-frontline'/);
 });
 
 test('labels follow remaining territory and region colors use the actual owner', () => {

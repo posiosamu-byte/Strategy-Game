@@ -157,7 +157,8 @@ function renderTroopMarkers(){
     image.setAttribute('y','-7');
     image.setAttribute('width','14');
     image.setAttribute('height','14');
-    image.setAttribute('href',getNationFlagPath(group.ownerId));
+    const sprite=GROUND_UNITS[type].sprite||'infantry.png';
+    image.setAttribute('href',`/troops/unit_sprite/${sprite}?v=unit-sprites`);
     image.setAttribute('preserveAspectRatio','xMidYMid meet');
     const healthTrack=document.createElementNS(svgNamespace,'rect');
     healthTrack.classList.add('troop-health-track');
@@ -438,10 +439,14 @@ function postTroopInterfaceState(){
   if(!activeTroopRegion)return;
   const troops=troopsByRegion.get(activeTroopRegion);
   if(!troops)return;
-  const adjacentEnemy=[...neighborsByRegion.get(activeTroopRegion)]
-    .map(id=>owner[id])
-    .find(ownerId=>ownerId!==me)||null;
-  const frontlineTargetId=adjacentEnemy||[...activeWars.keys()][0]||null;
+  const borderingNationIds=[...new Set(
+    [...neighborsByRegion.get(activeTroopRegion)]
+      .map(regionId=>owner[regionId])
+      .filter(ownerId=>ownerId!==me&&isAtWarWith(ownerId))
+  )];
+  const frontlineTargetId=borderingNationIds.includes(frontlineEnabledEnemyId)
+    ?frontlineEnabledEnemyId
+    :borderingNationIds[0]||[...activeWars.keys()][0]||null;
   const frontlineReady=frontlineEnabledEnemyId===frontlineTargetId
     &&[...frontlineAssignments.values()].includes(frontlineTargetId)
     &&isAtWarWith(frontlineTargetId);
@@ -457,6 +462,11 @@ function postTroopInterfaceState(){
       :null,
     moveTargets:[...getOwnedMoveTargets(activeTroopRegion),...getWarMoveTargets(activeTroopRegion)]
       .map(id=>({id,name:R[id].name,enemy:owner[id]!==me})),
+    autoAdvanceEnabled,
+    borderingNationIds:borderingNationIds.map(ownerId=>({
+      id:ownerId,
+      name:nationName(ownerId)
+    })),
     frontlineTargetId,
     frontlineTargetName:frontlineTargetId?nationName(frontlineTargetId):null,
     frontlineReady

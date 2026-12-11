@@ -308,8 +308,26 @@ function startTroopMovementToOwnedRegion(troop,fromRegionId,destinationId){
 }
 function startTroopAdvanceAgainst(troop,fromRegionId,enemyId){
   if(!troop||owner[fromRegionId]!==me||!isAtWarWith(enemyId))return false;
-  const destinationId=[...neighborsByRegion.get(fromRegionId)].find(id=>owner[id]===enemyId);
-  if(!destinationId)return false;
+  const queue=[fromRegionId],previous=new Map([[fromRegionId,null]]);
+  let borderOwnedRegionId=null,destinationId=null;
+  for(let index=0;index<queue.length&&borderOwnedRegionId===null;index++){
+    const ownedRegionId=queue[index];
+    for(const neighborId of neighborsByRegion.get(ownedRegionId)){
+      if(owner[neighborId]===enemyId){
+        borderOwnedRegionId=ownedRegionId;
+        destinationId=neighborId;
+        break;
+      }
+      if(owner[neighborId]===me&&!previous.has(neighborId)){
+        previous.set(neighborId,ownedRegionId);
+        queue.push(neighborId);
+      }
+    }
+  }
+  if(!borderOwnedRegionId||!destinationId)return false;
+  if(borderOwnedRegionId!==fromRegionId){
+    return startTroopMovementToOwnedRegion(troop,fromRegionId,borderOwnedRegionId);
+  }
   cancelTroopMovement(troop);
   const path=[fromRegionId,destinationId];
   const movement={

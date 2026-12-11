@@ -319,7 +319,7 @@
       <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
     </section>
     <section id="troop-panel" hidden aria-label="Troops stationed in this state">
-      <iframe id="troop-frame" class="unit-frame" src="../troops/troop.html" title="Troops stationed in selected state"></iframe>
+      <iframe id="troop-frame" class="unit-frame" src="../troops/troop.html?v=unit-sprites" title="Troops stationed in selected state"></iframe>
     </section>
     <section id="recruit-panel" hidden aria-label="Recruit units">
       <header>
@@ -716,34 +716,8 @@
           tabs.appendChild(button);
         });
         details.appendChild(tabs);
-        if (activeTab === 'construction') {
-          renderConstruction(details, selected.construction);
-        } else if (activeTab === 'recruit') {
-          renderRecruitment(details, selected);
-        } else if (activeTab === 'military') {
-          addParagraph(details, 'National military management.', 'mute');
-          const military = state.military || {totalUnits:0,selectedUnits:0};
-          addParagraph(details, `Units in the nation: ${military.totalUnits}`);
-          addParagraph(details, `Selected units: ${military.selectedUnits}`);
-          const selectAllButton = document.createElement('button');
-          selectAllButton.className = 'act';
-          selectAllButton.type = 'button';
-          selectAllButton.dataset.action = 'select-all-units';
-          selectAllButton.textContent = 'Select all units';
-          selectAllButton.disabled = military.totalUnits === 0;
-          details.appendChild(selectAllButton);
-          const militaryActions = document.createElement('div');
-          militaryActions.className = 'management-tabs';
-          [['merge-selected-units', 'Merge selected'], ['move-selected-units', 'Move selected']].forEach(([action, label]) => {
-            const button = document.createElement('button');
-            button.className = 'act';
-            button.type = 'button';
-            button.dataset.action = action;
-            button.textContent = label;
-            button.disabled = military.selectedUnits === 0;
-            militaryActions.appendChild(button);
-          });
-          details.appendChild(militaryActions);
+        if (activeTab === 'construction' || activeTab === 'recruit' || activeTab === 'military') {
+          addParagraph(details, 'Choose an option in the centered management panel.', 'mute');
         } else {
           addParagraph(details, 'This territory is under your management.', 'mute');
         }
@@ -810,6 +784,10 @@
       if (!button) return;
       if (button.dataset.action === 'management-tab') {
         activeTab = button.dataset.tab;
+        window.parent.postMessage({
+          type: 'management-panel-open',
+          tab: activeTab
+        }, '*');
         if (latestState) render(latestState);
         return;
       }
@@ -835,7 +813,7 @@
         recruitingStateId = latestState.selected.id;
         recruitPanel.hidden = false;
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
-          recruitFrame.src = `../troops/recruit.html?state=${encodeURIComponent(recruitingStateId)}`;
+          recruitFrame.src = `../troops/recruit.html?v=unit-sprites&state=${encodeURIComponent(recruitingStateId)}`;
         }
         sendRecruitmentState();
         return;

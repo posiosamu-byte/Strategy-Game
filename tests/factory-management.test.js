@@ -79,6 +79,51 @@ test('every construction type has an existing icon', () => {
   }
 });
 
+test('every ground unit has an existing unit sprite', () => {
+  const context=vm.createContext({window:{}});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops','troops.js'),'utf8'),context);
+  const units=vm.runInContext('Object.entries(GROUND_UNITS)',context);
+  for(const [unitId,definition] of units){
+    assert.ok(definition.sprite,`Missing sprite mapping for ${unitId}`);
+    assert.ok(fs.existsSync(path.join(__dirname,'..','src','troops','unit_sprite',definition.sprite)),
+      `Missing sprite file for ${unitId}: ${definition.sprite}`);
+  }
+});
+
+test('unit portraits use absolute sprite paths with cache busting', () => {
+  for(const file of ['troopinterface.html','troop.html','recruit.html']){
+    const source=fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8');
+    assert.match(source,/\/troops\/unit_sprite\/\$\{[^}]+\}\?v=unit-sprites/);
+    assert.match(source,/image\.onerror\s*=/);
+  }
+  const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','rendering.js'),'utf8');
+  assert.ok(rendering.includes('/troops/unit_sprite/${sprite}?v=unit-sprites'));
+});
+
+test('management tabs open a centered panel with unit and building cards', () => {
+  const mapSource=fs.readFileSync(path.join(__dirname,'..','src','map','Map.html'),'utf8');
+  const controlSource=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
+  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  assert.match(mapSource,/id="management-panel"/);
+  assert.match(controlSource,/type:\s*'management-panel-open'/);
+  assert.match(eventsSource,/renderManagementRecruitment/);
+  assert.match(eventsSource,/renderManagementConstruction/);
+  assert.match(eventsSource,/renderManagementMilitary/);
+  assert.ok(eventsSource.includes('/troops/unit_sprite/${definition.sprite'));
+  assert.ok(eventsSource.includes('/construction icons/${encodeURIComponent(icon)}'));
+});
+
+test('construction management panel separates state and city buildings', () => {
+  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const economySource=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  assert.ok(eventsSource.includes("stateHeading.textContent='State buildings'"));
+  assert.ok(eventsSource.includes("cityHeading.textContent='City buildings'"));
+  assert.ok(eventsSource.includes("dataset.action='management-select-city'"));
+  assert.ok(eventsSource.includes("Select a city to view its buildings."));
+  assert.ok(eventsSource.includes("Coastal city required"));
+  assert.ok(economySource.includes("'commercial','bank','hospital','airport','port'"));
+});
+
 test('construction markers grow with zoom but keep their chosen coordinates', () => {
   const ctx = createGame();
   vm.runInContext(`

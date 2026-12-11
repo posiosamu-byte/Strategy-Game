@@ -1,6 +1,266 @@
 // Tapahtuma- ja käyttöliittymämoduuli: aika, lait, tapahtumat, sodat ja ohjauspaneeli.
 const nationGui=$('nation-gui');
 const controlPanel=$('control-panel');
+const managementPanel=$('management-panel');
+const managementPanelTitle=$('management-panel-title');
+const managementPanelStatus=$('management-panel-status');
+const managementPanelContent=$('management-panel-content');
+let activeManagementTab=null;
+
+function closeManagementPanel(){
+  if(!managementPanel)return;
+  managementPanel.hidden=true;
+  activeManagementTab=null;
+}
+
+function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=false,buttonData={}){
+  const card=document.createElement('article');
+  card.className='management-panel-card';
+  const image=document.createElement('img');
+  image.src=iconPath;
+  image.alt='';
+  image.onerror=()=>{
+    if(iconPath.includes('unit_sprite')&&!image.dataset.fallback){
+      image.dataset.fallback='infantry';
+      image.src='/troops/unit_sprite/infantry.png?v=unit-sprites';
+    }
+  };
+  const text=document.createElement('div');
+  const heading=document.createElement('strong');
+  heading.textContent=title;
+  const description=document.createElement('p');
+  description.textContent=details;
+  text.append(heading,description);
+  const button=document.createElement('button');
+  button.type='button';
+  button.disabled=buttonDisabled;
+  button.textContent=buttonLabel;
+  Object.entries(buttonData).forEach(([key,value])=>button.dataset[key]=String(value));
+  card.append(image,text,button);
+  return card;
+}
+
+function openManagementPanel(tab){
+  if(!managementPanel||!sel||owner[sel]!==me)return;
+  activeManagementTab=tab;
+  managementPanel.hidden=false;
+  managementPanelContent.replaceChildren();
+  managementPanelStatus.textContent='';
+  if(tab==='recruit')renderManagementRecruitment();
+  else if(tab==='construction')renderManagementConstruction();
+  else if(tab==='military')renderManagementMilitary();
+  else closeManagementPanel();
+}
+
+function renderManagementRecruitment(){
+  managementPanelTitle.textContent='Recruit units';
+  managementPanelContent.replaceChildren();
+  managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(treasury.total(me))} · Available manpower: ${new Intl.NumberFormat().format(getAvailableManpower())}`;
+  const grid=document.createElement('div');
+  grid.className='management-panel-grid';
+  Object.entries(GROUND_UNITS).forEach(([unitId,definition])=>{
+    const cost=unitId==='infantry'?getInfantryRecruitmentCost(sel,definition.money):definition.money;
+    const manpowerCost=Math.max(0,Math.floor(definition.manpower||0));
+    const card=createManagementCard(
+      `/troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
+      `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`,
+      `Attack ${definition.attack} · Defence ${definition.defence} · Health ${definition.maxHealth} · Manpower ${new Intl.NumberFormat().format(manpowerCost)}`,
+      'Recruit',
+      treasury.total(me)<cost||getAvailableManpower()<manpowerCost,
+      {action:'management-recruit-unit',unitId}
+    );
+    grid.appendChild(card);
+  });
+  managementPanelContent.appendChild(grid);
+}
+
+function renderManagementConstruction(){
+  managementPanelTitle.textContent='Construction';
+  managementPanelContent.replaceChildren();
+  const construction=getConstructionData(sel);
+  managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(construction.treasury)}`;
+
+  const stateSection=document.createElement('section');
+  stateSection.className='management-construction-section';
+  const stateHeading=document.createElement('h3');
+  stateHeading.textContent='State buildings';
+  stateSection.appendChild(stateHeading);
+  const stateGrid=document.createElement('div');
+  stateGrid.className='management-panel-grid';
+  construction.stateOptions.forEach(option=>{
+    const icon=CONSTRUCTION_ICONS[option.id];
+    const card=createManagementCard(
+      icon?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
+      `${option.name} · €${window.ECONOMY.formatMoney(option.cost)}`,
+      `Level ${option.level}/${option.maxLevel}${option.queued?` · ${option.queued} scheduled`:''} · ${option.days} days`,
+      option.disabled?'Max level':'Build',
+      !construction.canBuild||option.disabled||construction.treasury<option.cost,
+      {action:'management-start-construction',buildingId:option.id,cityId:''}
+    );
+    stateGrid.appendChild(card);
+  });
+  stateSection.appendChild(stateGrid);
+  managementPanelContent.appendChild(stateSection);
+
+  const citySection=document.createElement('section');
+  citySection.className='management-construction-section';
+  const cityHeading=document.createElement('h3');
+  cityHeading.textContent='City buildings';
+  citySection.appendChild(cityHeading);
+  const cityActions=document.createElement('div');
+  cityActions.className='management-panel-actions';
+  construction.cities.forEach(city=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.action='management-select-city';
+    button.dataset.cityId=city.id;
+    button.textContent=`${city.name} · ${new Intl.NumberFormat().format(city.population)}${city.coastal?' · Coastal':''}`;
+    button.setAttribute('aria-pressed',String(city.selected));
+    cityActions.appendChild(button);
+  });
+  citySection.appendChild(cityActions);
+
+  const selectedCity=construction.cities.find(city=>city.selected);
+  if(selectedCity){
+    managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(construction.treasury)} · ${selectedCity.name} funds: €${window.ECONOMY.formatMoney(selectedCity.treasury)}`;
+    const cityGrid=document.createElement('div');
+    cityGrid.className='management-panel-grid';
+    selectedCity.options.forEach(option=>{
+      const icon=CONSTRUCTION_ICONS[option.id];
+      const coastalDisabled=option.coastalRequired&&!selectedCity.coastal;
+      const card=createManagementCard(
+        icon?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
+        `${option.name} · €${window.ECONOMY.formatMoney(option.cost)} · ${selectedCity.name}`,
+        coastalDisabled
+          ?`Coastal city required · ${option.days} days`
+          :`Level ${option.level}/${option.maxLevel}${option.queued?` · ${option.queued} scheduled`:''} · ${option.days} days`,
+        coastalDisabled?'Coastal only':option.disabled?'Max level':'Build',
+        !construction.canBuild||option.disabled||coastalDisabled||construction.treasury<option.cost,
+        {action:'management-start-construction',buildingId:option.id,cityId:selectedCity.id}
+      );
+      cityGrid.appendChild(card);
+    });
+    citySection.appendChild(cityGrid);
+  }else{
+    const hint=document.createElement('p');
+    hint.className='management-construction-hint';
+    hint.textContent='Select a city to view its buildings.';
+    citySection.appendChild(hint);
+  }
+  managementPanelContent.appendChild(citySection);
+}
+
+function renderManagementMilitary(){
+  managementPanelTitle.textContent='Military';
+  managementPanelContent.replaceChildren();
+  const troops=troopsByRegion.get(sel)||[];
+  const totalUnits=troops.reduce((total,troop)=>total+getTroopCount(troop),0);
+  const actions=document.createElement('div');
+  actions.className='management-panel-actions';
+  ['select-all','merge-selected','move-selected'].forEach(action=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.action=`management-${action}-units`;
+    button.textContent=action==='select-all'?'Select all units':action==='merge-selected'?'Merge selected':'Move selected';
+    button.disabled=action==='select-all'?totalUnits===0:selectedTroopIds.size===0||(action==='merge-selected'&&autoAdvanceEnabled);
+    actions.appendChild(button);
+  });
+  managementPanelContent.append(actions);
+  const grid=document.createElement('div');
+  grid.className='management-panel-grid';
+  troops.forEach(troop=>{
+    const definition=GROUND_UNITS[troop.type];
+    if(!definition)return;
+    const card=createManagementCard(
+      `/troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
+      `${definition.name} ×${getTroopCount(troop)}`,
+      `Health ${Math.ceil(getTroopHealth(troop))}/${Math.ceil(getTroopMaxHealth(troop))} · Attack ${definition.attack} · Defence ${definition.defence}`,
+      selectedTroopIds.has(troop.id)?'Selected':'Select',
+      false,
+      {action:'management-select-unit',unitId:troop.id}
+    );
+    grid.appendChild(card);
+  });
+  managementPanelContent.appendChild(grid);
+}
+
+$('management-panel-close').addEventListener('click',closeManagementPanel);
+managementPanel.addEventListener('click',event=>{
+  if(event.target===managementPanel)closeManagementPanel();
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!managementPanel.hidden)closeManagementPanel();
+});
+managementPanelContent.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-action]');
+  if(!button||!sel||owner[sel]!==me)return;
+  const action=button.dataset.action;
+  if(action==='management-recruit-unit'){
+    const unit=GROUND_UNITS[button.dataset.unitId];
+    if(!unit)return;
+    const cost=button.dataset.unitId==='infantry'?getInfantryRecruitmentCost(sel,unit.money):unit.money;
+    const manpowerCost=Math.max(0,Math.floor(unit.manpower||0));
+    if(treasury.total(me)<cost||getAvailableManpower()<manpowerCost){
+      managementPanelStatus.textContent='Not enough money or manpower.';
+      return;
+    }
+    treasury.spend(me,cost);
+    troopsByRegion.get(sel).push(createTroop(button.dataset.unitId));
+    managementPanelStatus.textContent=`${unit.name} recruited for €${window.ECONOMY.formatMoney(cost)}.`;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    renderManagementRecruitment();
+  }else if(action==='management-start-construction'){
+    closeManagementPanel();
+    startConstruction(sel,button.dataset.buildingId,button.dataset.cityId||null);
+  }else if(action==='management-select-city'){
+    select(sel,button.dataset.cityId);
+    renderManagementConstruction();
+  }else if(action==='management-select-unit'){
+    const troopId=Number(button.dataset.unitId);
+    selectedTroopIds.has(troopId)?selectedTroopIds.delete(troopId):selectedTroopIds.add(troopId);
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    renderManagementMilitary();
+  }else if(action==='management-select-all-units'){
+    selectedTroopIds.clear();
+    troopsByRegion.forEach((troops,regionId)=>{
+      if(owner[regionId]===me)troops.forEach(troop=>selectedTroopIds.add(troop.id));
+    });
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    renderManagementMilitary();
+  }else if(action==='management-move-selected-units'){
+    if(selectedTroopIds.size===0)return;
+    const first=[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).find(Boolean);
+    if(!first)return;
+    troopMoveSelection={unitId:first.troop.id,fromRegionId:first.regionId,selectedIds:[...selectedTroopIds]};
+    closeManagementPanel();
+    select(first.regionId);
+  }else if(action==='management-merge-selected-units'){
+    if(autoAdvanceEnabled)return;
+    const selected=[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).filter(Boolean);
+    const groups=new Map();
+    selected.forEach(entry=>{
+      if(!groups.has(entry.troop.type))groups.set(entry.troop.type,[]);
+      groups.get(entry.troop.type).push(entry);
+    });
+    groups.forEach(entries=>{
+      if(entries.length<2)return;
+      const primary=entries[0];
+      const definition=GROUND_UNITS[primary.troop.type];
+      if(!definition)return;
+      entries.forEach(entry=>cancelTroopMovement(entry.troop));
+      primary.troop.count=entries.reduce((sum,entry)=>sum+getTroopCount(entry.troop),0);
+      primary.troop.health=entries.reduce((sum,entry)=>sum+getTroopHealth(entry.troop),0);
+      primary.troop.maxHealth=definition.maxHealth*primary.troop.count;
+      entries.slice(1).forEach(entry=>{
+        const index=entry.troops.indexOf(entry.troop);
+        if(index>=0)entry.troops.splice(index,1);
+        selectedTroopIds.delete(entry.troop.id);
+      });
+    });
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    renderManagementMilitary();
+  }
+});
 
 function postEconomyState(){
   postTimeState();
@@ -344,6 +604,7 @@ function postControlState(){
     type:'control-state',
     playerId:me,
     playerName:nationName(me),
+    autoAdvanceEnabled,
     moneyBalance:treasury.total(me),
     heldCount:regionIdsByOwner.get(me).size,
     totalRegions:ids.length,
@@ -386,6 +647,10 @@ function postControlState(){
 }
 controlPanel.addEventListener('load',postControlState);
 window.addEventListener('message',event=>{
+  if(event.source===controlPanel.contentWindow&&event.data&&event.data.type==='management-panel-open'){
+    openManagementPanel(event.data.tab);
+    return;
+  }
   if(event.source===troopInterfaceFrame.contentWindow&&event.data&&event.data.type==='troop-interface-action'){
     const {action,regionId,unitId}=event.data;
     if(regionId!==activeTroopRegion||!regions.has(regionId)||owner[regionId]!==me){
@@ -415,12 +680,18 @@ window.addEventListener('message',event=>{
       return;
     }
     if(action==='set-frontline'){
-      const adjacentEnemy=[...neighborsByRegion.get(regionId)]
-        .map(id=>owner[id])
-        .find(ownerId=>ownerId!==me)||null;
-      const enemyId=adjacentEnemy;
+      const enemyId=typeof event.data.enemyId==='string'?event.data.enemyId:null;
       if(!enemyId){
-        console.error('Frontline requires an active war.');
+        console.error('Frontline requires a bordering nation.');
+        return;
+      }
+      const borderingNationIds=new Set(
+        [...neighborsByRegion.get(regionId)]
+          .map(neighborId=>owner[neighborId])
+          .filter(ownerId=>ownerId!==me&&isAtWarWith(ownerId))
+      );
+      if(!borderingNationIds.has(enemyId)){
+        console.error('Frontline requested a nation that does not border this state.');
         return;
       }
       const borderRegions=[...regionIdsByOwner.get(me)].filter(friendlyId=>{
@@ -432,22 +703,17 @@ window.addEventListener('message',event=>{
       }
       const sourceEntries=selectedTroopIds.size
         ?[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).filter(entry=>entry&&owner[entry.regionId]===me)
-        :[...troopsByRegion.entries()].flatMap(([sourceRegionId,sourceTroops])=>{
-          if(owner[sourceRegionId]!==me)return[];
-          return sourceTroops.map(troop=>({regionId:sourceRegionId,troops:sourceTroops,troop}));
-        });
+        :troopsByRegion.get(regionId).map(troop=>({
+          regionId,
+          troops:troopsByRegion.get(regionId),
+          troop
+        }));
       const unitsByBorderRegion=new Map(borderRegions.map(id=>[id,[]]));
       let borderIndex=0;
       sourceEntries.forEach(({troop})=>{
-        const count=getTroopCount(troop);
-        for(let unitIndex=0;unitIndex<count;unitIndex++){
-          const destinationId=borderRegions[borderIndex%borderRegions.length];
-          unitsByBorderRegion.get(destinationId).push({
-            type:troop.type,
-            health:Math.max(0,getTroopHealth(troop)/count)
-          });
-          borderIndex++;
-        }
+        const destinationId=borderRegions[borderIndex%borderRegions.length];
+        unitsByBorderRegion.get(destinationId).push(troop);
+        borderIndex++;
       });
       sourceEntries.forEach(({regionId:sourceRegionId,troop})=>{
         const sourceTroops=troopsByRegion.get(sourceRegionId);
@@ -457,19 +723,9 @@ window.addEventListener('message',event=>{
       });
       borderRegions.forEach(targetId=>{
         const units=unitsByBorderRegion.get(targetId);
-        const byType=new Map();
         units.forEach(unit=>{
-          if(!byType.has(unit.type))byType.set(unit.type,{count:0,health:0});
-          const group=byType.get(unit.type);
-          group.count++;
-          group.health+=unit.health;
-        });
-        byType.forEach((group,type)=>{
-          const split=createTroop(type,group.count);
-          split.health=Math.max(0,group.health);
-          split.maxHealth=GROUND_UNITS[type].maxHealth*group.count;
-          troopsByRegion.get(targetId).push(split);
-          frontlineAssignments.set(split.id,enemyId);
+          troopsByRegion.get(targetId).push(unit);
+          frontlineAssignments.set(unit.id,enemyId);
         });
       });
       frontlineEnabledEnemyId=enemyId;
@@ -510,6 +766,10 @@ window.addEventListener('message',event=>{
       }
       render({regionIds:[],updateBorders:false,updateLabels:false});
     }else if(action==='merge-units'){
+      if(autoAdvanceEnabled){
+        console.error('Troops cannot merge while Auto Advance is active.');
+        return;
+      }
       const sameType=troops.filter(unit=>unit.type===troop.type);
       if(sameType.length<2){
         console.error('Troop interface requested a merge without another matching unit.');
@@ -563,6 +823,10 @@ window.addEventListener('message',event=>{
     });
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='merge-selected-units'){
+    if(autoAdvanceEnabled){
+      console.error('Troops cannot merge while Auto Advance is active.');
+      return;
+    }
     const selected=[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).filter(Boolean);
     let merged=0;
     const groups=new Map();

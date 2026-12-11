@@ -11,6 +11,18 @@ const GROUND_UNITS = {
         sprite: "infantry.png",
         role: "Versatile and economical front-line infantry."
     },
+    paratrooper: {
+        name: "Paratrooper",
+        attack: 120,
+        defence: 165,
+        speed: 5,
+        maxHealth: 1400,
+        money: 300000,
+        upkeep: 3500,
+        manpower: 10000,
+        sprite: "paratrooper.png",
+        role: "Airborne infantry capable of rapid deployment behind enemy lines."
+    },
     motorized: {
         name: "Motorized Infantry",
         attack: 125,
@@ -20,7 +32,7 @@ const GROUND_UNITS = {
         money: 400000,
         upkeep: 4500,
         manpower: 10000,
-        sprite: "infantry.png",
+        sprite: "motorised.png",
         role: "Fast infantry suited to reinforcing distant fronts."
     },
     tank: {
@@ -32,7 +44,7 @@ const GROUND_UNITS = {
         money: 700000,
         upkeep: 10000,
         manpower: 5000,
-        sprite: "infantry.png",
+        sprite: "tank.png",
         role: "Armored breakthrough unit with high attack and defense."
     },
     artillery: {
@@ -44,7 +56,7 @@ const GROUND_UNITS = {
         money: 500000,
         upkeep: 6000,
         manpower: 5000,
-        sprite: "infantry.png",
+        sprite: "artillery.png",
         role: "Powerful but fragile fire support."
     },
     spa: {
@@ -56,7 +68,7 @@ const GROUND_UNITS = {
         money: 650000,
         upkeep: 8000,
         manpower: 6000,
-        sprite: "infantry.png",
+        sprite: "selfpropelledartillery.png",
         role: "Mobile artillery with better protection than towed guns."
     },
     aa: {
@@ -69,7 +81,7 @@ const GROUND_UNITS = {
         money: 350000,
         upkeep: 4000,
         manpower: 5000,
-        sprite: "infantry.png",
+        sprite: "antiair.png",
         role: "Specialist air defense with limited ground combat ability."
     }
 };

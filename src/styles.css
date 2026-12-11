@@ -649,6 +649,155 @@ select {
   background: var(--panel);
 }
 
+#management-panel[hidden] {
+  display: none;
+}
+
+#management-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 8, 12, .72);
+}
+
+#management-panel-card {
+  position: relative;
+  width: min(760px, calc(100vw - 36px));
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+#management-panel-close {
+  float: right;
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+
+#management-panel-title {
+  margin: 0 82px 8px 0;
+}
+
+#management-panel-status {
+  min-height: 20px;
+  margin: 0 0 10px;
+  color: #aeb8c2;
+}
+
+.management-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.management-panel-card {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .025);
+}
+
+.management-panel-card img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.management-panel-card strong,
+.management-panel-card p {
+  display: block;
+  margin: 0;
+}
+
+.management-panel-card p {
+  margin-top: 4px;
+  color: #aeb8c2;
+  font-size: 12px;
+}
+
+.management-panel-card button,
+.management-panel-actions button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--btn);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.management-panel-card button:disabled,
+.management-panel-actions button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.management-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.management-panel-actions button[aria-pressed="true"] {
+  border: 1px solid #f0ca83;
+  background: #3d4d61;
+}
+
+.management-construction-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+
+.management-construction-section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.management-construction-section h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.management-construction-hint {
+  margin: 8px 0 0;
+  color: #aeb8c2;
+}
+
+@media (max-width: 700px) {
+  .management-panel-grid {
+    grid-template-columns: 1fr;
+  }
+  .management-panel-card {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .management-panel-card button {
+    grid-column: 1 / -1;
+  }
+}
+
 #super-event[hidden] {
   display: none;
 }

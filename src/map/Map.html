@@ -5097,7 +5097,15 @@
 <div id="troop-interface" hidden>
   <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
     <button id="troop-interface-close" type="button">Close</button>
-    <iframe id="troop-interface-frame" src="../troops/troopinterface.html" title="Manage units in selected state"></iframe>
+    <iframe id="troop-interface-frame" src="../troops/troopinterface.html?v=unit-sprites" title="Manage units in selected state"></iframe>
+  </section>
+</div>
+<div id="management-panel" hidden>
+  <section id="management-panel-card" role="dialog" aria-modal="true" aria-labelledby="management-panel-title">
+    <button id="management-panel-close" type="button">Close</button>
+    <h2 id="management-panel-title">Management</h2>
+    <p id="management-panel-status" role="status" aria-live="polite"></p>
+    <div id="management-panel-content"></div>
   </section>
 </div>
 <div id="laws-overlay" hidden>
@@ -5139,7 +5147,7 @@
 <script src="country.js" defer></script>
 <script src="../Populaatio/population.js" defer></script>
 <script src="../formable_nations.js" defer></script>
-<script src="../troops/troops.js" defer></script>
+<script src="../troops/troops.js?v=unit-sprites" defer></script>
 <script src="../news/ru_event.js" defer></script>
 <script src="../news/de_event.js" defer></script>
 <script src="../modules/core.js?v=split-modules" defer></script>
