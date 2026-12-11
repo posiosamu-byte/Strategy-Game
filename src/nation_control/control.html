@@ -290,13 +290,6 @@
       gap: 8px;
       padding: 4px 0;
     }
-    #war-goal-regions label.selected {
-      margin: 2px -5px;
-      padding: 6px 5px;
-      border: 1px solid #f0ca83;
-      border-radius: 6px;
-      background: rgba(240, 202, 131, .12);
-    }
     .war-actions {
       display: flex;
       flex-wrap: wrap;
@@ -647,6 +640,13 @@
         const description = document.createElement('div');
         const title = document.createElement('strong');
         title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`;
+        if (unitId === 'infantry' && cost < definition.money) {
+          title.textContent = `${definition.name} · `;
+          const original = document.createElement('s');
+          original.textContent = `€${window.ECONOMY.formatMoney(definition.money)}`;
+          original.title = 'Original price';
+          title.append(original, document.createTextNode(` €${window.ECONOMY.formatMoney(cost)}`));
+        }
         description.append(
           title,
           document.createTextNode(` · Attack ${definition.attack} · Defence ${definition.defence}`)
@@ -828,7 +828,6 @@
         const checked = warGoalDraft.annexFully
           || warGoalDraft.regionIds.has(region.id);
         checkbox.checked = checked;
-        label.classList.toggle('selected', checked);
         checkbox.addEventListener('change', () => {
           if (!warGoalDraft || warGoalDraft.nationId !== selected.ownerId) return;
           if (checkbox.checked) {
@@ -839,7 +838,6 @@
             warGoalDraft.regionIds.delete(region.id);
             warGoalDraft.annexFully = false;
           }
-          label.classList.toggle('selected', checkbox.checked);
           if (!warGoalDraft.annexFully) annexFully.checked = false;
         });
         label.append(checkbox, document.createTextNode(region.name));
@@ -854,7 +852,6 @@
           warGoalDraft.regionIds.clear();
           warGoalRegions.querySelectorAll('input[type="checkbox"]').forEach(input => {
             input.checked = false;
-            input.closest('label').classList.remove('selected');
           });
         }
       };
@@ -935,7 +932,7 @@
         recruitingStateId = latestState.selected.id;
         recruitPanel.hidden = false;
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
-          recruitFrame.src = `../troops/recruit.html?v=unit-sprites&ui=military&state=${encodeURIComponent(recruitingStateId)}`;
+          recruitFrame.src = `../troops/recruit.html?v=unit-sprites&ui=military&prices=discount&state=${encodeURIComponent(recruitingStateId)}`;
         }
         sendRecruitmentState();
         return;

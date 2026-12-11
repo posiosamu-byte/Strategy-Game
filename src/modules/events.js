@@ -173,7 +173,7 @@ function renderManagementRecruitment(){
   managementPanelTitle.textContent='Recruit units';
   const queue=getRegionRecruitmentQueue(sel);
   const renderKey=JSON.stringify([
-    sel,treasury.total(me),getAvailableManpower(),queue,
+    sel,treasury.total(me),getAvailableManpower(),getInfantryRecruitmentCost(sel),queue,
     hasCityBuilding(sel,'airport'),hasCityBuilding(sel,'port'),regionBuildings.get(sel).port
   ]);
   if(renderKey===managementRecruitmentRenderKey)return;
@@ -212,6 +212,14 @@ function renderManagementRecruitment(){
       treasury.total(me)<cost||getAvailableManpower()<manpowerCost,
       {action:'management-recruit-unit',unitId}
     );
+    if(unitId==='infantry'&&cost<definition.money){
+      const heading=card.querySelector('strong');
+      heading.textContent=`${definition.name} · `;
+      const original=document.createElement('s');
+      original.textContent=`€${window.ECONOMY.formatMoney(definition.money)}`;
+      original.title='Original price';
+      heading.append(original,document.createTextNode(` €${window.ECONOMY.formatMoney(cost)}`));
+    }
     grid.appendChild(card);
   });
   managementPanelContent.appendChild(grid);
@@ -248,6 +256,16 @@ function renderManagementRecruitment(){
   });
 }
 
+function constructionOptionDetails(option,coastalDisabled=false){
+  const availability=coastalDisabled
+    ?'Coastal city required'
+    :`Level ${option.level}/${option.maxLevel}${option.queued?` · ${option.queued} scheduled`:''}`;
+  const benefit=option.monthlyIncome>0
+    ?`Base +€${window.ECONOMY.formatMoney(option.monthlyIncome)}/month per level`
+    :`No direct income · ${option.effect}`;
+  return `${availability} · ${option.days} days · ${benefit}`;
+}
+
 function renderManagementConstruction(){
   managementPanelTitle.textContent='Construction';
   managementPanelContent.replaceChildren();
@@ -259,6 +277,10 @@ function renderManagementConstruction(){
   const stateHeading=document.createElement('h3');
   stateHeading.textContent='State buildings';
   stateSection.appendChild(stateHeading);
+  const incomeHint=document.createElement('p');
+  incomeHint.className='management-construction-hint';
+  incomeHint.textContent='Base income per level; development and conscription affect the actual payout.';
+  stateSection.appendChild(incomeHint);
   const stateGrid=document.createElement('div');
   stateGrid.className='management-panel-grid';
   construction.stateOptions.forEach(option=>{
@@ -266,7 +288,7 @@ function renderManagementConstruction(){
     const card=createManagementCard(
       icon?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
       `${option.name} · €${window.ECONOMY.formatMoney(option.cost)}`,
-      `Level ${option.level}/${option.maxLevel}${option.queued?` · ${option.queued} scheduled`:''} · ${option.days} days`,
+      constructionOptionDetails(option),
       option.disabled?'Max level':'Build',
       !construction.canBuild||option.disabled||construction.treasury<option.cost,
       {action:'management-start-construction',buildingId:option.id,cityId:''}
@@ -305,9 +327,7 @@ function renderManagementConstruction(){
       const card=createManagementCard(
         icon?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
         `${option.name} · €${window.ECONOMY.formatMoney(option.cost)} · ${selectedCity.name}`,
-        coastalDisabled
-          ?`Coastal city required · ${option.days} days`
-          :`Level ${option.level}/${option.maxLevel}${option.queued?` · ${option.queued} scheduled`:''} · ${option.days} days`,
+        constructionOptionDetails(option,coastalDisabled),
         coastalDisabled?'Coastal only':option.disabled?'Max level':'Build',
         !construction.canBuild||option.disabled||coastalDisabled||construction.treasury<option.cost,
         {action:'management-start-construction',buildingId:option.id,cityId:selectedCity.id}
@@ -653,9 +673,11 @@ function postTimeState(){
   const nation=N[me];
   const {income,upkeep,netIncome}=calculateMonthlyEconomy();
   const moneyBalance=treasury.total(me);
+  const availableManpower=Math.floor(getAvailableManpower());
   if(!Number.isFinite(nation.population)||!Number.isFinite(nation.populationChangePercent)
-    ||!Number.isSafeInteger(moneyBalance)||moneyBalance<0){
-    throw new Error(`Population or treasury data is unavailable for controlled nation "${me}".`);
+    ||!Number.isSafeInteger(moneyBalance)||moneyBalance<0
+    ||!Number.isSafeInteger(availableManpower)||availableManpower<0){
+    throw new Error(`Population, treasury or manpower data is unavailable for controlled nation "${me}".`);
   }
   timeGui.contentWindow.postMessage({
     type:'time-state',
@@ -663,7 +685,8 @@ function postTimeState(){
     money:moneyBalance,
     income,upkeep,netIncome,
     population:nation.population,
-    populationChangePercent:nation.populationChangePercent
+    populationChangePercent:nation.populationChangePercent,
+    availableManpower
   },'*');
 }
 timeGui.addEventListener('load',postTimeState);
