@@ -179,6 +179,10 @@ test('all unit types share the state queue while different states recruit indepe
   assert.equal(vm.runInContext("getRegionRecruitmentQueue('a')[0].waitingForFacility",ctx),true);
   assert.equal(vm.runInContext("ships[0].baseCityId",ctx),'region:b');
   assert.equal(vm.runInContext("calculateTroopUpkeep('player')",ctx),7);
+  vm.runInContext("ships[0].cargo.push({type:'infantry',count:2})",ctx);
+  assert.equal(vm.runInContext("calculateTroopUpkeep('player')",ctx),11);
+  assert.equal(vm.runInContext("calculateManpowerUsed()",ctx),350);
+  vm.runInContext("ships[0].cargo=[]",ctx);
   vm.runInContext("cityBuildings.get('city').airport=1; advanceTroopRecruitment()",ctx);
   assert.equal(vm.runInContext('aircraft.length',ctx),1);
   assert.equal(vm.runInContext("getRegionRecruitmentQueue('a')[0].remainingDays",ctx),30);

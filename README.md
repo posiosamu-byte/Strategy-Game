@@ -68,7 +68,7 @@ capturing nation. If surrounded, they fight until destroyed. Peace-deal
 territory transfers move surviving troops to remaining friendly states; troops
 with no territory left after full annexation are removed.
 Ground marches and land attacks take three times their former travel time.
-Port-to-port ground transfers take two days; airport transfers still take one.
+Crossing water or flying ground troops requires a transport ship or aircraft.
 Ships travel at half their former speed.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
@@ -83,7 +83,7 @@ exact amount. These values are game-balancing estimates, not real fiscal data.
 Build a port in a coastal city or under State construction in a coastal state,
 even if it has no cities. Place state ports near the coast; ships based there
 must rebase before the port can be moved. Select that state and open Recruit to
-buy ships. Each ship costs money and crew manpower and has monthly upkeep. The six
+buy ships. Each ship costs money and crew manpower and has monthly upkeep. The
 ship types and their prices are balancing estimates. Click a ship marker, then
 click water within its base range to move. The entire route must stay within
 range; press Escape to cancel selection. Ships move as game days pass. In
@@ -94,12 +94,20 @@ Routes avoid mapped land, but very narrow straits may not be navigable at the
 current routing resolution. During a war, select a ship and click an enemy
 coastal state with troops to send it to reachable water and bombard those
 troops daily. Bombardment stops when the troops are destroyed, ownership changes,
-peace is made, or the ship receives another order. Ships cannot capture land;
-bombarding ships do not receive return fire from ground troops, and there is no
+peace is made, or the ship receives another order. Bombarding ships do not
+receive return fire from ground troops, and there is no
 enemy naval AI. Deployed destroyers and cruisers automatically fire missiles at
 the nearest hostile airborne aircraft within 120 map units, even while moving
 or bombarding. They use the same reload and missile travel rules as anti-air
 troops; docked ships cannot fire. Select one to show its anti-air range.
+
+Recruit a transport ship at a port to carry up to three ground units. Position
+it beside a controlled coast, select that state, and load stationary troops
+using the ship's Military card. Select the ship and click a controlled or
+wartime enemy coastal state to sail there and automatically land its cargo.
+Enemy landings use ground combat. Cargo retains its health and continues to
+cost manpower and upkeep; it is lost if the ship is destroyed. Routes remain
+limited by the ship's base range.
 
 ## Aircraft
 
@@ -110,7 +118,7 @@ controlled airport and use **Return / rebase** or **Deploy**. Aircraft and their
 crew continue to cost upkeep and manpower while grounded. Losing or selling an
 airport releases grounded aircraft and cancels returns to it.
 
-Transport aircraft can load up to five stationary ground units from their base
+Transport aircraft can load up to three stationary paratroopers from their base
 airport's state. With the aircraft stationary at its base, use its Military
 card to select a unit and quantity and press **Load troops**.
 Use **Drop troops** on controlled land or land

@@ -85,7 +85,7 @@
     const path=typeof target==='string'?[sourceId,target]:target.path;
     if(path.length<2)return false;
     cancelTroopMovement(troop);
-    const {hopDays,totalDays}=getTroopTravelSchedule(troop,path,false);
+    const {hopDays,totalDays}=getTroopTravelSchedule(troop,path);
     const movement={
       fromRegionId:sourceId,
       destinationId,

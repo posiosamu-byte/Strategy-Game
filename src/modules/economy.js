@@ -20,7 +20,11 @@ function calculateManpowerUsed(){
     used+=AIR_UNITS[unit.type].manpower;
     (unit.cargo||[]).forEach(troop=>{used+=GROUND_UNITS[troop.type].manpower*getTroopCount(troop);});
   });
-  ships.forEach(unit=>{if(unit.ownerId===me)used+=NAVAL_ASSETS[unit.type].manpower;});
+  ships.forEach(unit=>{
+    if(unit.ownerId!==me)return;
+    used+=NAVAL_ASSETS[unit.type].manpower;
+    (unit.cargo||[]).forEach(troop=>{used+=GROUND_UNITS[troop.type].manpower*getTroopCount(troop);});
+  });
   return used;
 }
 function getAvailableManpower(){
@@ -87,7 +91,11 @@ function calculateTroopUpkeep(nationId){
     upkeep+=AIR_UNITS[unit.type].upkeep;
     (unit.cargo||[]).forEach(troop=>{upkeep+=GROUND_UNITS[troop.type].upkeep*getTroopCount(troop);});
   });
-  ships.forEach(unit=>{if(unit.ownerId===nationId)upkeep+=NAVAL_ASSETS[unit.type].upkeep;});
+  ships.forEach(unit=>{
+    if(unit.ownerId!==nationId)return;
+    upkeep+=NAVAL_ASSETS[unit.type].upkeep;
+    (unit.cargo||[]).forEach(troop=>{upkeep+=GROUND_UNITS[troop.type].upkeep*getTroopCount(troop);});
+  });
   return Math.max(0,upkeep);
 }
 
@@ -213,7 +221,7 @@ function advanceTroopRecruitment(){
         if(category==='aircraft')aircraft.push({id:nextAircraftId++,...unit,
           health:AIR_UNITS[project.unitId].AirMaxHealth,target:null,attack:null,returnCityId:null,grounded:false,cargo:[]});
         else ships.push({id:nextShipId++,...unit,health:NAVAL_ASSETS[project.unitId].maxHealth,
-          route:[],dockedPortId:null,returningPortId:null,attackRegionId:null,attackOwnerId:null});
+          route:[],dockedPortId:null,returningPortId:null,attackRegionId:null,attackOwnerId:null,cargo:[],landingRegionId:null});
       }
       if(category==='ground'&&project.nationId!==me&&window.AI_MILITARY&&typeof window.AI_MILITARY.redistributeNation==='function'){
         window.AI_MILITARY.redistributeNation(project.nationId);
@@ -325,16 +333,6 @@ function getHospitalDeathReductions(){
 }
 function hasCityBuilding(regionId,buildingId){
   return citiesByRegion.get(regionId).some(city=>cityBuildings.get(city.id)[buildingId]>0);
-}
-function getTransportLinkType(sourceId,destinationId){
-  if(sourceId===destinationId)return null;
-  const hasPort=id=>regionBuildings.get(id).port>0||hasCityBuilding(id,'port');
-  if(hasCityBuilding(sourceId,'airport')&&hasCityBuilding(destinationId,'airport'))return 'air';
-  if(hasPort(sourceId)&&hasPort(destinationId))return 'sea';
-  return null;
-}
-function hasTransportLink(sourceId,destinationId){
-  return getTransportLinkType(sourceId,destinationId)!==null;
 }
 function getConstructionOption(regionId,buildingId,cityId=null){
   const definition=CONSTRUCTION_TYPES[buildingId];

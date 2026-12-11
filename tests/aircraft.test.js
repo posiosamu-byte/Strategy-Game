@@ -107,14 +107,14 @@ test('range, movement, recall, rebasing and airport loss preserve aircraft owner
   assert.equal(run(ctx, 'aircraft[0].target'), null);
 });
 
-test('loading splits real stacks, keeps health and upkeep, and enforces the five-unit capacity', () => {
+test('loading splits paratrooper stacks, keeps health and upkeep, and enforces the three-unit capacity', () => {
   const ctx = game();
-  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('infantry',6)); troopsByRegion.get('home')[0].health=3600");
+  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('paratrooper',6)); troopsByRegion.get('home')[0].health=3600");
   const before = run(ctx, "({used:calculateManpowerUsed(),upkeep:calculateTroopUpkeep('player')})");
-  assert.equal(run(ctx, "loadAircraftTroops(aircraft[0],'base',1,5).success"), true);
-  assert.equal(run(ctx, "aircraft[0].cargo[0].health"), 3000);
-  assert.equal(run(ctx, "troopsByRegion.get('home')[0].health"), 600);
-  assert.equal(run(ctx, "aircraft[0].cargo[0].count"), 5);
+  assert.equal(run(ctx, "loadAircraftTroops(aircraft[0],'base',1,3).success"), true);
+  assert.equal(run(ctx, "aircraft[0].cargo[0].health"), 1800);
+  assert.equal(run(ctx, "troopsByRegion.get('home')[0].health"), 1800);
+  assert.equal(run(ctx, "aircraft[0].cargo[0].count"), 3);
   assert.equal(run(ctx, "calculateManpowerUsed()"), before.used);
   assert.equal(run(ctx, "calculateTroopUpkeep('player')"), before.upkeep);
   assert.equal(run(ctx, "loadAircraftTroops(aircraft[0],'base',1,1).success"), false);
@@ -124,7 +124,7 @@ test('loading splits real stacks, keeps health and upkeep, and enforces the five
 
 test('drops reject water and neutral land while preserving cargo, and deploy on friendly land', () => {
   const ctx = game();
-  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('infantry',2)); loadAircraftTroops(aircraft[0],'base',1,2)");
+  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('paratrooper',2)); loadAircraftTroops(aircraft[0],'base',1,2)");
   run(ctx, 'aircraft[0].x=200');
   assert.equal(run(ctx, 'dropAircraftTroops(aircraft[0]).success'), false);
   run(ctx, 'aircraft[0].x=70');
@@ -139,7 +139,7 @@ test('drops reject water and neutral land while preserving cargo, and deploy on 
 
 test('wartime drops participate in ground battles and capture without duplicating troops', () => {
   const ctx = game();
-  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('infantry',2)); loadAircraftTroops(aircraft[0],'base',1,2); aircraft[0].x=90");
+  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('paratrooper',2)); loadAircraftTroops(aircraft[0],'base',1,2); aircraft[0].x=90");
   assert.equal(run(ctx, 'dropAircraftTroops(aircraft[0]).success'), false);
   run(ctx, "wars.add('enemy'); troopsByRegion.get('enemy').push(createTroop('infantry',1))");
   assert.equal(run(ctx, 'dropAircraftTroops(aircraft[0]).success'), true);
@@ -155,14 +155,14 @@ test('wartime drops participate in ground battles and capture without duplicatin
 
 test('airborne landings in empty enemy states must defeat a defender before capturing', () => {
   const ctx = game();
-  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('infantry',2)); loadAircraftTroops(aircraft[0],'base',1,2); aircraft[0].x=90; wars.add('enemy')");
+  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('paratrooper',2)); loadAircraftTroops(aircraft[0],'base',1,2); aircraft[0].x=90; wars.add('enemy')");
   assert.equal(run(ctx, 'dropAircraftTroops(aircraft[0]).success'), true);
   assert.equal(run(ctx, "troopsByRegion.get('enemy').length"), 1);
   assert.equal(run(ctx, 'owner.enemy'), 'enemy');
   run(ctx, 'processTroopMovements()');
   assert.equal(run(ctx, 'owner.enemy'), 'enemy');
   assert.equal(run(ctx, "troopsByRegion.get('enemy')[0].health<1200"), true);
-  assert.equal(run(ctx, "troopsByRegion.get('home')[0].health<2400"), true);
+  assert.equal(run(ctx, "troopsByRegion.get('home')[0].health<2800"), true);
   run(ctx, "for(let day=0;day<1000&&owner.enemy!=='player'&&troopMovements.size;day++)processTroopMovements()");
   assert.equal(run(ctx, 'owner.enemy'), 'player');
   assert.equal(run(ctx, "troopsByRegion.get('enemy').length"), 1);
@@ -171,7 +171,7 @@ test('airborne landings in empty enemy states must defeat a defender before capt
 
 test('airborne attacks relocate if their staging state is lost and stop after peace', () => {
   const ctx = game();
-  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('infantry')); loadAircraftTroops(aircraft[0],'base',1,1); aircraft[0].x=90; wars.add('enemy'); dropAircraftTroops(aircraft[0]); setRegionOwner('home','enemy')");
+  run(ctx, "recruitAircraft('home','Transport','base'); troopsByRegion.get('home').push(createTroop('paratrooper')); loadAircraftTroops(aircraft[0],'base',1,1); aircraft[0].x=90; wars.add('enemy'); dropAircraftTroops(aircraft[0]); setRegionOwner('home','enemy')");
   assert.equal(run(ctx, "troopsByRegion.get('friendly')[0].movement.fromRegionId"), 'friendly');
   assert.equal(run(ctx, "troopsByRegion.get('home').length"), 0);
   run(ctx, "wars.clear(); processTroopMovements()");

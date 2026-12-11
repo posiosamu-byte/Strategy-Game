@@ -29,11 +29,12 @@ function createGame(){
       Stealth_Fighter:airDefinitions.Stealth_Fighter,
       Fighter:{name:'Fighter',AirAttack:100,attack:30,AirDefence:100,AirMaxHealth:500,money:800,speed:10,range:100,manpower:10},
       GroundAttack:{name:'Ground attack',attack:100,AirDefence:50,AirMaxHealth:400,speed:10,range:100,manpower:10},
-      Transport:{name:'Transport',capacity:5,AirDefence:20,AirMaxHealth:300,speed:10,range:100,manpower:10}
+      Transport:{...airDefinitions.Transport,AirDefence:20,AirMaxHealth:300,speed:10,range:100,manpower:10}
     };
     const NAVAL_ASSETS={...navalDefinitions,ship:{name:'Ship',attack:50,defence:20,maxHealth:200,speed:5,range:100,manpower:20}};
     const GROUND_UNITS={infantry:{name:'Infantry',manpower:100,maxHealth:100},
-      aa:{name:'Anti-air',manpower:100,maxHealth:100,airAttack:100,airRange:120}};
+      aa:{name:'Anti-air',manpower:100,maxHealth:100,airAttack:100,airRange:120},
+      paratrooper:{name:'Paratrooper',manpower:100,maxHealth:100}};
     const troop={id:10,type:'infantry',count:3,health:300,maxHealth:300};
     const enemyTroop={id:11,type:'infantry',count:1,health:100,maxHealth:100};
     const troopsByRegion=new Map([['a',[troop]],['b',[enemyTroop]]]);
@@ -383,19 +384,104 @@ test('returning aircraft can deploy and a lost airport cancels its return',()=>{
   assert.equal(vm.runInContext('attacker.returnCityId',ctx),null);
 });
 
-test('transports split stationary ground stacks without duplicating health',()=>{
+test('transport aircraft carry only three paratroopers and preserve stack health',()=>{
   const ctx=createGame();
-  vm.runInContext("attacker.type='Transport'; troop.type='aa'; troop.missileCooldown=4",ctx);
+  vm.runInContext("attacker.type='Transport'; troop.missileCooldown=4",ctx);
+  assert.equal(vm.runInContext('loadSupportCargo(attacker,10,1).success',ctx),false);
+  vm.runInContext("troop.type='paratrooper'; troop.count=4; troop.health=400; troop.maxHealth=400",ctx);
+  assert.equal(vm.runInContext('loadSupportCargo(attacker,10,4).success',ctx),false);
   assert.equal(vm.runInContext('loadSupportCargo(attacker,10,2).success',ctx),true);
-  assert.equal(vm.runInContext('troop.count',ctx),1);
-  assert.equal(vm.runInContext('troop.health',ctx),100);
+  assert.equal(vm.runInContext('troop.count',ctx),2);
+  assert.equal(vm.runInContext('troop.health',ctx),200);
   assert.equal(vm.runInContext('attacker.cargo[0].health',ctx),200);
   assert.equal(vm.runInContext('attacker.cargo[0].missileCooldown',ctx),4);
-  assert.equal(vm.runInContext('loadSupportCargo(attacker,10,4).success',ctx),false);
+  assert.equal(vm.runInContext('loadSupportCargo(attacker,10,2).success',ctx),false);
+  assert.equal(vm.runInContext('loadSupportCargo(attacker,10,1).success',ctx),true);
   vm.runInContext("regions.set('a',{isPointInFill:()=>true})",ctx);
   assert.equal(vm.runInContext('dropSupportCargo(attacker).success',ctx),true);
-  assert.equal(vm.runInContext("troopsByRegion.get('a').reduce((sum,unit)=>sum+unit.count,0)",ctx),3);
+  assert.equal(vm.runInContext("troopsByRegion.get('a').reduce((sum,unit)=>sum+unit.count,0)",ctx),4);
   assert.equal(vm.runInContext('attacker.cargo.length',ctx),0);
+});
+
+test('transport ships load at a friendly coast and land troops after sailing',()=>{
+  const ctx=createGame();
+  vm.runInContext(`
+    const getCoastalBoundaryPoints=id=>id==='a'?[{x:0,y:0}]:[{x:30,y:0}];
+    supportPortLaunch=(id,point)=>point;
+    isSupportWater=()=>true;
+    ships.push({id:3,ownerId:'player',type:'Transport',baseCityId:'home',homeRegionId:'a',
+      x:0,y:0,route:[],health:6000,dockedPortId:null,cargo:[]});
+    owner.b='player';regionIdsByOwner.get('player').add('b');
+    troopsByRegion.set('b',[]);troop.count=4;troop.health=400;troop.maxHealth=400;
+  `,ctx);
+  assert.equal(vm.runInContext("loadSupportCargo(ships[0],10,4,'ship').success",ctx),false);
+  assert.equal(vm.runInContext("loadSupportCargo(ships[0],10,3,'ship').success",ctx),true);
+  assert.equal(vm.runInContext("loadSupportCargo(ships[0],10,1,'ship').success",ctx),false);
+  vm.runInContext(`
+    selectedShipIds.add(3);supportOrdersActive=true;
+    const destination={id:'b'};
+    orderSelectedSupport({closest:selector=>selector==='.r'?destination:null},{x:30,y:0});
+  `,ctx);
+  assert.equal(vm.runInContext("ships[0].landingRegionId",ctx),'b');
+  vm.runInContext('for(let i=0;i<7;i++)processSupportUnits()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('b').length",ctx),0);
+  assert.equal(vm.runInContext('ships[0].cargo[0].count',ctx),3);
+  vm.runInContext('processSupportUnits()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('b')[0].count",ctx),3);
+  assert.equal(vm.runInContext("troopsByRegion.get('a')[0].health",ctx),100);
+  assert.equal(vm.runInContext('ships[0].cargo.length',ctx),0);
+});
+
+test('transport ships reject distant or moving loads and neutral landings',()=>{
+  const ctx=createGame();
+  vm.runInContext(`
+    const getCoastalBoundaryPoints=id=>id==='a'?[{x:0,y:0}]:[{x:30,y:0}];
+    ships.push({id:3,ownerId:'player',type:'Transport',baseCityId:'home',homeRegionId:'a',
+      x:20,y:0,route:[],health:6000,dockedPortId:null,cargo:[]});
+  `,ctx);
+  assert.equal(vm.runInContext("loadSupportCargo(ships[0],10,1,'ship').success",ctx),false);
+  vm.runInContext("ships[0].x=0;ships[0].route=[{x:1,y:0}]",ctx);
+  assert.equal(vm.runInContext("loadSupportCargo(ships[0],10,1,'ship').success",ctx),false);
+  vm.runInContext("ships[0].route=[];loadSupportCargo(ships[0],10,1,'ship');activeWars.clear()",ctx);
+  assert.equal(vm.runInContext("orderSupportLanding(ships[0],'b').success",ctx),false);
+  assert.equal(vm.runInContext("ships[0].cargo.length",ctx),1);
+});
+
+test('destroying a transport ship records its embarked troops as casualties',()=>{
+  const ctx=createGame();
+  vm.runInContext(`
+    const getCoastalBoundaryPoints=()=>[{x:0,y:0}];
+    ships.push({id:3,ownerId:'player',type:'Transport',baseCityId:'home',homeRegionId:'a',
+      x:0,y:0,route:[],health:1,dockedPortId:null,cargo:[]});
+    loadSupportCargo(ships[0],10,3,'ship');
+    supportMissiles.push({x:0,y:0,power:1000,attack:{kind:'ship',id:3,ownerId:'player',attacker:'enemy'}});
+    processSupportMissiles();
+  `,ctx);
+  assert.equal(vm.runInContext('ships.length',ctx),0);
+  assert.equal(vm.runInContext("warCasualties.get('player')",ctx),450);
+  assert.equal(vm.runInContext("troopsByRegion.get('a').length",ctx),0);
+});
+
+test('ship landings start combat and retain cargo if peace interrupts the voyage',()=>{
+  for(const peace of [false,true]){
+    const ctx=createGame();
+    vm.runInContext(`
+      const getCoastalBoundaryPoints=id=>id==='a'?[{x:0,y:0}]:[{x:30,y:0}];
+      supportPortLaunch=(id,point)=>point;isSupportWater=()=>true;
+      ships.push({id:3,ownerId:'player',type:'Transport',baseCityId:'home',homeRegionId:'a',
+        x:0,y:0,route:[],health:6000,dockedPortId:null,cargo:[]});
+      loadSupportCargo(ships[0],10,3,'ship');
+      orderSupportLanding(ships[0],'b');
+      ${peace?'activeWars.clear();':''}
+      for(let i=0;i<8;i++)processSupportUnits();
+    `,ctx);
+    assert.equal(vm.runInContext('ships[0].cargo.length',ctx),peace?1:0);
+    assert.equal(vm.runInContext('troopMovements.size',ctx),peace?0:1);
+    if(!peace){
+      assert.equal(vm.runInContext("[...troopMovements.values()][0].destinationId",ctx),'b');
+      assert.equal(vm.runInContext("[...troopMovements.values()][0].attackerOwner",ctx),'player');
+    }
+  }
 });
 
 test('missile animation progress follows the game clock and pauses with it',()=>{

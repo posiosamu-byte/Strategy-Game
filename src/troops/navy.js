@@ -1,4 +1,12 @@
 const NAVAL_ASSETS = {
+    Transport: {
+        name: "Transport Ship",
+        attack: 0,
+        defence: 100,
+        speed: 4,
+        maxHealth: 6000,
+        money: 400000, upkeep: 8000, manpower: 150, range: 500, capacity: 3
+    },
     Destroyer: {
         name: "Destroyer",
         sprite: "destrpyer (1).png",

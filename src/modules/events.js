@@ -341,9 +341,9 @@ function renderManagementMilitary(){
     troops.map(({regionId,troop})=>[
       regionId,troop.id,troop.type,getTroopCount(troop),
       Math.ceil(getTroopHealth(troop)),Math.ceil(getTroopMaxHealth(troop)),
-      selectedTroopIds.has(troop.id)
+      selectedTroopIds.has(troop.id),Boolean(troop.movement)
     ]),
-    borderingNationIds,autoAdvanceEnabled,managementFrontlineOptionsOpen,
+    sel,borderingNationIds,autoAdvanceEnabled,managementFrontlineOptionsOpen,
     ownedAircraft,ownedShips,[...selectedAircraftIds],[...selectedShipIds]
   ]);
   if(renderKey===managementMilitaryRenderKey)return;
@@ -450,15 +450,18 @@ function renderManagementMilitary(){
         baseButton.textContent=unit.grounded||unit.dockedPortId?'Deploy':'Return / rebase';
         baseButton.disabled=!availableBases.length;
         controls.appendChild(baseButton);
-        if(category==='aircraft'&&definitions[unit.type].capacity){
+        if(definitions[unit.type].capacity){
           const cargo=document.createElement('p');
-          const count=unit.cargo.reduce((sum,troop)=>sum+getTroopCount(troop),0);
-          cargo.textContent=`Cargo: ${count}/${definitions[unit.type].capacity} units`;
+          const count=(unit.cargo||[]).reduce((sum,troop)=>sum+getTroopCount(troop),0);
+          cargo.textContent=`Cargo: ${count}/${definitions[unit.type].capacity} units${category==='ship'?` · Load from ${R[sel].name}`:' · Paratroopers only'}`;
           controls.appendChild(cargo);
           const troopSelect=document.createElement('select');
           troopSelect.dataset.role='support-cargo';
           troopSelect.setAttribute('aria-label',`Troops to load into ${definitions[unit.type].name} #${unit.id}`);
-          (troopsByRegion.get(unit.homeRegionId)||[]).filter(troop=>!troop.movement).forEach(troop=>{
+          const cargoRegion=category==='aircraft'?supportBase(unit)?.regionId:sel;
+          (troopsByRegion.get(cargoRegion)||[]).filter(troop=>
+            !troop.movement&&(category==='ship'||troop.type==='paratrooper')
+          ).forEach(troop=>{
             const option=document.createElement('option');
             option.value=String(troop.id);option.textContent=`${GROUND_UNITS[troop.type].name} ×${getTroopCount(troop)}`;
             troopSelect.appendChild(option);
@@ -468,10 +471,10 @@ function renderManagementMilitary(){
           amount.type='number';amount.min='1';amount.max=String(definitions[unit.type].capacity-count);
           amount.value='1';amount.dataset.role='support-cargo-amount';amount.setAttribute('aria-label','Number of units to load');
           controls.appendChild(amount);
-          ['load','drop'].forEach(operation=>{
+          (category==='aircraft'?['load','drop']:['load']).forEach(operation=>{
             const button=document.createElement('button');
             button.type='button';button.dataset.action='management-support-cargo';
-            button.dataset.unitId=String(unit.id);button.dataset.operation=operation;
+            button.dataset.category=category;button.dataset.unitId=String(unit.id);button.dataset.operation=operation;
             button.textContent=operation==='load'?'Load troops':'Drop troops';
             button.disabled=operation==='load'?!troopSelect.children.length||count>=definitions[unit.type].capacity:!count;
             controls.appendChild(button);
@@ -485,7 +488,7 @@ function renderManagementMilitary(){
     managementPanelContent.appendChild(section);
   });
   const supportNotice=document.createElement('p');
-  supportNotice.textContent='Select aircraft or ships, close this panel, then click a destination or enemy target on the map. Merge and frontline orders apply to ground units only.';
+  supportNotice.textContent='Select aircraft or ships, close this panel, then click a destination or enemy target. Loaded transport ships land troops when ordered to a coast. Merge and frontline orders apply to ground units only.';
   managementPanelContent.appendChild(supportNotice);
 }
 
@@ -554,7 +557,7 @@ managementPanelContent.addEventListener('click',event=>{
     supportOrdersActive=getSelectedSupportUnits().length>0;
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='management-support-base'||action==='management-support-cargo'){
-    const category=action==='management-support-cargo'?'aircraft':button.dataset.category;
+    const category=button.dataset.category;
     const units=category==='aircraft'?aircraft:ships;
     const unit=units.find(candidate=>candidate.id===Number(button.dataset.unitId)&&candidate.ownerId===me);
     if(!unit){
@@ -567,7 +570,7 @@ managementPanelContent.addEventListener('click',event=>{
       result=manageSupportBase(unit,category,card.querySelector('[data-role="support-base"]').value,button.dataset.operation);
     }else if(button.dataset.operation==='load'){
       result=loadSupportCargo(unit,Number(card.querySelector('[data-role="support-cargo"]').value),
-        Number(card.querySelector('[data-role="support-cargo-amount"]').value));
+        Number(card.querySelector('[data-role="support-cargo-amount"]').value),category);
     }else result=dropSupportCargo(unit);
     if(result.success)render({regionIds:[],updateBorders:false,updateLabels:false});
     managementPanelStatus.textContent=result.message;

@@ -41,7 +41,7 @@ const AIR_UNITS = {
         AirDefence: 50,
         speed: 10,
         AirMaxHealth: 5000,
-        money: 500000, upkeep: 10000, manpower: 100, range: 480, capacity: 5
+        money: 500000, upkeep: 10000, manpower: 100, range: 480, capacity: 3
     }, 
 }
 window.AIR_UNITS = AIR_UNITS;

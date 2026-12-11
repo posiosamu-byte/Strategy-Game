@@ -80,8 +80,7 @@ function moveSelectedTroop(destinationId){
   }else{
     enemyOwner=owner[destinationId];
     const hasLandRoute=neighborsByRegion.get(troopMoveSelection.fromRegionId).has(destinationId);
-    if(!isAtWarWith(enemyOwner)
-      ||(!hasLandRoute&&!hasTransportLink(troopMoveSelection.fromRegionId,destinationId))){
+    if(!isAtWarWith(enemyOwner)||!hasLandRoute){
       return false;
     }
     path=[troopMoveSelection.fromRegionId,destinationId];
@@ -97,9 +96,7 @@ function moveSelectedTroop(destinationId){
     return false;
   }
   const troop=sourceTroops[troopIndex];
-  const transport=enemyCapture&&!neighborsByRegion.get(path[0]).has(destinationId)
-    ?getTransportLinkType(path[0],destinationId):null;
-  const attackDays=enemyCapture?getTroopAttackTravelDays(troop,transport):0;
+  const attackDays=enemyCapture?getTroopAttackTravelDays(troop):0;
   const travelSchedule=enemyCapture?{hopDays:[attackDays],totalDays:attackDays}:getTroopTravelSchedule(troop,path);
   const totalDays=travelSchedule.totalDays;
   if(!totalDays){

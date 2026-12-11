@@ -750,9 +750,11 @@ function loadAircraftTroops(plane,cityId,troopId,amount){
     return {success:false,message:'The transport aircraft must be at its controlled base airport.'};
   const located=findTroopRegion(troopId);
   const used=plane.cargo.reduce((sum,troop)=>sum+getTroopCount(troop),0);
+  if(located&&located.troop.type!=='paratrooper')
+    return {success:false,message:'Transport aircraft can only carry paratroopers.'};
   if(!located||located.regionId!==city.regionId||located.troop.movement||!Number.isInteger(amount)
     ||amount<1||amount>getTroopCount(located.troop)||used+amount>definition.capacity)
-    return {success:false,message:'Choose stationary troops at this airport, up to five units in total.'};
+    return {success:false,message:`Choose stationary paratroopers at this airport, up to ${definition.capacity} units in total.`};
   const troop=located.troop,count=getTroopCount(troop);
   let loaded=troop;
   if(amount<count){
@@ -3335,7 +3337,7 @@ function updateAircraftManagement(){
       row.appendChild(drop);
       const atBase=plane.baseCityId===cityId&&!plane.target&&Math.hypot(plane.x-base.x,plane.y-base.y)<0.01;
       if(atBase&&count<definition.capacity){
-        const troops=troopsByRegion.get(regionId).filter(troop=>!troop.movement);
+        const troops=troopsByRegion.get(regionId).filter(troop=>!troop.movement&&troop.type==='paratrooper');
         if(troops.length){
           const label=document.createElement('label');
           label.textContent='Load troops: ';

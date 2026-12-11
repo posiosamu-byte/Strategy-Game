@@ -311,7 +311,10 @@ test('military and map selections include owned aircraft and ships without enabl
     const managementPanel=new Element(),managementPanelTitle=new Element(),managementPanelStatus=new Element();
     const managementPanelContent=new Element(),closeButton=new Element(),$=()=>closeButton;
     let managementMilitaryRenderKey=null,managementFrontlineOptionsOpen=false,autoAdvanceEnabled=false,supportOrdersActive=false;
-    const nationName=id=>id,getTroopCount=()=>1,closeManagementPanel=()=>{},showBattleMessage=()=>{};
+    const nationName=id=>id,getTroopCount=()=>1,getTroopHealth=()=>100,getTroopMaxHealth=()=>100;
+    const closeManagementPanel=()=>{},showBattleMessage=()=>{},supportBase=()=>({regionId:'a'});
+    let cargoRequest=null;
+    const loadSupportCargo=(unit,id,amount,kind)=>{cargoRequest={unit,id,amount,kind};return {success:true,message:'Loaded.'};};
     function render(){renderManagementMilitary();}
     ${section('function getSelectedPlayerTroops(){', 'function closeManagementPanel(){')}
     ${section('function createManagementCard(', 'function openManagementPanel(')}
@@ -333,6 +336,30 @@ test('military and map selections include owned aircraft and ships without enabl
   assert.deepEqual(Array.from(vm.runInContext('[...selectedShipIds]',ctx)),[1]);
   vm.runInContext("click(managementPanelContent.children[0].children[1])",ctx);
   assert.equal(vm.runInContext('getSelectedSupportUnits().length',ctx),0);
+  vm.runInContext(`
+    AIR_UNITS.transport={name:'Transport Aircraft',AirMaxHealth:100,capacity:3};
+    NAVAL_ASSETS.transport={name:'Transport Ship',maxHealth:100,capacity:3};
+    GROUND_UNITS.infantry={name:'Infantry'};GROUND_UNITS.paratrooper={name:'Paratrooper'};
+    aircraft[0].type='transport';aircraft[0].cargo=[];
+    ships[0].type='transport';ships[0].cargo=[];
+    troopsByRegion.get('a').push({id:10,type:'infantry'},{id:11,type:'paratrooper'});
+    renderManagementMilitary();
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext(`
+    managementPanelContent.children[2].children[1].children[0].children[1].children[2]
+      .children.find(child=>child.dataset.role==='support-cargo').children.map(option=>option.value)
+  `,ctx)),['11']);
+  assert.deepEqual(Array.from(vm.runInContext(`
+    managementPanelContent.children[3].children[1].children[0].children[1].children[2]
+      .children.find(child=>child.dataset.role==='support-cargo').children.map(option=>option.value)
+  `,ctx)),['10','11']);
+  vm.runInContext(`
+    const card={querySelector:selector=>({value:selector.includes('amount')?'2':'10'})};
+    click({dataset:{action:'management-support-cargo',category:'ship',unitId:'1',operation:'load'},closest:()=>card});
+  `,ctx);
+  assert.equal(vm.runInContext('cargoRequest.kind',ctx),'ship');
+  assert.equal(vm.runInContext('cargoRequest.id',ctx),10);
+  assert.equal(vm.runInContext('cargoRequest.amount',ctx),2);
 });
 
 test('auto advance routes a troop to reachable owned frontline land', () => {
@@ -361,19 +388,13 @@ test('auto advance routes a troop to reachable owned frontline land', () => {
   assert.equal(vm.runInContext('movementDestination',ctx),'c');
 });
 
-test('land journeys take three times their previous days while port links take twice as long', () => {
-  const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
-  const start=economy.indexOf('function getTransportLinkType('),end=economy.indexOf('function getConstructionOption(',start);
-  assert.ok(start>=0&&end>start);
+test('land journeys take three times their previous days', () => {
   const ctx=vm.createContext({});
   vm.runInContext(`
     const regionBuildings=new Map([
       ['a',{railway:0,port:0}],['b',{railway:0,port:0}],['c',{railway:0,port:0}]
     ]);
-    const airports=new Set();
-    const hasCityBuilding=(id,kind)=>kind==='airport'&&airports.has(id);
     const getTroopSpeed=troop=>troop.speed;
-    ${economy.slice(start,end)}
     ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
     const infantry={speed:4},tank={speed:8};
   `,ctx);
@@ -383,13 +404,7 @@ test('land journeys take three times their previous days while port links take t
   assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','b','c']).hopDays.reduce((a,b)=>a+b,0)",ctx),9);
   vm.runInContext("regionBuildings.get('a').railway=2",ctx);
   assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','b']).totalDays",ctx),3);
-  vm.runInContext("regionBuildings.get('a').port=1;regionBuildings.get('c').port=1",ctx);
-  assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','c']).totalDays",ctx),2);
-  vm.runInContext("airports.add('a');airports.add('c')",ctx);
-  assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','c']).totalDays",ctx),1);
   assert.equal(vm.runInContext("getTroopAttackTravelDays(infantry)",ctx),6);
-  assert.equal(vm.runInContext("getTroopAttackTravelDays(infantry,'sea')",ctx),4);
-  assert.equal(vm.runInContext("getTroopAttackTravelDays(infantry,'air')",ctx),2);
 });
 
 test('ground movement reaches its destination only after the slower travel time', () => {
@@ -400,7 +415,7 @@ test('ground movement reaches its destination only after the slower travel time'
     const troop={id:1,speed:4},troopsByRegion=new Map([['a',[troop]],['b',[]]]);
     const troopMovements=new Map(),frontlineAssignments=new Map(),autoAdvanceEnabled=false;
     const processTroopRegeneration=()=>false,render=()=>{},getTroopSpeed=unit=>unit.speed;
-    const getTransportLinkType=()=>null,getShortestOwnedPath=()=>['a','b'];
+    const getShortestOwnedPath=()=>['a','b'];
     const findTroopRegion=id=>{for(const [regionId,troops] of troopsByRegion){const unit=troops.find(t=>t.id===id);if(unit)return {regionId,troops,troop:unit};}return null;};
     ${section('function getTroopTravelSchedule(', 'function startTroopAdvanceAgainst(')}
     ${section('function cancelTroopMovement(', 'function showBattleMessage(')}
@@ -413,7 +428,24 @@ test('ground movement reaches its destination only after the slower travel time'
   assert.equal(vm.runInContext("troopsByRegion.get('b')[0].id",ctx),1);
 });
 
-test('manual and automatic attacks use the correct land, sea or air travel time', () => {
+test('ground movement targets require a connected land route', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const me='player',owner={a:'player',b:'player',c:'player',enemy:'enemy',island:'enemy'};
+    const regions=new Map(Object.keys(owner).map(id=>[id,{}]));
+    const neighborsByRegion=new Map([
+      ['a',new Set(['b'])],['b',new Set(['a','enemy'])],['c',new Set()],
+      ['enemy',new Set(['b'])],['island',new Set()]
+    ]);
+    const isAtWarWith=()=>true;
+    ${section('function getShortestOwnedPath(', 'function createTroop(')}
+  `,ctx);
+  assert.equal(vm.runInContext("getShortestOwnedPath('a','c')",ctx),null);
+  assert.deepEqual(Array.from(vm.runInContext("getOwnedMoveTargets('a')",ctx)),['b']);
+  assert.deepEqual(Array.from(vm.runInContext("getWarMoveTargets('b')",ctx)),['enemy']);
+});
+
+test('ground attack orders cannot bypass transports to reach non-adjacent enemies', () => {
   const ctx=vm.createContext({});
   vm.runInContext(`
     const me='player',owner={home:'player',land:'enemy',sea:'enemy',air:'enemy'};
@@ -421,8 +453,6 @@ test('manual and automatic attacks use the correct land, sea or air travel time'
     const neighborsByRegion=new Map([['home',new Set(['land'])]]);
     const troop={id:1},troopsByRegion=new Map([['home',[troop]]]),troopMovements=new Map();
     const isAtWarWith=()=>true,getTroopSpeed=()=>4,render=()=>{};
-    const getTransportLinkType=(from,to)=>to==='sea'?'sea':to==='air'?'air':null;
-    const hasTransportLink=(from,to)=>getTransportLinkType(from,to)!==null;
     const cancelTroopMovement=unit=>{troopMovements.delete(unit.id);delete unit.movement;};
     let troopMoveSelection=null;
     ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
@@ -430,14 +460,14 @@ test('manual and automatic attacks use the correct land, sea or air travel time'
     ${section('function moveSelectedTroop(', '// Palauttaa kaikki omistukset')}
     function order(id){
       troopMoveSelection={unitId:1,fromRegionId:'home'};
-      const started=moveSelectedTroop(id),days=troop.movement.totalDays;
+      const started=moveSelectedTroop(id),days=troop.movement?.totalDays;
       cancelTroopMovement(troop);
       return {started,days};
     }
   `,ctx);
-  for(const [destination,days] of [['land',6],['sea',4],['air',2]]){
-    assert.equal(vm.runInContext(`order('${destination}').days`,ctx),days);
-  }
+  assert.equal(vm.runInContext("order('land').days",ctx),6);
+  assert.equal(vm.runInContext("order('sea').started",ctx),false);
+  assert.equal(vm.runInContext("order('air').started",ctx),false);
   assert.equal(vm.runInContext("startTroopAdvanceAgainst(troop,'home','enemy')",ctx),true);
   assert.equal(vm.runInContext('troop.movement.totalDays',ctx),6);
 });

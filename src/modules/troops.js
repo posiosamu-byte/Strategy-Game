@@ -77,7 +77,6 @@ function getNationCasualties(nationId){
 }
 function getShortestOwnedPath(sourceId,destinationId){
   if(!regions.has(sourceId)||!regions.has(destinationId)||owner[sourceId]!==me||owner[destinationId]!==me)return null;
-  if(hasTransportLink(sourceId,destinationId))return [sourceId,destinationId];
   const queue=[sourceId],previous=new Map([[sourceId,null]]);
   for(let index=0;index<queue.length;index++){
     const regionId=queue[index];
@@ -112,12 +111,6 @@ function getOwnedMoveTargets(sourceId){
       }
     }
   }
-  ids.forEach(regionId=>{
-    if(owner[regionId]===me&&hasTransportLink(sourceId,regionId)&&!visited.has(regionId)){
-      visited.add(regionId);
-      targets.push(regionId);
-    }
-  });
   return targets;
 }
 function getWarMoveTargets(sourceId){
@@ -127,11 +120,6 @@ function getWarMoveTargets(sourceId){
       targets.add(neighbor);
     }
   }
-  ids.forEach(regionId=>{
-    if(owner[regionId]!==me&&isAtWarWith(owner[regionId])&&hasTransportLink(sourceId,regionId)){
-      targets.add(regionId);
-    }
-  });
   return [...targets];
 }
 function createTroop(type,count=1){
@@ -290,12 +278,7 @@ function getDefenderRetreatRegion(regionId,defenderOwner,attackerRegions){
     owner[neighborId]===defenderOwner&&!attackerRegions.has(neighborId)
   )||null;
 }
-function getTroopTravelSchedule(troop,path,allowTransport=true){
-  const transport=allowTransport?getTransportLinkType(path[0],path[path.length-1]):null;
-  if(transport){
-    const totalDays=transport==='sea'?2:1;
-    return {hopDays:[totalDays],totalDays};
-  }
+function getTroopTravelSchedule(troop,path){
   const hopDays=path.slice(1).map((regionId,index)=>{
     const previousRegionId=path[index];
     const railwayLevel=Math.max(
@@ -311,9 +294,8 @@ function getTroopTravelSchedule(troop,path,allowTransport=true){
     totalDays
   };
 }
-function getTroopAttackTravelDays(troop,transport=null){
-  const multiplier=transport==='sea'?2:transport==='air'?1:3;
-  return Math.max(1,Math.ceil(5/getTroopSpeed(troop)))*multiplier;
+function getTroopAttackTravelDays(troop){
+  return Math.max(1,Math.ceil(5/getTroopSpeed(troop)))*3;
 }
 function startTroopMovementToOwnedRegion(troop,fromRegionId,destinationId){
   if(!troop||owner[fromRegionId]!==me||owner[destinationId]!==me||fromRegionId===destinationId)return false;

@@ -133,6 +133,8 @@ function orderSupportAttack(plane,attack){
 }
 
 function orderSupportBombardment(ship,regionId){
+  if(!NAVAL_ASSETS[ship.type].attack)
+    return {success:false,message:'This ship cannot bombard.'};
   if(ship.dockedPortId||!supportEnemies(ship.ownerId,owner[regionId]))
     return {success:false,message:'Choose an enemy coastal state during a war.'};
   if(!troopsByRegion.get(regionId)?.length)
@@ -144,7 +146,7 @@ function orderSupportBombardment(ship,regionId){
     if(!destination)continue;
     const route=supportShipRoute(ship,destination);
     if(!route)continue;
-    ship.route=route;ship.returningPortId=null;
+    ship.route=route;ship.returningPortId=null;ship.landingRegionId=null;
     ship.attackRegionId=regionId;ship.attackOwnerId=owner[regionId];
     return {success:true,message:`${NAVAL_ASSETS[ship.type].name} is moving to bombard ${R[regionId].name}.`};
   }
@@ -162,8 +164,27 @@ function orderSupportMove(unit,kind,point){
   if(!isSupportWater(point))return {success:false,message:'Choose a destination on water.'};
   const route=supportShipRoute(unit,point);
   if(!route)return {success:false,message:'No navigable water route within ship range was found.'};
-  unit.route=route;unit.returningPortId=null;unit.attackRegionId=null;unit.attackOwnerId=null;
+  unit.route=route;unit.returningPortId=null;unit.attackRegionId=null;unit.attackOwnerId=null;unit.landingRegionId=null;
   return {success:true,message:`${NAVAL_ASSETS[unit.type].name} is moving.`};
+}
+
+function orderSupportLanding(ship,regionId){
+  if(ship.dockedPortId||!NAVAL_ASSETS[ship.type].capacity||!ship.cargo?.length)
+    return {success:false,message:'Deploy a transport ship carrying troops first.'};
+  if(owner[regionId]!==ship.ownerId&&!supportEnemies(ship.ownerId,owner[regionId]))
+    return {success:false,message:'Choose a controlled or wartime enemy coast.'};
+  const coast=[...getCoastalBoundaryPoints(regionId)].sort((a,b)=>
+    Math.hypot(a.x-ship.x,a.y-ship.y)-Math.hypot(b.x-ship.x,b.y-ship.y));
+  for(const point of coast.slice(0,8)){
+    const destination=supportPortLaunch(regionId,point);
+    if(!destination)continue;
+    const route=supportShipRoute(ship,destination);
+    if(!route)continue;
+    ship.route=route;ship.returningPortId=null;ship.attackRegionId=null;ship.attackOwnerId=null;
+    ship.landingRegionId=regionId;
+    return {success:true,message:`Transport ship is sailing to land troops in ${R[regionId].name}.`};
+  }
+  return {success:false,message:'No coastal water route within the ship base range was found.'};
 }
 
 function orderSelectedSupport(element,point){
@@ -191,7 +212,8 @@ function orderSelectedSupport(element,point){
   const results=[];
   selectedPlanes.forEach(unit=>results.push(attack?orderSupportAttack(unit,attack):orderSupportMove(unit,'aircraft',point)));
   selectedShips.forEach(unit=>{
-    if(regionId&&supportEnemies(me,owner[regionId]))results.push(orderSupportBombardment(unit,regionId));
+    if(regionId&&NAVAL_ASSETS[unit.type].capacity)results.push(orderSupportLanding(unit,regionId));
+    else if(regionId&&supportEnemies(me,owner[regionId]))results.push(orderSupportBombardment(unit,regionId));
     else if(attack)results.push({success:false,message:'Ships cannot attack that target.'});
     else results.push(orderSupportMove(unit,'ship',point));
   });
@@ -232,7 +254,7 @@ function manageSupportBase(unit,kind,baseId,action){
     if(!destination)return {success:false,message:'No water launch point found near this port.'};
     const route=supportShipRoute(unit,destination);
     if(!route)return {success:false,message:'No navigable water route within ship range was found.'};
-    unit.route=route;unit.returningPortId=baseId;unit.attackRegionId=null;unit.attackOwnerId=null;
+    unit.route=route;unit.returningPortId=baseId;unit.attackRegionId=null;unit.attackOwnerId=null;unit.landingRegionId=null;
   }
   return {success:true,message:`${kind==='aircraft'?'Aircraft':'Ship'} returning to base.`};
 }
@@ -251,15 +273,26 @@ function releaseSupportFacility(kind,baseId,formerOwner){
   });
 }
 
-function loadSupportCargo(plane,troopId,amount){
-  const base=supportBase(plane),definition=AIR_UNITS[plane.type];
-  if(!definition.capacity||!base||owner[base.regionId]!==plane.ownerId||plane.target
-    ||Math.hypot(plane.x-base.x,plane.y-base.y)>0.01
-    ||!recruitmentFacilityAvailable(base.regionId,'aircraft',plane.baseCityId))
-    return {success:false,message:'The transport must be stationary at its controlled airport.'};
+function loadSupportCargo(unit,troopId,amount,kind='aircraft'){
+  const definition=(kind==='aircraft'?AIR_UNITS:NAVAL_ASSETS)[unit.type];
+  if(!definition?.capacity)return {success:false,message:'This unit cannot carry troops.'};
   const located=findTroopRegion(troopId);
-  const used=plane.cargo.reduce((sum,troop)=>sum+getTroopCount(troop),0);
-  if(!located||located.regionId!==base.regionId||located.troop.movement||!Number.isInteger(amount)
+  if(!located||owner[located.regionId]!==unit.ownerId)
+    return {success:false,message:'Choose your own troops.'};
+  if(kind==='aircraft'){
+    const base=supportBase(unit);
+    if(!base||located.regionId!==base.regionId||unit.target
+      ||Math.hypot(unit.x-base.x,unit.y-base.y)>0.01
+      ||!recruitmentFacilityAvailable(base.regionId,'aircraft',unit.baseCityId))
+      return {success:false,message:'The transport must be stationary at its controlled airport.'};
+    if(located.troop.type!=='paratrooper')
+      return {success:false,message:'Transport aircraft can only carry paratroopers.'};
+  }else if(unit.route.length||!getCoastalBoundaryPoints(located.regionId).some(point=>
+    Math.hypot(point.x-unit.x,point.y-unit.y)<=12)){
+    return {success:false,message:'The transport ship must be stationary beside the troops’ coast.'};
+  }
+  const used=(unit.cargo||[]).reduce((sum,troop)=>sum+getTroopCount(troop),0);
+  if(located.troop.movement||!Number.isInteger(amount)
     ||amount<1||amount>getTroopCount(located.troop)||used+amount>definition.capacity)
     return {success:false,message:'Choose stationary troops within transport capacity.'};
   const troop=located.troop,count=getTroopCount(troop);
@@ -274,8 +307,34 @@ function loadSupportCargo(plane,troopId,amount){
     located.troops.splice(located.troops.indexOf(troop),1);
     selectedTroopIds.delete(troop.id);frontlineAssignments.delete(troop.id);
   }
-  plane.cargo.push(loaded);
+  if(!unit.cargo)unit.cargo=[];
+  unit.cargo.push(loaded);
   return {success:true,message:`Loaded ${amount} unit(s).`};
+}
+
+function deploySupportCargo(unit,regionId,airborne){
+  if(!regionId||!(owner[regionId]===unit.ownerId||supportEnemies(unit.ownerId,owner[regionId])))
+    return {success:false,message:'Land troops on controlled or wartime enemy land.'};
+  const base=supportBase(unit);
+  if(owner[regionId]===unit.ownerId){
+    troopsByRegion.get(regionId).push(...unit.cargo);
+  }else{
+    const sourceId=base&&owner[base.regionId]===unit.ownerId?base.regionId:
+      [...regionIdsByOwner.get(unit.ownerId)||[]][0];
+    if(!sourceId)return {success:false,message:'No controlled state is available for the landing force.'};
+    const defenders=ensureEnemyDefenders(regionId);
+    if(!defenders.length)defenders.push(createTroop('infantry'));
+    unit.cargo.forEach(troop=>{
+      troopsByRegion.get(sourceId).push(troop);
+      const movement={fromRegionId:sourceId,destinationId:regionId,path:[sourceId,regionId],hopDays:[1],
+        totalDays:1,elapsedDays:1,remainingDays:0,currentRegionId:sourceId,
+        currentRegionName:R[sourceId].name,destinationRegionName:R[regionId].name,
+        enemyCapture:true,battling:true,battleDays:0,airborne,attackerOwner:unit.ownerId};
+      troop.movement=movement;troopMovements.set(troop.id,movement);
+    });
+  }
+  unit.cargo=[];
+  return {success:true,message:'Troops deployed.'};
 }
 
 function dropSupportCargo(plane){
@@ -285,27 +344,7 @@ function dropSupportCargo(plane){
   const base=supportBase(plane);
   const entry=[...regions].find(([,path])=>path.isPointInFill(position));
   const regionId=base&&Math.hypot(plane.x-base.x,plane.y-base.y)<0.01?base.regionId:entry&&entry[0];
-  if(!regionId||!(owner[regionId]===plane.ownerId||supportEnemies(plane.ownerId,owner[regionId])))
-    return {success:false,message:'Drop troops on controlled or enemy land.'};
-  if(owner[regionId]===plane.ownerId){
-    troopsByRegion.get(regionId).push(...plane.cargo);
-  }else{
-    const sourceId=base&&owner[base.regionId]===plane.ownerId?base.regionId:
-      [...regionIdsByOwner.get(plane.ownerId)||[]][0];
-    if(!sourceId)return {success:false,message:'No controlled state is available for the landing force.'};
-    const defenders=ensureEnemyDefenders(regionId);
-    if(!defenders.length)defenders.push(createTroop('infantry'));
-    plane.cargo.forEach(troop=>{
-      troopsByRegion.get(sourceId).push(troop);
-      const movement={fromRegionId:sourceId,destinationId:regionId,path:[sourceId,regionId],hopDays:[1],
-        totalDays:1,elapsedDays:1,remainingDays:0,currentRegionId:sourceId,
-        currentRegionName:R[sourceId].name,destinationRegionName:R[regionId].name,
-        enemyCapture:true,battling:true,battleDays:0,airborne:true,attackerOwner:plane.ownerId};
-      troop.movement=movement;troopMovements.set(troop.id,movement);
-    });
-  }
-  plane.cargo=[];
-  return {success:true,message:'Troops deployed.'};
+  return deploySupportCargo(plane,regionId,true);
 }
 
 function processSupportAI(){
@@ -520,6 +559,13 @@ function processSupportUnits(){
       ship.homeRegionId=base.regionId;ship.baseX=base.x;ship.baseY=base.y;
       ship.dockedPortId=ship.returningPortId;
       ship.returningPortId=null;
+      changed=true;
+    }
+    if(ship.landingRegionId&&!ship.route.length){
+      const regionId=ship.landingRegionId;
+      ship.landingRegionId=null;
+      const result=deploySupportCargo(ship,regionId,false);
+      if(ship.ownerId===me)showBattleMessage(null,result.message);
       changed=true;
     }
     if(ship.attackRegionId){
