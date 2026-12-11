@@ -4,8 +4,10 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
-function section(start, end) {
+const core = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'core.js'), 'utf8');
+const economy = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'economy.js'), 'utf8');
+const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'rendering.js'), 'utf8');
+function section(source, start, end) {
   const first = source.indexOf(start);
   const last = source.indexOf(end, first);
   assert.ok(first >= 0 && last > first, `Missing construction section: ${start}`);
@@ -44,14 +46,14 @@ function createGame() {
     const cityById=new Map([['one',{id:'one',city:'First',regionId:'a'}],['two',{id:'two',city:'Second',regionId:'a'}]]);
     const ships=[],coasts=new Map([['a',[{x:10,y:10}]],['b',[]]]);
     const getCoastalBoundaryPoints=id=>coasts.get(id);
-    const getPortLaunchPoint=port=>({x:port.x,y:port.y+1});
-    const releasedPorts=[],releasePortShips=(id,owner)=>{releasedPorts.push({id,owner});return 0;};
-    const renderShipMarkers=()=>{},showBattleMessage=()=>{};
+    const supportPortLaunch=(regionId,port)=>({x:port.x,y:port.y+1});
+    const supportPortAvailable=(regionId,city)=>Boolean(city?city.coastal:coasts.get(regionId).length);
+    const releasedPorts=[],releaseSupportFacility=(kind,id,owner)=>{releasedPorts.push({kind,id,owner});};
+    const supportBuildingDamage=new Map(),showBattleMessage=()=>{};
     const citiesByRegion=new Map([['a',[cityById.get('one'),cityById.get('two')]],['b',[]]]);
     const regions=new Map(['a','b'].map(id=>[id,{isPointInFill:point=>point.x>=0&&point.x<=200&&point.y>=0&&point.y<=200}]));
     const constructionQueue=[],constructionDamage=new Map(),AIR_STRIKE_BUILDING_HEALTH=2000,R={a:{lp:[100,200],name:'State'},b:{lp:[100,200],name:'Other State'}};
-    ${section('const statePortPositions=', 'const ships=[]')}
-    ${section('const CONSTRUCTION_TYPES=', 'const isMapPreview=')}
+    ${section(core, 'const CONSTRUCTION_TYPES=', 'const isMapPreview=')}
     const owner={a:'player',b:'player'},me='player',laws={conscription:3};
     const wars=new Set(),isAtWarWith=id=>wars.has(id);
     const CONSCRIPTION_LEVELS=new Map([[3,0],[10,10]]);
@@ -66,9 +68,9 @@ function createGame() {
     let sel='a',selectedCityId=null,troopMoveSelection=null,selectedShipId=null,selectedAircraftId=null;
     const select=(id,cityId=null)=>{sel=id;selectedCityId=cityId;};
     const postEconomyState=()=>updateConstructionInterface(),postControlState=()=>{};
-    ${section('function getConstructionOption(', 'function reportConstructionResult(')}
-    ${section('function reportConstructionResult(', 'initializeTroopGarrisons();')}
-    ${section('const constructionMarkerKey=', 'function postTroopInterfaceState()')}
+    ${section(economy, 'function getConstructionOption(', 'initializeTroopGarrisons();')}
+    ${section(rendering, 'const constructionMarkerKey=', 'function renderSupportMarkers(')}
+    ${section(rendering, 'function getConstructionLocation(', 'function postTroopInterfaceState()')}
   `, context);
   return context;
 }
@@ -92,16 +94,15 @@ test('a coastal state without cities can build and manage its own port', () => {
   vm.runInContext('for(let i=0;i<25;i++)advanceConstruction()', ctx);
   assert.equal(vm.runInContext("regionBuildings.get('b').port", ctx), 1);
   assert.equal(vm.runInContext("getConstructionData('b').statePort.id", ctx), 'region:b');
-  assert.equal(vm.runInContext("getPortLevel('region:b')", ctx), 1);
+  assert.equal(vm.runInContext("constructionPositions.get(constructionMarkerKey('b','port',null)).x", ctx), 10);
   vm.runInContext("openConstructionInterface('b','port')", ctx);
-  assert.equal(vm.runInContext("$('construction-manage-ships').hidden", ctx), false);
+  assert.equal(vm.runInContext("activeConstruction.buildingId", ctx), 'port');
   vm.runInContext("ships.push({baseCityId:'region:b'}); closeConstructionInterface(); beginConstructionPlacement({mode:'move',regionId:'b',buildingId:'port',cityId:null}); finishConstructionPlacement({x:11,y:10})", ctx);
-  assert.equal(vm.runInContext("statePortPositions.get('b').x", ctx), 10);
+  assert.equal(vm.runInContext("constructionPositions.get(constructionMarkerKey('b','port',null)).x", ctx), 10);
   assert.equal(vm.runInContext('treasury.balance', ctx), 1500000);
   vm.runInContext("cancelConstructionPlacement(); openConstructionInterface('b','port'); sellConstructionLevel()", ctx);
   assert.equal(vm.runInContext("releasedPorts[0].id", ctx), 'region:b');
-  assert.equal(vm.runInContext("getPortLevel('region:b')", ctx), 0);
-  assert.equal(vm.runInContext("getPort('region:b').x", ctx), 10);
+  assert.equal(vm.runInContext("regionBuildings.get('b').port", ctx), 0);
 });
 
 test('inland states cannot construct a state port', () => {
@@ -323,10 +324,9 @@ test('state and city markers appear on completion, stay distinct and reset', () 
   assert.match(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','hospital','two')).attributes['aria-label']", ctx), /Second, State/);
   assert.equal(vm.runInContext("new Set([...constructionMarkers.values()].map(m=>m.attributes.transform)).size", ctx), 3);
   vm.runInContext("owner.a='enemy'; syncConstructionMarker('a','factory')", ctx);
-  assert.match(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','factory',null)).attributes['aria-label']", ctx), /enemy/);
-  assert.equal(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','factory',null)).attributes.display", ctx), 'none');
+  assert.equal(vm.runInContext("constructionMarkers.has(constructionMarkerKey('a','factory',null))", ctx), false);
   vm.runInContext("wars.add('enemy'); syncConstructionMarker('a','factory')", ctx);
-  assert.equal(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','factory',null)).attributes.display", ctx), 'inline');
+  assert.match(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','factory',null)).attributes['aria-label']", ctx), /enemy/);
   vm.runInContext("constructionIncome.set(constructionMarkerKey('a','factory',null),50000)", ctx);
   vm.runInContext('resetConstruction()', ctx);
   assert.equal(vm.runInContext('constructionMarkers.size', ctx), 0);

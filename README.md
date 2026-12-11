@@ -153,7 +153,7 @@ recruit fighters and attack player units. Aircraft cannot capture territory.
    message; `src/modules/events.js` must publish its eligibility/progress state and validate
    the action before changing the game.
 3. Define the event in its own `src/news/` script using a unique `window` name,
-   load that script in `src/map/Map.html` before `app.js`, and call
+   load that script in `src/map/Map.html` before the modules, and call
    `showSuperEvent` after the decision succeeds.
 4. Put the event’s video and music files in `src/news/` using the paths declared
    by the event. Without those files, the event text can still display, but its

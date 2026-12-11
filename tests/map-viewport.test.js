@@ -184,6 +184,11 @@ test('completed aircraft and ships render at their bases and scale with the map'
   assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[2].attributes.href",ctx),'/troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[4].attributes.width",ctx),'13.5');
   assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[4].attributes.width",ctx),'4.5');
+  vm.runInContext("aircraft[0].target={x:70,y:80}; ships[0].route=[{x:20,y:30},{x:40,y:50}]; renderSupportMarkers()",ctx);
+  assert.equal(vm.runInContext("layers['ship-destinations'].children[0].attributes.transform",ctx),'translate(70 80) scale(1)');
+  assert.equal(vm.runInContext("layers['ship-destinations'].children[1].attributes.transform",ctx),'translate(40 50) scale(1)');
+  vm.runInContext("aircraft[0].target=null; ships[0].route=[]; renderSupportMarkers()",ctx);
+  assert.equal(vm.runInContext("layers['ship-destinations'].children.length",ctx),0);
   vm.runInContext("delete AIR_UNITS.fighter.sprite; renderSupportMarkers()",ctx);
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[2].tagName",ctx),'path');
   assert.equal(vm.runInContext("layers['ships-layer'].children[0].attributes['aria-pressed']",ctx),'false');

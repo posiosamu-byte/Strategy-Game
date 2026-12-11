@@ -360,6 +360,26 @@ test('military and map selections include owned aircraft and ships without enabl
   assert.equal(vm.runInContext('cargoRequest.kind',ctx),'ship');
   assert.equal(vm.runInContext('cargoRequest.id',ctx),10);
   assert.equal(vm.runInContext('cargoRequest.amount',ctx),2);
+  vm.runInContext(`
+    owner.other='player';owner.foreign='enemy';R.other={name:'Other'};
+    regionIdsByOwner.get('player').add('other');
+    neighborsByRegion.set('other',new Set());
+    regionBuildings.set('other',{port:1});
+    CITIES.push({id:'local',regionId:'a',city:'Local'},{id:'remote',regionId:'other',city:'Remote'},
+      {id:'enemy-port',regionId:'foreign',city:'Enemy'});
+    cityBuildings.set('local',{port:1,airport:0});cityBuildings.set('remote',{port:1,airport:0});
+    cityBuildings.set('enemy-port',{port:1,airport:0});
+    ships[0].baseCityId='remote';ships[0].dockedPortId='remote';
+    managementMilitaryRenderKey=null;renderManagementMilitary();
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext(`
+    managementPanelContent.children[3].children[1].children[0].children[1].children[2]
+      .children.find(child=>child.dataset.role==='support-base').children.map(option=>option.value)
+  `,ctx)),['local','remote','region:other']);
+  assert.equal(vm.runInContext(`
+    managementPanelContent.children[3].children[1].children[0].children[1].children[2]
+      .children.find(child=>child.dataset.action==='management-support-base').dataset.operation
+  `,ctx),'deploy');
 });
 
 test('auto advance routes a troop to reachable owned frontline land', () => {

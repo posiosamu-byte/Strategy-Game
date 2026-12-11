@@ -196,7 +196,8 @@ test('all unit types share the state queue while different states recruit indepe
     const constructionMarkerKey=(region,building,city)=>JSON.stringify([region,building,city]);
     const constructionPositions=new Map([[constructionMarkerKey('b','port',null),{x:30,y:40}]]);
     const createTroop=type=>({type,count:1});
-    const supportPortLaunch=(region,base)=>({x:base.x,y:base.y+1});
+    let launchReady=true;
+    const supportPortLaunch=(region,base)=>launchReady?{x:base.x,y:base.y+1}:null;
     const window={};
     const laws={conscription:10},N={player:{population:10000}};
     const getTroopCount=troop=>troop.count||1;
@@ -210,6 +211,13 @@ test('all unit types share the state queue while different states recruit indepe
   assert.equal(vm.runInContext("recruitSupportUnit('enemy','ship','ship').success",ctx),false);
   assert.equal(vm.runInContext('treasury.balance',ctx),2000);
   vm.runInContext("cityBuildings.get('city').airport=1; regionBuildings.get('b').port=1",ctx);
+  assert.equal(vm.runInContext("recruitSupportUnit('a','constructor','aircraft').success",ctx),false);
+  vm.runInContext('treasury.balance=1',ctx);
+  assert.match(vm.runInContext("recruitSupportUnit('a','fighter','aircraft').message",ctx),/money/);
+  vm.runInContext('treasury.balance=2000; N.player.population=100',ctx);
+  assert.match(vm.runInContext("recruitSupportUnit('b','ship','ship').message",ctx),/manpower/);
+  assert.equal(vm.runInContext('treasury.balance',ctx),2000);
+  vm.runInContext('N.player.population=10000',ctx);
   assert.equal(vm.runInContext("recruitSupportUnit('a','fighter','aircraft').success",ctx),true);
   assert.equal(vm.runInContext("recruitSupportUnit('b','ship','ship').success",ctx),true);
   vm.runInContext("startTroopRecruitment('a','infantry',200)",ctx);
@@ -219,9 +227,12 @@ test('all unit types share the state queue while different states recruit indepe
   assert.deepEqual(Array.from(vm.runInContext("getRegionRecruitmentQueue('a').map(project=>project.name)",ctx)),['Fighter','Infantry']);
   vm.runInContext('for(let day=0;day<29;day++)advanceTroopRecruitment()',ctx);
   assert.equal(vm.runInContext('aircraft.length+ships.length',ctx),0);
-  vm.runInContext("cityBuildings.get('city').airport=0; advanceTroopRecruitment()",ctx);
+  vm.runInContext("cityBuildings.get('city').airport=0; launchReady=false; advanceTroopRecruitment()",ctx);
   assert.equal(vm.runInContext('aircraft.length',ctx),0);
   assert.equal(vm.runInContext("getRegionRecruitmentQueue('a')[0].waitingForFacility",ctx),true);
+  assert.equal(vm.runInContext("getRegionRecruitmentQueue('b')[0].waitingForLaunch",ctx),true);
+  assert.equal(vm.runInContext('ships.length',ctx),0);
+  vm.runInContext('launchReady=true;advanceTroopRecruitment()',ctx);
   assert.equal(vm.runInContext("ships[0].baseCityId",ctx),'region:b');
   assert.equal(vm.runInContext("calculateTroopUpkeep('player')",ctx),7);
   vm.runInContext("ships[0].cargo.push({type:'infantry',count:2})",ctx);
