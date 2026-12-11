@@ -4,7 +4,10 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+const source = [
+  'modules/rendering.js',
+  'modules/map.js'
+].map(file => fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8')).join('\n');
 function section(start, end) {
   const first = source.indexOf(start);
   const last = source.indexOf(end, first);

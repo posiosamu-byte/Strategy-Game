@@ -1,0 +1,361 @@
+// Talousmoduuli: miesvoima, ylläpito, verot, tuotot ja rakennusprojekti.
+function getControlledPopulation(){
+  return Math.max(0,Math.floor(N[me].population||0));
+}
+function getManpowerCapacity(){
+  return Math.floor(getControlledPopulation()*laws.conscription/100);
+}
+function calculateManpowerUsed(){
+  let used=0;
+  troopsByRegion.forEach((troops,regionId)=>{
+    if(owner[regionId]!==me)return;
+    troops.forEach(troop=>{
+      const definition=GROUND_UNITS[troop.type];
+      if(!definition||!Number.isFinite(definition.manpower))return;
+      used+=definition.manpower*getTroopCount(troop);
+    });
+  });
+  return used;
+}
+function getAvailableManpower(){
+  return Math.max(0,getManpowerCapacity()-calculateManpowerUsed()-manpowerSpent);
+}
+function processTroopRegeneration(){
+  let changed=false;
+  troopsByRegion.forEach((troops,regionId)=>{
+    if(owner[regionId]!==me)return;
+    troops.forEach(troop=>{
+      const definition=GROUND_UNITS[troop.type];
+      const movement=troopMovements.get(troop.id);
+      if(!definition||(movement&&movement.battling))return;
+      const maxHealth=getTroopMaxHealth(troop);
+      const health=getTroopHealth(troop);
+      if(health<=0||health>=maxHealth)return;
+      const manpowerPerHealth=definition.manpower/definition.maxHealth;
+      const available=getAvailableManpower();
+      const heal=Math.min(
+        maxHealth-health,
+        maxHealth*REGEN_HEALTH_PER_DAY,
+        manpowerPerHealth>0?available/manpowerPerHealth:Infinity
+      );
+      if(heal<=0)return;
+      troop.health=health+heal;
+      manpowerSpent+=heal*manpowerPerHealth;
+      changed=true;
+    });
+  });
+  return changed;
+}
+function processEntrenchment(){
+  let changed=false;
+  troopsByRegion.forEach((troops,regionId)=>{
+    if(!owner[regionId]||troops.length===0)return;
+    const dugIn=troops.some(troop=>!troop.movement);
+    if(!dugIn)return;
+    const next=Math.min(1.5,(entrenchmentByRegion.get(regionId)||0)+0.05);
+    if(next!==entrenchmentByRegion.get(regionId)){
+      entrenchmentByRegion.set(regionId,next);
+      changed=true;
+    }
+  });
+  return changed;
+}
+function calculateTroopUpkeep(nationId){
+  let upkeep=0;
+  troopsByRegion.forEach((troops,regionId)=>{
+    if(owner[regionId]!==nationId)return;
+    troops.forEach(troop=>{
+      const definition=GROUND_UNITS[troop.type];
+      if(!definition||!Number.isFinite(definition.upkeep))return;
+      upkeep+=definition.upkeep*getTroopCount(troop);
+    });
+  });
+  return Math.max(0,upkeep);
+}
+function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false){
+  const credits=new Map();
+  const ownedCities=[];
+  const incomeParts=[];
+  for(const regionId of regionIdsByOwner.get(nationId)){
+    const cities=citiesByRegion.get(regionId);
+    const baseIncome=cities.reduce((sum,city)=>sum+(city.capital?2000:1000),0);
+    const regionIncome=getRegionMonthlyIncome(regionId,baseIncome);
+    if(trackConstructionIncome){
+      const parts=[{key:null,amount:baseIncome}];
+      const addBuildings=(buildings,cityId)=>{
+        Object.entries(buildings).forEach(([buildingId,level])=>{
+          const amount=level*(CONSTRUCTION_TYPES[buildingId].monthlyIncome||0);
+          if(amount)parts.push({key:constructionMarkerKey(regionId,buildingId,cityId),amount});
+        });
+      };
+      addBuildings(regionBuildings.get(regionId),null);
+      cities.forEach(city=>addBuildings(cityBuildings.get(city.id),city.id));
+      const shares=window.ECONOMY.allocate(regionIncome,parts.map(part=>part.amount));
+      parts.forEach((part,index)=>incomeParts.push({key:part.key,amount:shares[index]}));
+    }
+    if(cities.length){
+      const weights=cities.map(city=>(city.capital?2000:1000)
+        +getBuildingIncome(cityBuildings.get(city.id)));
+      const shares=window.ECONOMY.allocate(regionIncome,weights);
+      cities.forEach((city,index)=>{
+        credits.set(city.id,shares[index]);
+        ownedCities.push(city);
+      });
+    }else{
+      credits.set(`region:${regionId}`,regionIncome);
+    }
+  }
+  const population=ownedCities.reduce((sum,city)=>sum+city.population,0);
+  const taxation=nationId===me?laws.taxation:20;
+  const conscription=nationId===me?laws.conscription:3;
+  const tax=Math.floor(population/100000)*TAXATION_REVENUE_PER_100K.get(taxation);
+  if(trackConstructionIncome)incomeParts.push({key:null,amount:tax});
+  if(tax){
+    const shares=window.ECONOMY.allocate(tax,ownedCities.map(city=>city.population));
+    ownedCities.forEach((city,index)=>credits.set(city.id,credits.get(city.id)+shares[index]));
+  }
+  const rawIncome=[...credits.values()].reduce((sum,value)=>sum+value,0);
+  const income=Math.round(rawIncome*(1-CONSCRIPTION_LEVELS.get(conscription)/100));
+  const adjusted=window.ECONOMY.allocate(income,[...credits.values()]);
+  [...credits.keys()].forEach((id,index)=>credits.set(id,adjusted[index]));
+  const upkeep=calculateTroopUpkeep(nationId);
+  const constructionCredits=new Map();
+  if(trackConstructionIncome){
+    const shares=window.ECONOMY.allocate(income,incomeParts.map(part=>part.amount));
+    incomeParts.forEach((part,index)=>{
+      if(part.key)constructionCredits.set(part.key,shares[index]);
+    });
+  }
+  return {income,upkeep,netIncome:income-upkeep,credits,constructionCredits};
+}
+function postLawsState(){
+  if(!lawsFrame.contentWindow)return;
+  const {netIncome}=calculateMonthlyEconomy();
+  lawsFrame.contentWindow.postMessage({
+    type:'laws-state',
+    nationName:nationName(me),
+    population:getControlledPopulation(),
+    manpower:getAvailableManpower(),
+    manpowerCapacity:getManpowerCapacity(),
+    conscription:laws.conscription,
+    conscriptionPenalty:CONSCRIPTION_LEVELS.get(laws.conscription),
+    taxation:laws.taxation,
+    netIncome
+  },'*');
+}
+function openLaws(){
+  lawsOverlay.hidden=false;
+  postLawsState();
+}
+function closeLaws(){
+  lawsOverlay.hidden=true;
+}
+function getBuildingIncome(buildings){
+  return Object.entries(buildings).reduce((total,[id,level])=>
+    total+level*(CONSTRUCTION_TYPES[id].monthlyIncome||0),0);
+}
+function getRegionMonthlyIncome(regionId,baseIncome){
+  const buildings=regionBuildings.get(regionId);
+  const cityBuildingIncome=citiesByRegion.get(regionId).reduce(
+    (total,city)=>total+getBuildingIncome(cityBuildings.get(city.id)),0
+  );
+  const buildingIncome=getBuildingIncome(buildings)+cityBuildingIncome;
+  return Math.round((baseIncome+buildingIncome)*(1+(buildings.development||0)*0.1));
+}
+function getInfantryRecruitmentCost(regionId,baseCost=GROUND_UNITS.infantry.money){
+  const discount=Math.min(0.5,regionBuildings.get(regionId).barracks*0.05);
+  return Math.round(baseCost*(1-discount));
+}
+function getFarmGrowthBonuses(){
+  return Object.fromEntries(ids.map(id=>[id,regionBuildings.get(id).farm*0.05]));
+}
+function getHospitalDeathReductions(){
+  return Object.fromEntries(CITIES.map(city=>[city.id,cityBuildings.get(city.id).hospital*5]));
+}
+function hasCityBuilding(regionId,buildingId){
+  return citiesByRegion.get(regionId).some(city=>cityBuildings.get(city.id)[buildingId]>0);
+}
+function hasTransportLink(sourceId,destinationId){
+  if(sourceId===destinationId)return false;
+  return (hasCityBuilding(sourceId,'airport')&&hasCityBuilding(destinationId,'airport'))
+    ||(hasCityBuilding(sourceId,'port')&&hasCityBuilding(destinationId,'port'));
+}
+function getConstructionOption(regionId,buildingId,cityId=null){
+  const definition=CONSTRUCTION_TYPES[buildingId];
+  if(!definition)return null;
+  const buildings=definition.scope==='state'
+    ?regionBuildings.get(regionId)
+    :cityBuildings.get(cityId);
+  if(!buildings)return null;
+  const level=buildings[buildingId]||0;
+  const queued=constructionQueue.filter(project=>project.regionId===regionId
+    &&project.buildingId===buildingId&&project.cityId===cityId).length;
+  return {
+    id:buildingId,
+    name:definition.name,
+    scope:definition.scope,
+    cost:definition.cost*(level+queued+1),
+    days:definition.days,
+    effect:definition.effect,
+    monthlyIncome:definition.monthlyIncome||0,
+    level,
+    queued,
+    maxLevel:definition.maxLevel,
+    disabled:level+queued>=definition.maxLevel
+  };
+}
+function getRegionConstructionProjects(regionId){
+  return constructionQueue.filter(project=>project.regionId===regionId);
+}
+function getConstructionData(regionId){
+  return {
+    canBuild:owner[regionId]===me,
+    treasury:treasury.total(me),
+    stateOptions:Object.keys(CONSTRUCTION_TYPES)
+      .filter(id=>CONSTRUCTION_TYPES[id].scope==='state')
+      .map(id=>getConstructionOption(regionId,id)),
+    cities:citiesByRegion.get(regionId).map(city=>({
+      id:city.id,
+      name:city.city,
+      population:city.population,
+      treasury:treasury.accounts.get(city.id).balance,
+      coastal:city.coastal,
+      selected:city.id===selectedCityId,
+      buildings:{...cityBuildings.get(city.id)},
+      options:['commercial','bank','hospital','airport',...(city.coastal?['port']:[])]
+        .map(id=>getConstructionOption(regionId,id,city.id))
+    })),
+    projects:getRegionConstructionProjects(regionId)
+      .map((project,index)=>({
+        buildingId:project.buildingId,
+        cityId:project.cityId,
+        name:CONSTRUCTION_TYPES[project.buildingId].name,
+        location:project.cityId?cityById.get(project.cityId).city:R[regionId].name,
+        remainingDays:project.remainingDays,
+        totalDays:project.totalDays,
+        queuePosition:index+1
+      }))
+  };
+}
+function reportConstructionResult(success,message){
+  console[success?'info':'error'](message);
+  controlPanel.contentWindow.postMessage({type:'construction-result',success,message},'*');
+  if(!success&&pendingConstructionPlacement)$('construction-placement-message').textContent=message;
+}
+function startConstruction(regionId,buildingId,cityId,position=null){
+  const definition=CONSTRUCTION_TYPES[buildingId];
+  if(!definition||!regions.has(regionId)||regionId!==sel||owner[regionId]!==me){
+    reportConstructionResult(false,'Construction is only available in your selected territory.');
+    return;
+  }
+  const city=cityId?cityById.get(cityId):null;
+  if(definition.scope==='city'&&(!city||city.regionId!==regionId)){
+    reportConstructionResult(false,'Select a valid city for this construction.');
+    return;
+  }
+  if(definition.scope==='state'&&cityId){
+    reportConstructionResult(false,'This construction must be placed in a state.');
+    return;
+  }
+  if(buildingId==='port'&&!city.coastal){
+    reportConstructionResult(false,'Ports can only be built in coastal cities.');
+    return;
+  }
+
+  const buildings=definition.scope==='state'
+    ?regionBuildings.get(regionId)
+    :cityBuildings.get(cityId);
+  const queued=constructionQueue.filter(project=>project.regionId===regionId
+    &&project.buildingId===buildingId&&project.cityId===(city?city.id:null)).length;
+  const level=buildings[buildingId]||0;
+  if(level+queued>=definition.maxLevel){
+    reportConstructionResult(false,`${definition.name} has reached its maximum level.`);
+    return;
+  }
+  const cost=definition.cost*(level+queued+1);
+  if(treasury.total(me)<cost){
+    reportConstructionResult(false,`Not enough money. ${definition.name} costs €${window.ECONOMY.formatMoney(cost)}.`);
+    return false;
+  }
+  const key=constructionMarkerKey(regionId,buildingId,cityId);
+  if(!constructionPositions.has(key)&&!position){
+    if(pendingConstructionPlacement){
+      reportConstructionResult(false,'Finish or cancel the current placement first.');
+      return false;
+    }
+    beginConstructionPlacement({mode:'build',regionId,buildingId,cityId});
+    reportConstructionResult(true,`Choose a location for ${definition.name} in ${R[regionId].name}.`);
+    return false;
+  }
+  if(!treasury.spend(me,cost)){
+    reportConstructionResult(false,`Not enough money. ${definition.name} costs €${window.ECONOMY.formatMoney(cost)}.`);
+    return;
+  }
+
+  if(position)constructionPositions.set(key,position);
+  const waiting=getRegionConstructionProjects(regionId).length>0;
+  constructionQueue.push({
+    id:nextConstructionId++,
+    regionId,
+    buildingId,
+    cityId:city?city.id:null,
+    cost,
+    remainingDays:definition.days,
+    totalDays:definition.days
+  });
+  syncConstructionMarker(regionId,buildingId,cityId);
+  reportConstructionResult(true,waiting
+    ?`${definition.name} added to the construction queue (${definition.days} days).`
+    :`${definition.name} construction started (${definition.days} days).`);
+  postEconomyState();
+  postControlState();
+  return true;
+}
+function advanceConstruction(){
+  const activeByRegion=new Map();
+  constructionQueue.forEach(project=>{
+    if(!activeByRegion.has(project.regionId))activeByRegion.set(project.regionId,project);
+  });
+  for(const project of activeByRegion.values()){
+    project.remainingDays-=1;
+    if(project.remainingDays>0){
+      syncConstructionMarker(project.regionId,project.buildingId,project.cityId);
+      continue;
+    }
+    const buildings=project.cityId
+      ?cityBuildings.get(project.cityId)
+      :regionBuildings.get(project.regionId);
+    buildings[project.buildingId]+=1;
+    const key=constructionMarkerKey(project.regionId,project.buildingId,project.cityId);
+    if(!constructionPurchases.has(key))constructionPurchases.set(key,[]);
+    constructionPurchases.get(key).push({id:project.id,cost:project.cost});
+    constructionPurchases.get(key).sort((a,b)=>a.id-b.id);
+    constructionQueue.splice(constructionQueue.indexOf(project),1);
+    syncConstructionMarker(project.regionId,project.buildingId,project.cityId);
+    const next=getRegionConstructionProjects(project.regionId)[0];
+    if(next)syncConstructionMarker(next.regionId,next.buildingId,next.cityId);
+    if(activeConstruction&&activeConstruction.regionId===project.regionId
+      &&activeConstruction.buildingId===project.buildingId&&activeConstruction.cityId===project.cityId){
+      $('construction-notice').textContent=`${CONSTRUCTION_TYPES[project.buildingId].name} upgrade completed.`;
+    }
+    reportConstructionResult(true,`${CONSTRUCTION_TYPES[project.buildingId].name} completed.`);
+  }
+}
+function resetConstruction(){
+  regionBuildings.forEach(buildings=>{
+    Object.keys(buildings).forEach(id=>{ buildings[id]=0; });
+  });
+  cityBuildings.forEach(buildings=>{
+    Object.keys(buildings).forEach(id=>{ buildings[id]=0; });
+  });
+  constructionQueue.length=0;
+  nextConstructionId=1;
+  cancelConstructionPlacement();
+  constructionPositions.clear();
+  constructionPurchases.clear();
+  constructionIncome.clear();
+  constructionMarkers.forEach(marker=>marker.remove());
+  constructionMarkers.clear();
+  closeConstructionInterface();
+}
+initializeTroopGarrisons();

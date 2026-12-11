@@ -67,7 +67,7 @@ exact amount. These values are game-balancing estimates, not real fiscal data.
    each must have at least one region whose `core` matches that ID.
 2. Add a decision panel under `src/nation_control/` and connect it through
    `src/nation_control/control.html`. The panel sends a `nation-control-action`
-   message; `src/app.js` must publish its eligibility/progress state and validate
+   message; `src/modules/events.js` must publish its eligibility/progress state and validate
    the action before changing the game.
 3. Define the event in its own `src/news/` script using a unique `window` name,
    load that script in `src/map/Map.html` before `app.js`, and call
