@@ -121,6 +121,10 @@
           infantryCost = event.data.cost;
           units.querySelector('[data-unit-id="infantry"]').textContent =
             `Recruit · €${window.ECONOMY.formatMoney(infantryCost)}`;
+          const queue=Array.isArray(event.data.recruitment)?event.data.recruitment:[];
+          status.textContent=queue.length
+            ?`Recruitment queue: ${queue.map(project=>`${project.name} · ${project.remainingDays}/${project.totalDays} days${project.queuePosition>1?` · Queue #${project.queuePosition}`:''}`).join(' | ')}`
+            :'Recruitment slot available.';
           return;
         }
         if (event.source !== window.parent || !event.data || event.data.type !== 'recruitment-result') return;
@@ -128,7 +132,9 @@
         pendingButtons.clear();
         const definition = unitDefinitions[event.data.unitId];
         if (event.data.success) {
-          status.textContent = `${definition ? definition.name : 'Unit'} recruited for €${window.ECONOMY.formatMoney(event.data.cost)}. Remaining money: €${window.ECONOMY.formatMoney(event.data.balance)}.`;
+          const remainingDays=Number.isFinite(event.data.remainingDays)?event.data.remainingDays:30;
+          const queuePosition=Number.isSafeInteger(event.data.queuePosition)?event.data.queuePosition:1;
+          status.textContent = `${definition ? definition.name : 'Unit'} training started for €${window.ECONOMY.formatMoney(event.data.cost)}. Deploys in ${remainingDays} days${queuePosition>1?` (queue #${queuePosition})`:''}. Remaining money: €${window.ECONOMY.formatMoney(event.data.balance)}.`;
         } else if (event.data.reason === 'insufficient-funds') {
           status.textContent = `Not enough money. This unit costs €${window.ECONOMY.formatMoney(event.data.cost)}; you have €${window.ECONOMY.formatMoney(event.data.balance)}.`;
         } else if (event.data.reason === 'insufficient-manpower') {

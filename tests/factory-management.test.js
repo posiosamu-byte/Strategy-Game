@@ -124,6 +124,15 @@ test('construction management panel separates state and city buildings', () => {
   assert.ok(economySource.includes("'commercial','bank','hospital','airport','port'"));
 });
 
+test('troop recruitment uses one 30-day slot per state and queues later recruits', () => {
+  const coreSource=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
+  const economySource=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  assert.ok(coreSource.includes('RECRUITMENT_TRAINING_DAYS=30'));
+  assert.ok(economySource.includes('troopRecruitmentQueue'));
+  assert.ok(economySource.includes('getRegionRecruitmentQueue(regionId)'));
+  assert.ok(economySource.includes('remainingDays:RECRUITMENT_TRAINING_DAYS'));
+});
+
 test('construction markers grow with zoom but keep their chosen coordinates', () => {
   const ctx = createGame();
   vm.runInContext(`

@@ -18,7 +18,13 @@ function calculateManpowerUsed(){
   return used;
 }
 function getAvailableManpower(){
-  return Math.max(0,getManpowerCapacity()-calculateManpowerUsed()-manpowerSpent);
+  const queuedManpower=troopRecruitmentQueue
+    .filter(project=>owner[project.regionId]===me)
+    .reduce((total,project)=>{
+      const definition=GROUND_UNITS[project.unitId];
+      return total+Math.max(0,Math.floor(definition?.manpower||0));
+    },0);
+  return Math.max(0,getManpowerCapacity()-calculateManpowerUsed()-manpowerSpent-queuedManpower);
 }
 function processTroopRegeneration(){
   let changed=false;
@@ -71,6 +77,49 @@ function calculateTroopUpkeep(nationId){
     });
   });
   return Math.max(0,upkeep);
+}
+function getRegionRecruitmentQueue(regionId){
+  return troopRecruitmentQueue
+    .filter(project=>project.regionId===regionId)
+    .map((project,index)=>({
+      unitId:project.unitId,
+      name:GROUND_UNITS[project.unitId]?.name||project.unitId,
+      remainingDays:project.remainingDays,
+      totalDays:project.totalDays,
+      queuePosition:index+1
+    }));
+}
+function startTroopRecruitment(regionId,unitId,cost){
+  const unit=GROUND_UNITS[unitId];
+  if(!unit||owner[regionId]!==me||!Number.isSafeInteger(cost)||cost<0)return null;
+  const queuePosition=getRegionRecruitmentQueue(regionId).length+1;
+  const project={
+    regionId,
+    unitId,
+    cost,
+    remainingDays:RECRUITMENT_TRAINING_DAYS,
+    totalDays:RECRUITMENT_TRAINING_DAYS
+  };
+  troopRecruitmentQueue.push(project);
+  return {...project,queuePosition};
+}
+function advanceTroopRecruitment(){
+  let changed=false;
+  const activeByRegion=new Map();
+  troopRecruitmentQueue.forEach(project=>{
+    if(!activeByRegion.has(project.regionId))activeByRegion.set(project.regionId,project);
+  });
+  activeByRegion.forEach(project=>{
+    project.remainingDays-=1;
+    if(project.remainingDays>0)return;
+    const index=troopRecruitmentQueue.indexOf(project);
+    if(index>=0)troopRecruitmentQueue.splice(index,1);
+    if(owner[project.regionId]===me){
+      troopsByRegion.get(project.regionId)?.push(createTroop(project.unitId));
+    }
+    changed=true;
+  });
+  return changed;
 }
 function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false){
   const credits=new Map();
@@ -355,6 +404,7 @@ function resetConstruction(){
     Object.keys(buildings).forEach(id=>{ buildings[id]=0; });
   });
   constructionQueue.length=0;
+  if(typeof troopRecruitmentQueue!=='undefined')troopRecruitmentQueue.length=0;
   nextConstructionId=1;
   cancelConstructionPlacement();
   constructionPositions.clear();

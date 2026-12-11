@@ -55,7 +55,11 @@ function openManagementPanel(tab){
 function renderManagementRecruitment(){
   managementPanelTitle.textContent='Recruit units';
   managementPanelContent.replaceChildren();
-  managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(treasury.total(me))} · Available manpower: ${new Intl.NumberFormat().format(getAvailableManpower())}`;
+  const queue=getRegionRecruitmentQueue(sel);
+  const queueText=queue.length
+    ?` · Recruitment queue: ${queue.map(project=>`${project.name} (${project.remainingDays}/${project.totalDays}d, #${project.queuePosition})`).join(', ')}`
+    :'';
+  managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(treasury.total(me))} · Available manpower: ${new Intl.NumberFormat().format(getAvailableManpower())}${queueText}`;
   const grid=document.createElement('div');
   grid.className='management-panel-grid';
   Object.entries(GROUND_UNITS).forEach(([unitId,definition])=>{
@@ -204,9 +208,14 @@ managementPanelContent.addEventListener('click',event=>{
       managementPanelStatus.textContent='Not enough money or manpower.';
       return;
     }
-    treasury.spend(me,cost);
-    troopsByRegion.get(sel).push(createTroop(button.dataset.unitId));
-    managementPanelStatus.textContent=`${unit.name} recruited for €${window.ECONOMY.formatMoney(cost)}.`;
+    if(!treasury.spend(me,cost)){
+      managementPanelStatus.textContent='Not enough money.';
+      return;
+    }
+    const project=startTroopRecruitment(sel,button.dataset.unitId,cost);
+    managementPanelStatus.textContent=project
+      ?`${unit.name} training started. Deploys in ${project.remainingDays} days${project.queuePosition>1?` (queue position ${project.queuePosition})`:''}.`
+      :'Unable to start recruitment.';
     render({regionIds:[],updateBorders:false,updateLabels:false});
     renderManagementRecruitment();
   }else if(action==='management-start-construction'){
@@ -343,8 +352,10 @@ window.addEventListener('message',event=>{
 });
 GameTime.onDay(date=>{
   const hasConstruction=constructionQueue.length>0;
+const hasRecruitment=typeof troopRecruitmentQueue!=='undefined'&&troopRecruitmentQueue.length>0;
   const isMonthlyIncomeDay=date.getUTCDate()===1;
   advanceConstruction();
+if(typeof advanceTroopRecruitment==='function'&&advanceTroopRecruitment())render({regionIds:[],updateBorders:false,updateLabels:false});
   if(window.POPULATION_DATA&&typeof window.POPULATION_DATA.updateDaily==='function'){
     window.POPULATION_DATA.updateDaily(date,owner,getFarmGrowthBonuses(),getHospitalDeathReductions());
   }
@@ -361,7 +372,7 @@ GameTime.onDay(date=>{
     });
   }
   postEconomyState();
-  if(hasConstruction||isMonthlyIncomeDay)postControlState();
+  if(hasConstruction||hasRecruitment||isMonthlyIncomeDay)postControlState();
 });
 GameTime.onDay(processTroopMovements);
 GameTime.onDay(processEntrenchment);
@@ -598,7 +609,8 @@ function postControlState(){
       ownerName:nationName(owner[id]),
       color:col(id)
     })),
-    construction:getConstructionData(sel)
+    construction:getConstructionData(sel),
+    recruitment:getRegionRecruitmentQueue(sel)
   }:null;
   controlPanel.contentWindow.postMessage({
     type:'control-state',
@@ -973,15 +985,27 @@ window.addEventListener('message',event=>{
       },'*');
       return;
     }
-    treasury.spend(me,recruitmentCost);
-    troopsByRegion.get(sel).push(createTroop(event.data.unitId));
+    if(!treasury.spend(me,recruitmentCost)){
+      controlPanel.contentWindow.postMessage({
+        type:'recruitment-result',
+        success:false,
+        reason:'insufficient-funds',
+        cost:recruitmentCost,
+        balance:treasury.total(me),
+        unitId:event.data.unitId
+      },'*');
+      return;
+    }
+    const project=startTroopRecruitment(sel,event.data.unitId,recruitmentCost);
     render({regionIds:[],updateBorders:false,updateLabels:false});
     controlPanel.contentWindow.postMessage({
       type:'recruitment-result',
       success:true,
       cost:recruitmentCost,
       balance:treasury.total(me),
-      unitId:event.data.unitId
+      unitId:event.data.unitId,
+      remainingDays:project?.remainingDays||RECRUITMENT_TRAINING_DAYS,
+      queuePosition:project?.queuePosition||1
     },'*');
   }else if(action==='begin-troop-move'){
     const troop=sel&&troopsByRegion.get(sel).find(unit=>unit.id===event.data.unitId);

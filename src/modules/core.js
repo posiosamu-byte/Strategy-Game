@@ -237,6 +237,8 @@ let troopMoveSelection=null;
 const troopMovements=new Map();
 const selectedTroopIds=new Set();
 const entrenchmentByRegion=new Map(ids.map(id=>[id,0]));
+const RECRUITMENT_TRAINING_DAYS=30;
+const troopRecruitmentQueue=[];
 const frontlineAssignments=new Map();
 let frontlineEnabledEnemyId=null;
 let autoAdvanceEnabled=false;

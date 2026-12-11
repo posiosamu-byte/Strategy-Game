@@ -492,7 +492,8 @@
         type: 'recruitment-state',
         stateId: selected.id,
         cost: selected.recruitmentCost,
-        balance:latestState.moneyBalance
+        balance:latestState.moneyBalance,
+        recruitment:selected.recruitment || []
       }, '*');
     }
 
@@ -602,6 +603,14 @@
       notice.hidden = !recruitmentNotice;
       addParagraph(parent, `Available money: €${window.ECONOMY.formatMoney(latestState.moneyBalance)}`);
       addParagraph(parent, `Available manpower: ${new Intl.NumberFormat().format(selected.availableManpower || 0)}`, 'mute');
+      const recruitmentQueue = selected.recruitment || [];
+      if (recruitmentQueue.length) {
+        addParagraph(parent,
+          `Training queue: ${recruitmentQueue.map(project => `${project.name} · ${project.remainingDays}/${project.totalDays} days`).join(' | ')}`,
+          'mute');
+      } else {
+        addParagraph(parent, 'Recruitment slot available.', 'mute');
+      }
       const section = document.createElement('section');
       section.className = 'construction-group';
       const heading = document.createElement('h3');
