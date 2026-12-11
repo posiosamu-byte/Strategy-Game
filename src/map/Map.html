@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="../styles.css?v=support-combat-ui">
+<link rel="stylesheet" href="../styles.css?v=manpower-hud">
 <link rel="stylesheet" href="../ui-theme.css?v=military-ui">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
@@ -5059,12 +5059,12 @@
   <button id="construction-placement-cancel" type="button">Cancel</button>
 </div>
 <div id="top-hud">
-  <iframe id="nation-gui" src="../nation_control/nation_gui.html?v=military-ui" title="Controlled nation flag"></iframe>
-  <iframe id="time-gui" src="../time/time_bar.html?v=military-ui" title="Game date, money, population and speed"></iframe>
+  <iframe id="nation-gui" src="../nation_control/nation_gui.html?v=manpower-hud" title="Controlled nation flag"></iframe>
+  <iframe id="time-gui" src="../time/time_bar.html?v=manpower-hud" title="Game date, money, population and speed"></iframe>
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
-<iframe id="control-panel" src="../nation_control/control.html?v=military-ui&amp;panel=decisions&amp;troops=expanded" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/control.html?v=military-ui&amp;panel=decisions&amp;troops=expanded&amp;war-goals=plain&amp;prices=discount" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="combat-toast" hidden role="status" aria-live="polite"></div>
@@ -5206,11 +5206,11 @@
 <script src="../troops/naval-navigation.js?v=naval-range" defer></script>
 <script src="../news/ru_event.js" defer></script>
 <script src="../news/de_event.js" defer></script>
-<script src="../modules/core.js?v=support-combat" defer></script>
+<script src="../modules/core.js?v=solar-flat" defer></script>
 <script src="../modules/troops.js?v=support-combat" defer></script>
-<script src="../modules/economy.js?v=support-combat" defer></script>
+<script src="../modules/economy.js?v=solar-flat" defer></script>
 <script src="../modules/support.js?v=support-combat" defer></script>
-<script src="../modules/events.js?v=support-combat" defer></script>
+<script src="../modules/events.js?v=recruit-discount" defer></script>
 <script src="../modules/rendering.js?v=support-combat" defer></script>
 <script src="../modules/game.js?v=support-combat" defer></script>
 <script src="../modules/map.js?v=support-combat" defer></script>

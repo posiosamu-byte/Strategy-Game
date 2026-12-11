@@ -559,28 +559,40 @@ select {
   position: absolute;
   top: 12px;
   left: 12px;
-  z-index: 3;
+  z-index: 6;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 10px;
+  gap: 7px;
+  width: min(847px, calc(100% - 24px));
   max-width: calc(100% - 24px);
+  container-type: inline-size;
+  pointer-events: none;
 }
 
 #nation-gui {
   position: static;
-  width: 190px;
-  height: 120px;
+  flex: 0 0 150px;
+  width: 150px;
+  height: 118px;
   border: 0;
   background: transparent;
   pointer-events: auto;
 }
 
 #time-gui {
-  width: 460px;
-  height: 98px;
-  margin-top: 2px;
+  flex: 1 1 520px;
+  min-width: 0;
+  width: 690px;
+  max-width: 690px;
+  height: 118px;
   border: 0;
   background: transparent;
+  pointer-events: auto;
+}
+
+@container (max-width: 520px) {
+  #time-gui { height: 222px; }
 }
 
 .map-label {

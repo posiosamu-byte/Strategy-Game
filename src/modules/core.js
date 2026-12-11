@@ -20,12 +20,12 @@ const CAPITAL_MARKER_RADIUS=2.5,MINOR_CITY_MARKER_RADIUS=2.25;
 const CITY_SHRINK_START_WIDTH=400,CITY_SHRINK_END_WIDTH=50;
 const COUNTRY_LABEL_CLOSE_ZOOM_SHRINK=0.15;
 const CONSTRUCTION_TYPES=Object.freeze({
-  factory:{name:'Factory',scope:'state',cost:450000,days:20,monthlyIncome:50000,effect:'Produces manufactured goods.',maxLevel:10},
+  factory:{name:'Factory',scope:'state',cost:450000,days:20,monthlyIncome:35000,effect:'Produces manufactured goods.',maxLevel:10},
   farm:{name:'Farm',scope:'state',cost:200000,days:15,monthlyIncome:20000,effect:'+0.05 percentage points annual population growth per level.',maxLevel:10},
   development:{name:'Development',scope:'state',cost:400000,days:25,effect:'+10% state and city income per level.',maxLevel:10},
-  market:{name:'Market',scope:'state',cost:350000,days:20,monthlyIncome:35000,effect:'Supports local trade.',maxLevel:10},
-  mine:{name:'Mine',scope:'state',cost:300000,days:20,monthlyIncome:30000,effect:'Produces raw materials.',maxLevel:10},
-  solar:{name:'Solar power plant',scope:'state',cost:260000,days:20,monthlyIncome:25000,effect:'Produces renewable energy.',maxLevel:10},
+  market:{name:'Market',scope:'state',cost:350000,days:20,monthlyIncome:20000,effect:'Supports local trade.',maxLevel:10},
+  mine:{name:'Mine',scope:'state',cost:300000,days:20,monthlyIncome:25000,effect:'Produces raw materials.',maxLevel:10},
+  solar:{name:'Solar power plant',scope:'state',cost:300000,flatCost:true,days:20,monthlyIncome:25000,effect:'Produces renewable energy.',maxLevel:10},
   barracks:{name:'Barracks',scope:'state',cost:450000,days:25,effect:'Reduces infantry recruitment cost by 5% per level in this state.',maxLevel:10},
   railway:{name:'Railway',scope:'state',cost:600000,days:30,effect:'+15% ground movement speed per level through this state.',maxLevel:10},
   nuclear:{name:'Nuclear power plant',scope:'state',cost:900000,days:45,monthlyIncome:50000,effect:'Produces energy.',maxLevel:10},

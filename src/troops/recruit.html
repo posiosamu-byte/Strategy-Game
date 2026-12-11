@@ -69,6 +69,18 @@
     let infantryCost = unitDefinitions && unitDefinitions.infantry.money;
     const pendingButtons = new Set();
 
+    function setRecruitmentPrice(button, unitId, cost) {
+      button.textContent = 'Recruit · ';
+      if (unitId === 'infantry' && cost < unitDefinitions.infantry.money) {
+        const original = document.createElement('s');
+        original.textContent = `€${window.ECONOMY.formatMoney(unitDefinitions.infantry.money)}`;
+        original.title = 'Original price';
+        button.appendChild(original);
+        button.appendChild(document.createTextNode(' '));
+      }
+      button.appendChild(document.createTextNode(`€${window.ECONOMY.formatMoney(cost)}`));
+    }
+
     if (!stateId || !unitDefinitions || !Object.keys(unitDefinitions).length) {
       status.textContent = 'Recruitment data or selected state is unavailable.';
       console.error('Recruitment page is missing ground-unit data or a state ID.');
@@ -102,7 +114,7 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.unitId = unitId;
-        button.textContent = `Recruit · €${window.ECONOMY.formatMoney(unitId === 'infantry' ? infantryCost : definition.money)}`;
+        setRecruitmentPrice(button, unitId, unitId === 'infantry' ? infantryCost : definition.money);
         button.addEventListener('click', () => {
           button.disabled = true;
           pendingButtons.add(button);
@@ -120,8 +132,7 @@
             return;
           }
           infantryCost = event.data.cost;
-          units.querySelector('[data-unit-id="infantry"]').textContent =
-            `Recruit · €${window.ECONOMY.formatMoney(infantryCost)}`;
+          setRecruitmentPrice(units.querySelector('[data-unit-id="infantry"]'), 'infantry', infantryCost);
           const queue=Array.isArray(event.data.recruitment)?event.data.recruitment:[];
           status.textContent=queue.length
             ?`Recruitment queue: ${queue.map(project=>`${project.name} · ${project.remainingDays}/${project.totalDays} days${project.queuePosition>1?` · Queue #${project.queuePosition}`:''}`).join(' | ')}`

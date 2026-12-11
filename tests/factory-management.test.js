@@ -182,6 +182,45 @@ test('construction management panel separates state and city buildings', () => {
   assert.ok(economySource.includes("'commercial','bank','hospital','airport','port'"));
 });
 
+test('construction cards show per-level income and non-income benefits for states and cities', () => {
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
+  const slice=(source,start,end)=>{
+    const first=source.indexOf(start),last=source.indexOf(end,first);
+    assert.ok(first>=0&&last>first);
+    return source.slice(first,last);
+  };
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    class Element {
+      constructor(){this.children=[];this.dataset={};this.textContent='';}
+      append(...items){this.children.push(...items);}
+      appendChild(item){this.children.push(item);}
+      replaceChildren(){this.children=[];}
+      setAttribute(){}
+    }
+    const document={createElement:()=>new Element()};
+    const window={ECONOMY:{formatMoney:value=>value>=1000?value/1000+'k':String(value)}};
+    ${slice(core,'const CONSTRUCTION_TYPES=','const isMapPreview=')}
+    const option=id=>({...CONSTRUCTION_TYPES[id],id,level:0,queued:0,disabled:false});
+    const sel='state',managementPanelTitle=new Element(),managementPanelContent=new Element(),managementPanelStatus=new Element();
+    const getConstructionData=()=>({treasury:1000000,canBuild:true,
+      stateOptions:[option('factory'),option('development'),option('market'),option('mine')],
+      cities:[{id:'city',name:'City',population:100,treasury:500,coastal:false,selected:true,
+        options:[option('bank'),option('hospital'),{...option('port'),coastalRequired:true}]}]});
+    ${slice(events,'function createManagementCard(', 'function supportUnitIconPath(')}
+    ${slice(events,'function constructionOptionDetails(', 'function renderManagementMilitary(')}
+    renderManagementConstruction();
+  `,ctx);
+  assert.match(vm.runInContext('managementPanelContent.children[0].children[2].children[0].children[1].children[1].textContent',ctx),/Base \+€35k\/month per level/);
+  assert.match(vm.runInContext('managementPanelContent.children[0].children[2].children[1].children[1].children[1].textContent',ctx),/No direct income · \+10% state and city income per level/);
+  assert.match(vm.runInContext('managementPanelContent.children[0].children[2].children[2].children[1].children[1].textContent',ctx),/Base \+€20k\/month per level/);
+  assert.match(vm.runInContext('managementPanelContent.children[0].children[2].children[3].children[1].children[1].textContent',ctx),/Base \+€25k\/month per level/);
+  assert.match(vm.runInContext('managementPanelContent.children[1].children[2].children[0].children[1].children[1].textContent',ctx),/Base \+€45k\/month per level/);
+  assert.match(vm.runInContext('managementPanelContent.children[1].children[2].children[1].children[1].children[1].textContent',ctx),/No direct income · Reduces expected deaths/);
+  assert.match(vm.runInContext('managementPanelContent.children[1].children[2].children[2].children[1].children[1].textContent',ctx),/Coastal city required.*Base \+€5k\/month per level/);
+});
+
 test('troop recruitment uses one 30-day slot per state and queues later recruits', () => {
   const coreSource=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
   const economySource=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
@@ -372,6 +411,20 @@ test('city management keeps city-specific queues and identifies non-income effec
   assert.equal(vm.runInContext("$('construction-total-income').textContent", ctx), '€0');
   assert.match(vm.runInContext("$('construction-projects').textContent", ctx), /3 days left/);
   assert.doesNotMatch(vm.runInContext("$('construction-projects').textContent", ctx), /8 days left/);
+});
+
+test('solar construction and queued upgrades each cost 300k', () => {
+  const ctx=createGame();
+  vm.runInContext("regionBuildings.get('a').solar=0; startConstruction('a','solar',null); finishConstructionPlacement({x:20,y:30})",ctx);
+  assert.equal(vm.runInContext('treasury.balance',ctx),1700000);
+  assert.equal(vm.runInContext("getConstructionOption('a','solar').cost",ctx),300000);
+  vm.runInContext("startConstruction('a','solar',null)",ctx);
+  assert.equal(vm.runInContext('treasury.balance',ctx),1400000);
+  assert.deepEqual(Array.from(vm.runInContext('constructionQueue.map(project=>project.cost)',ctx)),[300000,300000]);
+  vm.runInContext("for(let i=0;i<40;i++)advanceConstruction()",ctx);
+  assert.equal(vm.runInContext("regionBuildings.get('a').solar",ctx),2);
+  assert.equal(vm.runInContext("getConstructionOption('a','solar').cost",ctx),300000);
+  assert.equal(vm.runInContext("getConstructionOption('a','farm').cost",ctx),200000);
 });
 
 test('placement charges only after a valid click and shows construction progress', () => {
