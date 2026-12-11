@@ -25,7 +25,7 @@ function createViewport(width, height) {
       getScreenCTM:()=>({inverse:()=>({})})
     };
     const cityLayer={classList:{toggle:()=>{}}};
-    const updateCityLabelSizes=()=>{},updateTroopMarkerSizes=()=>{},updateSupportMarkerSizes=()=>{},updateShipMarkerSizes=()=>{},updateAircraftMarkerSizes=()=>{},updateConstructionMarkerSizes=()=>{},layoutLabels=()=>{};
+    const updateCityLabelSizes=()=>{},updateTroopMarkerSizes=()=>{},updateSupportMarkerSizes=()=>{},updateShipMarkerSizes=()=>{},updateAircraftMarkerSizes=()=>{},updateConstructionMarkerSizes=()=>{},scheduleViewportMarkerRender=()=>{},layoutLabels=()=>{};
     class DOMPoint {
       constructor(x,y){this.x=x;this.y=y;}
       matrixTransform(){return this;}
@@ -103,6 +103,18 @@ test('zoom and resize preserve an in-bounds center and reset restores full view'
   assert.equal(vm.runInContext('vb.x', ctx), 0);
 });
 
+test('off-screen map points are excluded with a small render padding', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const vb={x:100,y:200,w:300,h:200};
+    ${section('function isMapPointInView(', 'let viewportMarkerFrame=null;')}
+  `,ctx);
+  assert.equal(vm.runInContext('isMapPointInView(150,250)',ctx),true);
+  assert.equal(vm.runInContext('isMapPointInView(400,400)',ctx),true);
+  assert.equal(vm.runInContext('isMapPointInView(50,250)',ctx),false);
+  assert.equal(vm.runInContext('isMapPointInView(150,500)',ctx),false);
+});
+
 test('troop markers stay compact at close zoom and group offsets scale with them', () => {
   const ctx = vm.createContext({});
   vm.runInContext(`
@@ -127,16 +139,16 @@ test('troop markers stay compact at close zoom and group offsets scale with them
   vm.runInContext('matrixScale=10; updateTroopMarkerSizes()', ctx);
   const scaled = vm.runInContext('markers.map(marker=>marker.transform)', ctx);
   const values = scaled.map(value => value.match(/^translate\(([^ ]+) 200\) scale\(([^)]+)\)$/).slice(1).map(Number));
-  assert.ok(Math.abs(values[0][1] * 10 * 17 - 40) < 1e-10);
+  assert.ok(Math.abs(values[0][1] * 10 * 17 - 28) < 1e-10);
   assert.ok(Math.abs((values[1][0] - values[0][0]) / values[0][1] - 19) < 1e-10);
   vm.runInContext('matrixScale=1; updateTroopMarkerSizes()', ctx);
   assert.equal(vm.runInContext('markers[1].transform', ctx), 'translate(109.5 200) scale(1)');
   vm.runInContext('matrixScale=null; updateTroopMarkerSizes()', ctx);
-  assert.match(vm.runInContext('markers[0].transform',ctx),/scale\(0\.235294/);
+  assert.match(vm.runInContext('markers[0].transform',ctx),/scale\(0\.164705/);
   vm.runInContext('visible=false; matrixScale=1; updateTroopMarkerSizes()',ctx);
   assert.match(vm.runInContext('markers[0].transform',ctx),/scale\(0\)$/);
   vm.runInContext('visible=true; matrixScale=10; frame()',ctx);
-  assert.match(vm.runInContext('markers[0].transform',ctx),/scale\(0\.235294/);
+  assert.match(vm.runInContext('markers[0].transform',ctx),/scale\(0\.164705/);
 });
 
 test('completed aircraft and ships render at their bases and scale with the map', () => {
@@ -157,6 +169,8 @@ test('completed aircraft and ships render at their bases and scale with the map'
     const $=id=>layers[id],document={createElementNS:(_,tag)=>new Element(tag)},svgNamespace='svg';
     let scale=1;
     const svg={getScreenCTM:()=>({a:scale})};
+    const vb={x:-1000,y:-1000,w:2000,h:2000};
+    const isMapPointInView=(x,y)=>x>=vb.x&&x<=vb.x+vb.w&&y>=vb.y&&y<=vb.y+vb.h;
     const me='player',isMapPreview=false,R={a:{name:'A',lp:[10,20]}},owner={a:'player'};
     const isAtWarWith=()=>false,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:100,y:20});
     const AIR_UNITS={fighter:{name:'Fighter',sprite:'stealth_jet (1).png',AirMaxHealth:1000}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'destrpyer (1).png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};

@@ -37,6 +37,7 @@ const apply=()=>{
   updateTroopMarkerSizes();
   updateSupportMarkerSizes();
   updateConstructionMarkerSizes();
+  scheduleViewportMarkerRender();
   layoutLabels();
 };
 function getCountryView(countryId){

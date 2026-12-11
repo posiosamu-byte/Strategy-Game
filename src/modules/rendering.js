@@ -1,6 +1,22 @@
 // Jokaisen alueen nimikkeen ankkuripiste ja pinta-ala on laskettu etukäteen country.js-tiedostossa ("lp" ja "area").
 // Piirtämismoduuli: nimikkeet, joukkomerkit, rakennusmerkit ja käyttöliittymien tilat.
 const regionGeometry=new Map(ids.map(id=>[id,{id,path:regions.get(id),point:{x:R[id].lp[0],y:R[id].lp[1]},area:R[id].area}]));
+function isMapPointInView(x,y,padding=25){
+  return x>=vb.x-padding&&x<=vb.x+vb.w+padding
+    &&y>=vb.y-padding&&y<=vb.y+vb.h+padding;
+}
+
+let viewportMarkerFrame=null;
+function scheduleViewportMarkerRender(){
+  if(viewportMarkerFrame!==null)return;
+  viewportMarkerFrame=requestAnimationFrame(()=>{
+    viewportMarkerFrame=null;
+    renderTroopMarkers();
+    renderSupportMarkers();
+    refreshConstructionMarkers();
+  });
+}
+
 const labelRecords=[];
 nationIds.forEach(id=>{
   const label=document.createElement('span');
@@ -118,6 +134,7 @@ function renderTroopMarkers(){
       return;
     }
     const [x,y]=R[renderRegionId].lp;
+    if(!isMapPointInView(x,y))return;
     const sameRegionGroups=[...markerGroups.values()].filter(candidate=>candidate.renderRegionId===renderRegionId);
     const index=sameRegionGroups.indexOf(group);
     const offset=(index-(sameRegionGroups.length-1)/2)*19;
@@ -199,7 +216,7 @@ function updateTroopMarkerSizes(){
   const screenScale=visible&&matrix&&Number.isFinite(matrix.a)&&matrix.a
     ?Math.abs(matrix.a)
     :visible?Math.min(bounds.width/vb.w,bounds.height/vb.h):0;
-  const scale=Number.isFinite(screenScale)&&screenScale>0?Math.min(1,40/(17*screenScale)):0;
+  const scale=Number.isFinite(screenScale)&&screenScale>0?Math.min(1,28/(17*screenScale)):0;
   if(!visible&&troopMarkerSizeFrame===null){
     troopMarkerSizeFrame=requestAnimationFrame(()=>{
       troopMarkerSizeFrame=null;
@@ -222,6 +239,7 @@ function renderSupportMarkers(){
   [...aircraft.filter(unit=>unit.ownerId===me&&unit.target).map(unit=>unit.target),
     ...ships.filter(unit=>unit.ownerId===me&&unit.route.length).map(unit=>unit.route[unit.route.length-1])]
     .forEach(point=>{
+      if(!isMapPointInView(point.x,point.y))return;
       const marker=document.createElementNS(svgNamespace,'g');
       marker.dataset.x=String(point.x);marker.dataset.y=String(point.y);
       marker.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${destinationScale})`);
@@ -256,6 +274,7 @@ function renderSupportMarkers(){
     groups.forEach(({unit})=>baseCounts.set(unit.baseCityId,(baseCounts.get(unit.baseCityId)||0)+1));
     const baseIndexes=new Map();
     groups.forEach(({unit,count,selected,health})=>{
+      if(!isMapPointInView(unit.x,unit.y))return;
       const index=baseIndexes.get(unit.baseCityId)||0;
       baseIndexes.set(unit.baseCityId,index+1);
       const marker=document.createElementNS(svgNamespace,'g');
@@ -321,6 +340,7 @@ function renderSupportMarkers(){
     units.filter(unit=>unit.ownerId===me&&selectedIds.has(unit.id)&&!unit.grounded&&!unit.dockedPortId).forEach(unit=>{
       const base=supportBase(unit);
       if(!base)return;
+      if(!isMapPointInView(unit.x,unit.y)&&!isMapPointInView(base.x,base.y))return;
       const circle=document.createElementNS(svgNamespace,'circle');
       circle.classList.add(kind==='aircraft'?'aircraft-range-circle':'ship-range-circle');
       circle.setAttribute('cx',String(base.x));circle.setAttribute('cy',String(base.y));
@@ -354,6 +374,7 @@ function renderSupportMarkers(){
         if(shownRanges.has(key))return;
         shownRanges.add(key);
         const [x,y]=R[currentRegionId].lp;
+        if(!isMapPointInView(x,y,range))return;
         const circle=document.createElementNS(svgNamespace,'circle');
         circle.classList.add('anti-air-range');
         circle.setAttribute('cx',String(x));circle.setAttribute('cy',String(y));
@@ -366,6 +387,7 @@ function renderSupportMarkers(){
   missileLayer.replaceChildren();
   if(!isMapPreview)supportMissiles.forEach((missile,index)=>{
     if(!supportTarget(missile.attack))return;
+    if(!isMapPointInView(missile.x,missile.y))return;
     const marker=document.createElementNS(svgNamespace,'g');
     marker.classList.add('support-missile');
     marker.dataset.index=String(index);
@@ -457,6 +479,14 @@ function syncConstructionMarker(regionId,buildingId,cityId=null){
   const option=getConstructionOption(regionId,buildingId,cityId);
   const key=constructionMarkerKey(regionId,buildingId,cityId);
   const projects=getConstructionProjects(regionId,buildingId,cityId);
+  const position=constructionPositions.get(key);
+  if(position&&!isMapPointInView(position.x,position.y)){
+    const marker=constructionMarkers.get(key);
+    if(marker)marker.remove();
+    constructionMarkers.delete(key);
+    updateConstructionMarkerSizes();
+    return;
+  }
   const visibleOwner=owner[regionId]===me
     ||(typeof isAtWarWith==='function'&&isAtWarWith(owner[regionId]));
   let marker=constructionMarkers.get(key);

@@ -16,6 +16,33 @@ function section(start, end) {
   return source.slice(first, last);
 }
 
+test('ground defence is weaker and troop markers have a smaller on-screen target', () => {
+  const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'rendering.js'), 'utf8');
+  assert.match(rendering, /28\/\(17\*screenScale\)/);
+
+  const ctx = vm.createContext({});
+  vm.runInContext(`
+    const GROUND_UNITS={
+      infantry:{attack:100,defence:150,maxHealth:1200,manpower:10000}
+    };
+    const warCasualties=new Map();
+    const getTroopCount=troop=>Math.max(0,Number.isFinite(troop.count)?Math.floor(troop.count):1);
+    const getTroopHealth=troop=>Math.max(0,Number.isFinite(troop.health)?troop.health:GROUND_UNITS[troop.type].maxHealth*getTroopCount(troop));
+    const getTroopMaxHealth=troop=>Math.max(GROUND_UNITS[troop.type].maxHealth*getTroopCount(troop),Number.isFinite(troop.maxHealth)?troop.maxHealth:0);
+    ${section('function getStackCombatPower(', 'let combatToastTimer')}
+  `, ctx);
+  const result = vm.runInContext(`
+    const attackers=[{id:1,type:'infantry',count:1,health:1200,maxHealth:1200}],
+      defenders=[{id:2,type:'infantry',count:1,health:1200,maxHealth:1200}];
+    resolveTroopBattleRound(attackers,defenders,0,0);
+  `, ctx);
+
+  const oldAttackDamage=100*0.3*(100/(100+(150*2*1.06)));
+  const oldDefenceDamage=(125*1.06)*0.3*((125*1.06)/((125*1.06)+100));
+  assert.ok(result.attackDamage > oldAttackDamage);
+  assert.ok(result.defenceDamage < oldDefenceDamage);
+});
+
 test('troop panel expands and shrinks with its contents without losing height when hidden', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'nation_control', 'control.html'), 'utf8');
   const start = html.indexOf('    function observeTroopFrame() {');

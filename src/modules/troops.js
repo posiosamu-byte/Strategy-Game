@@ -224,9 +224,9 @@ function resolveTroopBattleRound(attackers,defenders,battleDays=0,regionEntrench
   const attackerUnits=getStackUnitCount(attackers);
   const defenderUnits=getStackUnitCount(defenders);
   const parityBonus=attackerUnits>0&&defenderUnits>0&&attackerUnits>=defenderUnits*0.8
-    &&attackerUnits<=defenderUnits*1.2?2.0:1.35;
-  const entrenchmentBonus=1+Math.min(1.5,regionEntrenchment)
-    +Math.min(0.8,(Math.max(0,battleDays)+1)*0.06);
+    &&attackerUnits<=defenderUnits*1.2?1.8:1.25;
+  const entrenchmentBonus=1+Math.min(1.25,regionEntrenchment)
+    +Math.min(0.65,(Math.max(0,battleDays)+1)*0.05);
   const defencePower=getStackCombatPower(defenders,'defence')*parityBonus*entrenchmentBonus;
   const defenderAttackPower=getStackCombatPower(defenders,'attack')*1.25*entrenchmentBonus;
   const attackerDefencePower=getStackCombatPower(attackers,'defence');
