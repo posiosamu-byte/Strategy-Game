@@ -91,10 +91,13 @@ function getRegionRecruitmentQueue(regionId){
 }
 function startTroopRecruitment(regionId,unitId,cost){
   const unit=GROUND_UNITS[unitId];
-  if(!unit||owner[regionId]!==me||!Number.isSafeInteger(cost)||cost<0)return null;
+  const nationId=owner[regionId];
+  if(!unit||!nationId||!Number.isSafeInteger(cost)||cost<0)return null;
+  if(getRegionRecruitmentQueue(regionId).length>0)return null;
   const queuePosition=getRegionRecruitmentQueue(regionId).length+1;
   const project={
     regionId,
+    nationId,
     unitId,
     cost,
     remainingDays:RECRUITMENT_TRAINING_DAYS,
@@ -114,7 +117,7 @@ function advanceTroopRecruitment(){
     if(project.remainingDays>0)return;
     const index=troopRecruitmentQueue.indexOf(project);
     if(index>=0)troopRecruitmentQueue.splice(index,1);
-    if(owner[project.regionId]===me){
+    if(owner[project.regionId]===project.nationId){
       troopsByRegion.get(project.regionId)?.push(createTroop(project.unitId));
     }
     changed=true;

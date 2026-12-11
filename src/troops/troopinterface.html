@@ -154,7 +154,7 @@
         if(choice.id===data.frontlineTargetId)button.classList.add('active');
         frontlineOptions.appendChild(button);
       });
-      advanceButton.disabled = !data.controllable || !data.frontlineReady;
+      advanceButton.disabled = !data.controllable || !data.frontlineReady || !data.canAutoAdvance;
 
       data.units.forEach(unit => {
         const definition = window.GROUND_UNITS && window.GROUND_UNITS[unit.type];

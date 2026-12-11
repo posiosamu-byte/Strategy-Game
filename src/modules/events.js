@@ -157,8 +157,11 @@ function renderManagementConstruction(){
 function renderManagementMilitary(){
   managementPanelTitle.textContent='Military';
   managementPanelContent.replaceChildren();
-  const troops=troopsByRegion.get(sel)||[];
-  const totalUnits=troops.reduce((total,troop)=>total+getTroopCount(troop),0);
+  const troops=[...troopsByRegion.entries()].flatMap(([regionId,regionalTroops])=>{
+    if(owner[regionId]!==me)return[];
+    return regionalTroops.map(troop=>({regionId,troops:regionalTroops,troop}));
+  });
+  const totalUnits=troops.reduce((total,entry)=>total+getTroopCount(entry.troop),0);
   const actions=document.createElement('div');
   actions.className='management-panel-actions';
   ['select-all','merge-selected','move-selected'].forEach(action=>{
@@ -172,13 +175,13 @@ function renderManagementMilitary(){
   managementPanelContent.append(actions);
   const grid=document.createElement('div');
   grid.className='management-panel-grid';
-  troops.forEach(troop=>{
+  troops.forEach(({regionId,troop})=>{
     const definition=GROUND_UNITS[troop.type];
     if(!definition)return;
     const card=createManagementCard(
       `/troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
       `${definition.name} ×${getTroopCount(troop)}`,
-      `Health ${Math.ceil(getTroopHealth(troop))}/${Math.ceil(getTroopMaxHealth(troop))} · Attack ${definition.attack} · Defence ${definition.defence}`,
+      `${R[regionId].name} · Health ${Math.ceil(getTroopHealth(troop))}/${Math.ceil(getTroopMaxHealth(troop))} · Attack ${definition.attack} · Defence ${definition.defence}`,
       selectedTroopIds.has(troop.id)?'Selected':'Select',
       false,
       {action:'management-select-unit',unitId:troop.id}
@@ -700,7 +703,7 @@ window.addEventListener('message',event=>{
       const borderingNationIds=new Set(
         [...neighborsByRegion.get(regionId)]
           .map(neighborId=>owner[neighborId])
-          .filter(ownerId=>ownerId!==me&&isAtWarWith(ownerId))
+          .filter(ownerId=>ownerId!==me)
       );
       if(!borderingNationIds.has(enemyId)){
         console.error('Frontline requested a nation that does not border this state.');
@@ -915,11 +918,11 @@ window.addEventListener('message',event=>{
       remainingDays:90,
       complete:false
     });
-    justifiedWarGoals.delete(id);
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='declare-war'){
     if(!sel||owner[sel]===me||typeof id!=='string'||owner[sel]!==id
-      ||!justifiedWarGoals.has(id)){
+      ||!justifiedWarGoals.has(id)
+      ||!warGoalJustifications.get(id)?.complete){
       console.error('Control panel requested an invalid war declaration.');
       return;
     }

@@ -15,6 +15,7 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
       el.classList.toggle('hot',oa!==ob&&(oa===me||ob===me));
     });
   }
+  if(typeof refreshConstructionMarkers==='function')refreshConstructionMarkers();
   ids.forEach(id=>{
     const reachable=troopMoveSelection
       ?(owner[id]===me
@@ -112,7 +113,8 @@ function moveSelectedTroop(destinationId){
     currentRegionId:troopMoveSelection.fromRegionId,
     currentRegionName:R[troopMoveSelection.fromRegionId].name,
     destinationRegionName:R[destinationId].name,
-    enemyCapture
+    enemyCapture,
+    attackerOwner:me
   };
   troop.movement=movement;
   troopMovements.set(troop.id,movement);
@@ -129,6 +131,9 @@ function resetGame(){
   frontlineAssignments.clear();
   frontlineEnabledEnemyId=null;
   autoAdvanceEnabled=false;
+  if(window.AI_MILITARY&&typeof window.AI_MILITARY.reset==='function'){
+    window.AI_MILITARY.reset();
+  }
   activeWars.clear();
   justifiedWarGoals.clear();
   warGoalJustifications.clear();
@@ -145,6 +150,9 @@ function resetGame(){
   initializeTroopGarrisons();
   updateControlledPopulations(true);
   resetConstruction();
+  if(window.AI_ECONOMY&&typeof window.AI_ECONOMY.initialize==='function'){
+    window.AI_ECONOMY.initialize();
+  }
   treasury.reset();
   sovietUnionFormed=false;
   germanReichFormed=false;

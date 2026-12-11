@@ -224,12 +224,25 @@ function getConstructionProjects(regionId,buildingId,cityId){
     &&project.buildingId===buildingId&&project.cityId===cityId);
 }
 
+function refreshConstructionMarkers(){
+  [...constructionPositions.keys()].forEach(key=>{
+    try{
+      const [regionId,buildingId,cityId]=JSON.parse(key);
+      syncConstructionMarker(regionId,buildingId,cityId||null);
+    }catch(error){
+      console.error('Cannot refresh an invalid construction marker position.',error);
+    }
+  });
+}
+
 function syncConstructionMarker(regionId,buildingId,cityId=null){
   const option=getConstructionOption(regionId,buildingId,cityId);
   const key=constructionMarkerKey(regionId,buildingId,cityId);
   const projects=getConstructionProjects(regionId,buildingId,cityId);
+  const visibleOwner=owner[regionId]===me
+    ||(typeof isAtWarWith==='function'&&isAtWarWith(owner[regionId]));
   let marker=constructionMarkers.get(key);
-  if((!option.level&&!projects.length)||isMapPreview){
+  if((!option.level&&!projects.length)||isMapPreview||!visibleOwner){
     if(marker)marker.remove();
     constructionMarkers.delete(key);
     updateConstructionMarkerSizes();
@@ -442,14 +455,13 @@ function postTroopInterfaceState(){
   const borderingNationIds=[...new Set(
     [...neighborsByRegion.get(activeTroopRegion)]
       .map(regionId=>owner[regionId])
-      .filter(ownerId=>ownerId!==me&&isAtWarWith(ownerId))
+      .filter(ownerId=>ownerId!==me)
   )];
   const frontlineTargetId=borderingNationIds.includes(frontlineEnabledEnemyId)
     ?frontlineEnabledEnemyId
     :borderingNationIds[0]||[...activeWars.keys()][0]||null;
   const frontlineReady=frontlineEnabledEnemyId===frontlineTargetId
-    &&[...frontlineAssignments.values()].includes(frontlineTargetId)
-    &&isAtWarWith(frontlineTargetId);
+    &&[...frontlineAssignments.values()].includes(frontlineTargetId);
   troopInterfaceFrame.contentWindow.postMessage({
     type:'troop-interface-state',
     regionId:activeTroopRegion,
@@ -463,6 +475,7 @@ function postTroopInterfaceState(){
     moveTargets:[...getOwnedMoveTargets(activeTroopRegion),...getWarMoveTargets(activeTroopRegion)]
       .map(id=>({id,name:R[id].name,enemy:owner[id]!==me})),
     autoAdvanceEnabled,
+    canAutoAdvance:isAtWarWith(frontlineTargetId),
     borderingNationIds:borderingNationIds.map(ownerId=>({
       id:ownerId,
       name:nationName(ownerId)

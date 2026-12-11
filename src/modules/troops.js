@@ -364,9 +364,10 @@ function processTroopMovements(){
       continue;
     }
     const {troops:sourceTroops,troop}=located;
-    if(owner[movement.fromRegionId]!==me
-      ||(!movement.enemyCapture&&owner[movement.destinationId]!==me)
-      ||(movement.enemyCapture&&owner[movement.destinationId]===me)){
+    const movementOwner=owner[movement.fromRegionId];
+    if(!movementOwner
+      ||(!movement.enemyCapture&&owner[movement.destinationId]!==movementOwner)
+      ||(movement.enemyCapture&&owner[movement.destinationId]===movement.attackerOwner)){
       cancelTroopMovement(troop);
       changed=true;
       continue;
@@ -422,7 +423,13 @@ function processTroopMovements(){
     const defenders=troopsByRegion.get(destinationId);
     const attackers=attackEntries.map(entry=>entry.troop);
     const formerOwner=owner[destinationId];
-    if(!attackers.length||owner[destinationId]===me)return;
+    const attackerOwner=attackEntries[0]?.movement?.attackerOwner
+      ||owner[attackEntries[0]?.regionId]
+      ||me;
+    if(window.AI_MILITARY&&typeof window.AI_MILITARY.onAttack==='function'){
+      window.AI_MILITARY.onAttack(formerOwner,attackerOwner);
+    }
+    if(!attackers.length||owner[destinationId]===attackerOwner)return;
     if(!defenders.length){
       if(captureBattledRegion(destinationId,attackEntries,formerOwner))capturedRegions.add(destinationId);
       changed=true;
@@ -497,7 +504,19 @@ function showBattleMessage(regionId,message){
 function captureBattledRegion(destinationId,attackEntries,formerOwner){
   const surviving=attackEntries.filter(entry=>getTroopHealth(entry.troop)>0);
   if(!surviving.length)return;
-  setRegionOwner(destinationId,me);
+  const capturedDefenders=troopsByRegion.get(destinationId)
+    .filter(troop=>getTroopHealth(troop)>0&&getTroopCount(troop)>0);
+  const attackerOwner=attackEntries[0]?.movement?.attackerOwner
+    ||owner[attackEntries[0]?.regionId]
+    ||me;
+  if(window.AI_MILITARY&&typeof window.AI_MILITARY.onAttack==='function'){
+    window.AI_MILITARY.onAttack(formerOwner,attackerOwner);
+  }
+  setRegionOwner(destinationId,attackerOwner);
+  capturedDefenders.forEach(troop=>{
+    const currentOwner=owner[destinationId];
+    if(currentOwner===me)frontlineAssignments.delete(troop.id);
+  });
   if(window.POPULATION_DATA&&typeof window.POPULATION_DATA.updateControlledPopulations==='function'){
     window.POPULATION_DATA.updateControlledPopulations(owner);
   }
@@ -517,7 +536,9 @@ function captureBattledRegion(destinationId,attackEntries,formerOwner){
     troopMovements.delete(troop.id);
     delete troop.movement;
   });
-  showBattleMessage(destinationId,`Victory at ${R[destinationId].name}. Enemy forces are gone and the state is occupied.`);
+  showBattleMessage(destinationId,capturedDefenders.length
+    ?`Victory at ${R[destinationId].name}. ${capturedDefenders.length} enemy unit stacks were captured and the state is occupied.`
+    :`Victory at ${R[destinationId].name}. Enemy forces are gone and the state is occupied.`);
   return true;
 }
 function processWarGoalJustifications(){
