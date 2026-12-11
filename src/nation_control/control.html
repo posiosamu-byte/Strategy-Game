@@ -369,6 +369,8 @@
   </main>
   <script src="../economy/economy.js"></script>
   <script src="../troops/troops.js"></script>
+  <script src="../troops/navy.js?v=naval-range"></script>
+  <script src="../troops/Air.js?v=aircraft-strike"></script>
   <script>
     const modeTitle = document.getElementById('mode-title');
     const playerName = document.getElementById('player-name');
@@ -642,6 +644,70 @@
         section.appendChild(row);
       });
       parent.appendChild(section);
+
+      const navalSection = document.createElement('section');
+      navalSection.className = 'construction-group';
+      const navalHeading = document.createElement('h3');
+      navalHeading.textContent = 'Warships';
+      navalSection.appendChild(navalHeading);
+      const ports = selected.construction.cities.filter(city =>
+        city.options.some(option => option.id === 'port' && option.level > 0));
+      if (selected.construction.statePort) ports.push(selected.construction.statePort);
+      if (!ports.length) addParagraph(navalSection, 'Build a port in a coastal state or city to recruit ships.', 'mute');
+      ports.forEach(city => {
+        addParagraph(navalSection, `Port: ${city.name}`);
+        Object.entries(window.NAVAL_ASSETS).forEach(([unitId, definition]) => {
+          const row = document.createElement('div');
+          row.className = 'recruit-option';
+          const description = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`;
+          description.appendChild(title);
+          addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${new Intl.NumberFormat().format(definition.manpower)}`);
+          const button = document.createElement('button');
+          button.className = 'act';
+          button.type = 'button';
+          button.dataset.action = 'recruit-ship';
+          button.dataset.unitId = unitId;
+          button.dataset.cityId = city.id;
+          button.textContent = 'Recruit';
+          button.disabled = latestState.moneyBalance < definition.money || selected.availableManpower < definition.manpower;
+          row.append(description, button);
+          navalSection.appendChild(row);
+        });
+      });
+      parent.appendChild(navalSection);
+
+      const airSection = document.createElement('section');
+      airSection.className = 'construction-group';
+      const airHeading = document.createElement('h3');
+      airHeading.textContent = 'Aircraft';
+      airSection.appendChild(airHeading);
+      const airports = selected.construction.cities.filter(city => city.buildings.airport > 0);
+      if (!airports.length) addParagraph(airSection, 'Build an airport to recruit aircraft.', 'mute');
+      airports.forEach(city => {
+        addParagraph(airSection, `Airport: ${city.name}`);
+        Object.entries(window.AIR_UNITS).forEach(([unitId, definition]) => {
+          const row = document.createElement('div');
+          row.className = 'recruit-option';
+          const description = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`;
+          description.appendChild(title);
+          addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${definition.manpower}`);
+          const button = document.createElement('button');
+          button.className = 'act';
+          button.type = 'button';
+          button.dataset.action = 'recruit-aircraft';
+          button.dataset.unitId = unitId;
+          button.dataset.cityId = city.id;
+          button.textContent = 'Recruit';
+          button.disabled = latestState.moneyBalance < definition.money || selected.availableManpower < definition.manpower;
+          row.append(description, button);
+          airSection.appendChild(row);
+        });
+      });
+      parent.appendChild(airSection);
     }
 
     function render(state) {
@@ -814,6 +880,31 @@
         }, '*');
         return;
       }
+      if (button.dataset.action === 'recruit-ship') {
+        if (!latestState || !latestState.selected || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Ships can only be recruited in a player-owned state.');
+          return;
+        }
+        window.parent.postMessage({
+          type:'control-action',
+          action:'recruit-ship',
+          id:latestState.selected.id,
+          unitId:button.dataset.unitId,
+          cityId:button.dataset.cityId
+        }, '*');
+        return;
+      }
+      if (button.dataset.action === 'recruit-aircraft') {
+        if (!latestState || !latestState.selected || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Aircraft can only be recruited in a player-owned state.');
+          return;
+        }
+        window.parent.postMessage({
+          type:'control-action', action:'recruit-aircraft', id:latestState.selected.id,
+          unitId:button.dataset.unitId, cityId:button.dataset.cityId
+        }, '*');
+        return;
+      }
       if (button.dataset.action === 'open-recruit') {
         if (!latestState || !latestState.selected || latestState.selected.ownerId !== latestState.playerId) {
           console.error('Recruitment can only be opened for a player-owned state.');
@@ -940,6 +1031,18 @@
           : event.data.reason === 'insufficient-manpower'
             ? `Not enough manpower. This unit requires ${event.data.manpowerCost}; you have ${event.data.manpower} available.`
             : `Not enough money. This unit costs €${window.ECONOMY.formatMoney(event.data.cost)}.`;
+        if (latestState) render(latestState);
+        return;
+      }
+      if (event.source === window.parent && event.data && event.data.type === 'naval-recruitment-result') {
+        recruitmentNoticeSuccess = Boolean(event.data.success);
+        recruitmentNotice = event.data.message;
+        if (latestState) render(latestState);
+        return;
+      }
+      if (event.source === window.parent && event.data && event.data.type === 'aircraft-recruitment-result') {
+        recruitmentNoticeSuccess = Boolean(event.data.success);
+        recruitmentNotice = event.data.message;
         if (latestState) render(latestState);
         return;
       }

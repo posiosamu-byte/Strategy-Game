@@ -106,6 +106,68 @@ select {
   pointer-events: auto;
 }
 
+#ships-layer { pointer-events: none; }
+#ship-destinations, #ship-range { pointer-events: none; }
+.ship-range-circle {
+  fill: rgba(72, 173, 255, .08);
+  stroke: #58baff;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  animation: aircraft-range-pulse 1.5s ease-in-out infinite alternate;
+}
+.ship-destination-dot {
+  fill: #fff;
+  stroke: #173c60;
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: destination-dot-pulse 0.7s ease-in-out infinite alternate;
+}
+.ship-destination-pulse {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ship-destination-pulse 1.4s ease-out infinite;
+}
+@keyframes ship-destination-pulse {
+  from { transform: scale(0.7); opacity: 1; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+@keyframes destination-dot-pulse {
+  from { transform: scale(0.8); }
+  to { transform: scale(1.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ship-destination-dot, .ship-destination-pulse { animation: none; }
+}
+.ship-marker { pointer-events: auto; cursor: pointer; }
+.ship-marker circle { fill: #173c60; stroke: #fff; stroke-width: 1.5; }
+.ship-marker.enemy circle { fill: #9c3434; }
+.ship-marker.selected circle { stroke: #ffd34e; stroke-width: 3; }
+.ship-marker path { fill: #fff; pointer-events: none; }
+#aircraft-layer, #aircraft-range { pointer-events: none; }
+.aircraft-marker { pointer-events: auto; cursor: pointer; }
+.aircraft-marker circle { fill: #416420; stroke: #fff; stroke-width: 1.5; }
+.aircraft-marker.selected circle { stroke: #ffd34e; stroke-width: 3; }
+.aircraft-marker.attacking circle { stroke: #ff6b5b; stroke-width: 3; }
+.aircraft-marker path { fill: #fff; pointer-events: none; }
+.aircraft-range-circle {
+  fill: rgba(255, 215, 72, .08);
+  stroke: #ffd748;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  animation: aircraft-range-pulse 1.5s ease-in-out infinite alternate;
+}
+@keyframes aircraft-range-pulse {
+  from { opacity: .4; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aircraft-range-circle, .ship-range-circle { animation: none; }
+}
+
 #war-widget {
   position: fixed;
   z-index: 12;
@@ -546,7 +608,9 @@ select {
 }
 #construction-interface-card dd { margin: 0; text-align: right; }
 #construction-close { float: right; }
-#construction-close, #construction-upgrade, #construction-sell, #construction-move {
+#construction-close, #construction-upgrade, #construction-sell, #construction-move,
+#construction-manage-ships, #construction-manage-aircraft,
+.ship-management-row button, .aircraft-management-row button {
   padding: 8px 12px;
   border: 1px solid var(--edge);
   border-radius: 7px;
@@ -555,11 +619,32 @@ select {
   cursor: pointer;
   font: inherit;
 }
-#construction-upgrade:disabled, #construction-sell:disabled, #construction-move:disabled {
+#construction-upgrade:disabled, #construction-sell:disabled, #construction-move:disabled,
+.ship-management-row button:disabled, .aircraft-management-row button:disabled {
   opacity: .5;
   cursor: not-allowed;
 }
 #construction-notice { min-height: 1.5em; }
+#ship-management[hidden], #construction-manage-ships[hidden],
+#aircraft-management[hidden], #construction-manage-aircraft[hidden] { display: none; }
+.ship-management-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.ship-management-row p {
+  margin: 4px 0 0;
+  color: var(--mute);
+  font-size: .85em;
+}
+.ship-management-row button { flex-shrink: 0; }
+.aircraft-management-row { padding: 8px 0; border-bottom: 1px solid var(--edge); }
+.aircraft-management-row p { margin: 4px 0; color: var(--mute); font-size: .85em; }
+.aircraft-management-row button { margin: 4px 4px 4px 0; }
+.aircraft-troop-amount { width: 4em; margin: 4px; }
 
 #laws-overlay[hidden] {
   display: none;

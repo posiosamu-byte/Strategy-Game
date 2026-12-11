@@ -22,6 +22,7 @@ test('battle captures repaint the state and refresh both country labels', () => 
     const me='player',owner={home:'player',enemy:'enemy'};
     const regionIdsByOwner=new Map([['player',new Set(['home'])],['enemy',new Set(['enemy'])]]);
     const dirtyLabels=new Set(),entrenchmentByRegion=new Map(),constructionMarkers=new Map();
+    const citiesByRegion=new Map(),statePortId=id=>'region:'+id,releasePortShips=()=>0,renderShipMarkers=()=>{};
     const pendingConstructionPlacement=null,window={};
     const troop={id:1,health:100},movement={
       fromRegionId:'home',destinationId:'enemy',enemyCapture:true,battling:true
@@ -251,9 +252,10 @@ test('labels follow remaining territory and region colors use the actual owner',
 
   vm.runInContext(`
     const ids=['enemy','other'],sel=null,troopMoveSelection=null;
+    const constructionMarkers=new Map(),isAtWarWith=()=>false;
     const colors={player:'#123456',enemy:'#abcdef'},col=id=>colors[owner[id]];
     const regions=new Map(ids.map(id=>[id,{style:{},classList:{toggle:()=>{}}}]));
-    const renderTroopMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
+    const renderTroopMarkers=()=>{},renderShipMarkers=()=>{},renderAircraftMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
     const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
     ${section('function render({regionIds=ids', '// Nosta valittu maa')}
     render({regionIds:ids,updateBorders:false,updateLabels:false});

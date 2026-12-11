@@ -56,7 +56,7 @@ test('campaign loads after fading to black and zooms only after fading out', () 
   assert.equal(vm.runInContext("transitionScreen.classList.contains('active')", ctx), true);
 
   vm.runInContext("transitionScreen.dispatch('transitionend', {propertyName:'opacity'})", ctx);
-  assert.equal(vm.runInContext('game.src', ctx), 'map/Map.html?country=fi&v=construction-queue');
+  assert.equal(vm.runInContext('game.src', ctx), 'map/Map.html?country=fi&v=coastal-ports');
   assert.equal(vm.runInContext('messages.length', ctx), 0);
 
   vm.runInContext("game.dispatch('load')", ctx);

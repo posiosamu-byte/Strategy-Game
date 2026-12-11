@@ -25,7 +25,7 @@ function createViewport(width, height) {
       getScreenCTM:()=>({inverse:()=>({})})
     };
     const cityLayer={classList:{toggle:()=>{}}};
-    const updateCityLabelSizes=()=>{},updateTroopMarkerSizes=()=>{},updateConstructionMarkerSizes=()=>{},layoutLabels=()=>{};
+    const updateCityLabelSizes=()=>{},updateTroopMarkerSizes=()=>{},updateShipMarkerSizes=()=>{},updateAircraftMarkerSizes=()=>{},updateConstructionMarkerSizes=()=>{},layoutLabels=()=>{};
     class DOMPoint {
       constructor(x,y){this.x=x;this.y=y;}
       matrixTransform(){return this;}
