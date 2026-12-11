@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="../styles.css?v=manpower-hud-coastline">
-<link rel="stylesheet" href="../ui-theme.css?v=military-ui">
+<link rel="stylesheet" href="../styles.css?v=escape-menu">
+<link rel="stylesheet" href="../ui-theme.css?v=escape-menu">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -5064,7 +5064,7 @@
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
-<iframe id="control-panel" src="../nation_control/control.html?v=military-ui&amp;panel=decisions&amp;troops=expanded&amp;war-goals=plain&amp;prices=discount" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/control.html?v=escape-menu&amp;panel=decisions&amp;troops=expanded&amp;war-goals=plain&amp;prices=discount" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="combat-toast" hidden role="status" aria-live="polite"></div>
@@ -5167,6 +5167,19 @@
     <iframe id="laws-frame" src="../nation_control/laws.html?v=military-ui" title="National laws"></iframe>
   </section>
 </div>
+<div id="game-menu" hidden>
+  <section id="game-menu-card" role="dialog" aria-modal="true" aria-labelledby="game-menu-title" aria-describedby="game-menu-description">
+    <p class="game-menu-kicker">Nation command</p>
+    <h2 id="game-menu-title">Game menu</h2>
+    <p id="game-menu-description">Game paused</p>
+    <div class="game-menu-actions">
+      <button id="game-menu-resume" type="button">Resume game</button>
+      <button id="game-menu-reset" type="button">Reset game</button>
+      <button id="game-menu-main" type="button">Main menu</button>
+    </div>
+    <p class="game-menu-hint">Resetting or leaving ends the current campaign.</p>
+  </section>
+</div>
 <div id="super-event" hidden>
   <section id="super-event-card" role="dialog" aria-modal="true" aria-labelledby="super-event-title" aria-describedby="super-event-story">
     <header id="super-event-header">
@@ -5210,10 +5223,11 @@
 <script src="../modules/troops.js?v=slower-movement" defer></script>
 <script src="../modules/economy.js?v=slower-movement" defer></script>
 <script src="../modules/support.js?v=support-combat" defer></script>
-<script src="../modules/events.js?v=ground-capture" defer></script>
+<script src="../modules/events.js?v=escape-menu" defer></script>
 <script src="../modules/rendering.js?v=marker-sizing" defer></script>
 <script src="../modules/game.js?v=transport-ships" defer></script>
 <script src="../modules/map.js?v=pointer-recovery" defer></script>
+<script src="../modules/game-menu.js?v=1" defer></script>
 <script src="../ai_nation/ai_economy.js?v=ai-economy" defer></script>
 <script src="../ai_nation/ai_military.js?v=transport-ships" defer></script>
 </body>

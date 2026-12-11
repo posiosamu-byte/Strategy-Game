@@ -759,8 +759,9 @@ GameTime.onDay(processSupportUnits);
 GameTime.onDay(processEntrenchment);
 GameTime.onDay(processWarGoalJustifications);
 setInterval(()=>{
-  if(GameTime.tick(!!activeSuperEvent))postTimeState();
-  updateSupportMissilePositions();
+  const menuOpen=!$('game-menu').hidden;
+  if(GameTime.tick(!!activeSuperEvent||menuOpen))postTimeState();
+  if(!menuOpen)updateSupportMissilePositions();
 },100);
 
 function playSuperEventMusic(){
@@ -1452,8 +1453,6 @@ window.addEventListener('message',event=>{
       return;
     }
     render({regionIds:[],updateBorders:false,updateLabels:false});
-  }else if(action==='reset'){
-    resetGame();
   }else if(action==='reform-soviet-union'){
     if(!canReformSovietUnion()){
       console.error('Control panel requested an invalid Soviet Union reform.');

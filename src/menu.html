@@ -675,6 +675,7 @@
       function showCampaign() {
         game.classList.add('visible');
         menu.hidden = true;
+        game.focus();
         transitionScreen.addEventListener('transitionend', onFadeOut);
         transitionScreen.classList.remove('active');
       }

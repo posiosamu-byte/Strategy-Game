@@ -1,0 +1,108 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'game-menu.js'), 'utf8');
+
+function createGameMenu() {
+  const ctx = vm.createContext({ URL });
+  vm.runInContext(`
+    class Element {
+      constructor() { this.hidden = true; this.listeners = {}; }
+      addEventListener(type, fn) { this.listeners[type] = fn; }
+      focus() { document.activeElement = this; }
+      click() { this.listeners.click({target: this}); }
+    }
+    class KeyboardEvent {
+      constructor(type, options) { this.type = type; Object.assign(this, options); }
+      preventDefault() { this.defaultPrevented = true; }
+      stopPropagation() { this.stopped = true; }
+    }
+    class Document {
+      constructor() { this.listeners = {}; this.frames = []; }
+      addEventListener(type, fn) { this.listeners[type] = fn; }
+      querySelectorAll() { return this.frames; }
+      dispatchEvent(event) { event.currentTarget = this; this.listeners[event.type](event); }
+    }
+    const document = new Document(), child = new Document();
+    document.frames.push({contentDocument: child});
+    const ids = ['game-menu', 'game-menu-resume', 'game-menu-reset', 'game-menu-main'];
+    const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
+    const $ = id => elements[id];
+    const window = {location: {href: 'http://localhost/map/Map.html?country=de'}, top: {location: {}}};
+    let isMapPreview = false, pendingConstructionPlacement = null, supportOrdersActive = false;
+    const constructionOverlay = new Element(), managementPanel = new Element();
+    const superEventOverlay = new Element(), troopInterfaceOverlay = new Element();
+    const lawsOverlay = new Element(), peaceOptions = new Element();
+    document.activeElement = new Element();
+    const originalFocus = document.activeElement;
+    ${source}
+    function key(target, key, extra = {}) {
+      const event = new KeyboardEvent('keydown', {key, ...extra});
+      target.dispatchEvent(event);
+      return event;
+    }
+  `, ctx);
+  return ctx;
+}
+
+test('Escape toggles the menu and restores focus; Tab stays inside', () => {
+  const ctx = createGameMenu();
+  vm.runInContext("key(document, 'Escape')", ctx);
+  assert.equal(vm.runInContext('gameMenu.hidden', ctx), false);
+  assert.equal(vm.runInContext('document.activeElement === gameMenuButtons[0]', ctx), true);
+  vm.runInContext("key(document, 'Tab', {shiftKey:true})", ctx);
+  assert.equal(vm.runInContext('document.activeElement === gameMenuButtons[2]', ctx), true);
+  vm.runInContext("key(document, 'Tab')", ctx);
+  assert.equal(vm.runInContext('document.activeElement === gameMenuButtons[0]', ctx), true);
+  vm.runInContext("key(document, 'Escape')", ctx);
+  assert.equal(vm.runInContext('gameMenu.hidden', ctx), true);
+  assert.equal(vm.runInContext('document.activeElement === originalFocus', ctx), true);
+});
+
+test('Escape works from a game iframe but leaves existing panels to their handlers', () => {
+  const ctx = createGameMenu();
+  vm.runInContext("managementPanel.hidden=false; key(child, 'Escape')", ctx);
+  assert.equal(vm.runInContext('gameMenu.hidden', ctx), true);
+  vm.runInContext("managementPanel.hidden=true; key(child, 'Escape')", ctx);
+  assert.equal(vm.runInContext('gameMenu.hidden', ctx), false);
+  vm.runInContext("key(child, 'Escape'); peaceOptions.hidden=false; key(document, 'Escape')", ctx);
+  assert.equal(vm.runInContext('peaceOptions.hidden && gameMenu.hidden', ctx), true);
+  vm.runInContext("isMapPreview=true; key(document, 'Escape')", ctx);
+  assert.equal(vm.runInContext('gameMenu.hidden', ctx), true);
+});
+
+test('reset and main menu navigate the whole campaign to their respective screens', () => {
+  const ctx = createGameMenu();
+  vm.runInContext('gameMenuButtons[1].click()', ctx);
+  assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/menu.html');
+  vm.runInContext('gameMenuButtons[2].click()', ctx);
+  assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/main-menu.html');
+});
+
+test('opening the menu blocks game time and missile updates without changing the pause state', () => {
+  const events = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'events.js'), 'utf8').replace(/\r\n/g, '\n');
+  const start = events.indexOf('setInterval(()=>{\n  const menuOpen=');
+  const end = events.indexOf('},100);', start);
+  assert.ok(start >= 0 && end > start);
+  const ctx = vm.createContext({});
+  vm.runInContext(`
+    const menu={hidden:false}, calls=[];
+    const $=()=>menu;
+    const GameTime={state:{paused:false},tick:blocked=>{calls.push(['tick',blocked]);return false;}};
+    let activeSuperEvent=null;
+    function updateSupportMissilePositions(){calls.push(['missiles']);}
+    function postTimeState(){}
+    let runInterval;
+    function setInterval(fn){runInterval=fn;}
+    ${events.slice(start,end+7)}
+    runInterval();
+  `, ctx);
+  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(calls)', ctx)), [['tick', true]]);
+  assert.equal(vm.runInContext('GameTime.state.paused', ctx), false);
+  vm.runInContext('menu.hidden=true; runInterval()', ctx);
+  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(calls.slice(1))', ctx)),
+    [['tick', false], ['missiles']]);
+});
