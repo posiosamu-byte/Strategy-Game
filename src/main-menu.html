@@ -7,22 +7,21 @@
   <style>
     :root {
       color-scheme: dark;
-      --rust: #a84e2d;
-      --line: rgba(214, 220, 226, .16);
-      --text: #ffffff;
-      --muted: #ffffff;
+      --line: #77868b;
+      --text: #f0eee3;
+      --muted: #b7c3c4;
+      --copper: #dbb484;
     }
 
     * { box-sizing: border-box; }
 
     body {
-      min-width: 900px;
+      min-width: 320px;
       min-height: 100vh;
       margin: 0;
-      overflow: hidden;
       font-family: Georgia, "Times New Roman", serif;
       color: var(--text);
-      background: #101411;
+      background: #101c20;
     }
 
     body::before {
@@ -31,7 +30,7 @@
       z-index: 0;
       inset: -12px;
       background: url("Menu_kuvat/Flag_Map_of_Europe.jpg") center / cover no-repeat;
-      filter: blur(3px);
+      filter: grayscale(.55) blur(2px);
       transform: scale(1.02);
       pointer-events: none;
     }
@@ -41,7 +40,10 @@
       position: fixed;
       z-index: 1;
       inset: 0;
-      background: rgba(8, 12, 10, .38);
+      background:
+        linear-gradient(90deg, rgba(8, 20, 25, .9), rgba(11, 24, 28, .67)),
+        repeating-linear-gradient(0deg, transparent 0 59px, rgba(194, 214, 212, .05) 60px),
+        repeating-linear-gradient(90deg, transparent 0 59px, rgba(194, 214, 212, .05) 60px);
       pointer-events: none;
     }
 
@@ -52,40 +54,109 @@
       width: 100%;
       min-height: 100vh;
       place-items: center;
-      padding: 40px;
+      padding: 32px 20px;
     }
 
     .menu-panel {
       position: relative;
-      width: min(620px, 72vw);
-      padding: 54px 58px 48px;
+      width: min(580px, 100%);
+      padding: clamp(36px, 7vw, 58px);
       border: 1px solid var(--line);
-      border-radius: 10px;
-      background: rgba(13, 18, 15, .88);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, .48);
+      background:
+        repeating-linear-gradient(115deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 5px),
+        linear-gradient(145deg, rgba(45, 65, 69, .97), rgba(17, 29, 33, .98));
+      box-shadow: inset 0 0 0 5px #17272c, inset 0 0 0 6px #93a2a263,
+        0 25px 70px #000b;
       text-align: center;
     }
 
+    .menu-panel::before,
+    .menu-panel::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+    }
+
+    .menu-panel::before {
+      top: 13px;
+      left: 13px;
+      border-top: 2px solid var(--copper);
+      border-left: 2px solid var(--copper);
+    }
+
+    .menu-panel::after {
+      right: 13px;
+      bottom: 13px;
+      border-right: 2px solid var(--copper);
+      border-bottom: 2px solid var(--copper);
+    }
+
+    .insignia {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 24px;
+      place-items: center;
+      border: 1px solid #c6a579;
+      background: #263b3d;
+      box-shadow: inset 0 0 0 3px #16272b, 0 3px 8px #0008;
+      color: var(--copper);
+      font-size: 20px;
+      transform: rotate(45deg);
+    }
+
+    .insignia span { transform: rotate(-45deg); }
+
     .brand {
       margin: 0 0 10px;
-      color: #ffffff;
+      color: #f2ead8;
       font-family: Georgia, "Times New Roman", serif;
       font-size: clamp(48px, 7vw, 82px);
       font-weight: 500;
       line-height: 1;
-      letter-spacing: .02em;
+      letter-spacing: .08em;
       text-transform: uppercase;
-      text-shadow: 2px 3px 0 rgba(24, 9, 5, .75);
+      text-shadow: 0 3px 12px #000b;
     }
 
     .subtitle {
-      margin: 0 0 38px;
+      margin: 0 0 25px;
       color: var(--muted);
       font-family: Inter, ui-sans-serif, system-ui, sans-serif;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: .16em;
+      letter-spacing: .25em;
       text-transform: uppercase;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 25px;
+      color: var(--copper);
+      font-size: 11px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #bba178);
+    }
+
+    .divider::after { transform: rotate(180deg); }
+
+    .description {
+      margin: 0 auto 28px;
+      max-width: 340px;
+      color: var(--muted);
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
     }
 
     .country-button {
@@ -94,10 +165,10 @@
       min-height: 58px;
       align-items: center;
       justify-content: center;
-      border: 1px solid #ffffff;
-      border-radius: 8px;
-      background: #ffffff;
-      color: #101411;
+      border: 1px solid #e0c49c;
+      background: linear-gradient(#e4d0ad, #bc9a6d 48%, #9f7d54 51%, #c3a378);
+      box-shadow: inset 0 0 0 2px #6c523b80, 0 4px 12px #0009;
+      color: #182024;
       cursor: pointer;
       font-family: Inter, ui-sans-serif, system-ui, sans-serif;
       font-size: 13px;
@@ -105,24 +176,33 @@
       letter-spacing: .1em;
       text-decoration: none;
       text-transform: uppercase;
-      transition: transform .15s ease, background .15s ease;
+      transition: transform .15s ease, filter .15s ease;
     }
 
     .country-button:hover,
     .country-button:focus-visible {
       transform: translateY(-2px);
-      background: #e8e8e8;
+      filter: brightness(1.12);
       outline: 2px solid #ffffff;
       outline-offset: 3px;
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      .country-button { transition: none; }
+    }
+
   </style>
+  <link rel="stylesheet" href="cursor.css?v=7">
+  <link rel="stylesheet" href="scroll-theme.css?v=1">
 </head>
 <body>
   <main class="menu">
     <section class="menu-panel" aria-label="Main menu">
+      <div class="insignia" aria-hidden="true"><span>✦</span></div>
       <h1 class="brand">Europe</h1>
       <p class="subtitle">Strategy command</p>
+      <div class="divider" aria-hidden="true">◆</div>
+      <p class="description">Choose a nation and lead it through a changing world.</p>
       <a class="country-button" href="menu.html">Go to country choosing</a>
     </section>
   </main>

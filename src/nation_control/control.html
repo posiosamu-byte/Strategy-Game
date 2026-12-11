@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="game-control">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -208,8 +208,7 @@
     .recruit-option p { margin: 2px 0; }
     .recruit-option .act { flex: 0 0 auto; width: auto; margin: 0; }
 
-    #russia-control-frame,
-    #german-control-frame {
+    .decision-frame {
       display: block;
       width: 100%;
       height: 440px;
@@ -312,6 +311,7 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="../ui-theme.css?v=war-checkbox">
 </head>
 <body>
   <main id="control" aria-live="polite">
@@ -325,7 +325,7 @@
       <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
     </section>
     <section id="troop-panel" hidden aria-label="Troops stationed in this state">
-      <iframe id="troop-frame" class="unit-frame" src="../troops/troop.html?v=unit-sprites" title="Troops stationed in selected state"></iframe>
+      <iframe id="troop-frame" class="unit-frame" src="../troops/troop.html?v=unit-sprites&amp;ui=military" title="Troops stationed in selected state"></iframe>
     </section>
     <section id="recruit-panel" hidden aria-label="Recruit units">
       <header>
@@ -357,19 +357,19 @@
       <progress id="war-justification-progress" max="90" value="0"></progress>
     </aside>
     <section id="nation-controls" hidden aria-label="National decisions">
-      <iframe id="russia-control-frame" src="ru_control.html" title="Russia national decisions"></iframe>
+      <iframe id="russia-control-frame" class="decision-frame" src="ru_control.html?v=military-ui" title="Russia national decisions"></iframe>
     </section>
     <section id="german-controls" hidden aria-label="German national decisions">
-      <iframe id="german-control-frame" src="de.control.html" title="German national decisions"></iframe>
+      <iframe id="german-control-frame" class="decision-frame" src="de.control.html?v=military-ui" title="German national decisions"></iframe>
     </section>
     <section id="czech-controls" hidden aria-label="Czech national decisions">
-      <iframe id="czech-control-frame" src="cz.control.html" title="Czech national decisions"></iframe>
+      <iframe id="czech-control-frame" class="decision-frame" src="cz.control.html?v=military-ui" title="Czech national decisions"></iframe>
     </section>
     <section id="yugoslav-controls" hidden aria-label="Yugoslav national decisions">
-      <iframe id="yugoslav-control-frame" src="yug_control.html" title="Yugoslav national decisions"></iframe>
+      <iframe id="yugoslav-control-frame" class="decision-frame" src="yug_control.html?v=military-ui" title="Yugoslav national decisions"></iframe>
     </section>
     <section id="nordic-controls" hidden aria-label="Nordic national decisions">
-      <iframe id="nordic-control-frame" src="nord_control.html" title="Nordic national decisions"></iframe>
+      <iframe id="nordic-control-frame" class="decision-frame" src="nord_control.html?v=military-ui" title="Nordic national decisions"></iframe>
     </section>
     <button id="reset" class="act" type="button" data-action="reset">Reset game</button>
   </main>
@@ -417,6 +417,7 @@
     let recruitmentNotice = '';
     let recruitmentNoticeSuccess = true;
     let warGoalDraft = null;
+    let troopFrameObserver = null;
 
     function sendRussiaControlState() {
       if (!latestState || latestState.playerId !== 'ru') return;
@@ -491,6 +492,21 @@
       } else {
         sendRecruitmentState();
       }
+    }
+
+    function observeTroopFrame() {
+      if (troopFrameObserver) troopFrameObserver.disconnect();
+      sendTroopState();
+      const frameBody = troopFrame.contentDocument && troopFrame.contentDocument.body;
+      if (!frameBody) {
+        console.error('Unable to resize the troop panel: its content is unavailable.');
+        return;
+      }
+      troopFrameObserver = new ResizeObserver(() => {
+        const height = Math.ceil(frameBody.getBoundingClientRect().height);
+        if (height > 0) troopFrame.style.height = `${height}px`;
+      });
+      troopFrameObserver.observe(frameBody);
     }
 
     function sendRecruitmentState() {
@@ -919,7 +935,7 @@
         recruitingStateId = latestState.selected.id;
         recruitPanel.hidden = false;
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
-          recruitFrame.src = `../troops/recruit.html?v=unit-sprites&state=${encodeURIComponent(recruitingStateId)}`;
+          recruitFrame.src = `../troops/recruit.html?v=unit-sprites&ui=military&state=${encodeURIComponent(recruitingStateId)}`;
         }
         sendRecruitmentState();
         return;
@@ -1123,7 +1139,7 @@
     czechControlFrame.addEventListener('load', sendCzechControlState);
     yugoslavControlFrame.addEventListener('load', sendYugoslavControlState);
     nordicControlFrame.addEventListener('load', sendNordicControlState);
-    troopFrame.addEventListener('load', sendTroopState);
+    troopFrame.addEventListener('load', observeTroopFrame);
     recruitFrame.addEventListener('load', sendRecruitmentState);
     window.parent.postMessage({ type: 'control-ready' }, '*');
   </script>

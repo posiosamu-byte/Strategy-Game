@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="game-map">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="../styles.css?v=support-combat">
+<link rel="stylesheet" href="../styles.css?v=support-combat-ui">
+<link rel="stylesheet" href="../ui-theme.css?v=military-ui">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -5058,12 +5059,12 @@
   <button id="construction-placement-cancel" type="button">Cancel</button>
 </div>
 <div id="top-hud">
-  <iframe id="nation-gui" src="../nation_control/nation_gui.html" title="Controlled nation flag"></iframe>
-  <iframe id="time-gui" src="../time/time_bar.html" title="Game date, money, population and speed"></iframe>
+  <iframe id="nation-gui" src="../nation_control/nation_gui.html?v=military-ui" title="Controlled nation flag"></iframe>
+  <iframe id="time-gui" src="../time/time_bar.html?v=military-ui" title="Game date, money, population and speed"></iframe>
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
-<iframe id="control-panel" src="../nation_control/control.html?v=coastal-ports" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/control.html?v=military-ui&amp;panel=decisions&amp;troops=expanded" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="combat-toast" hidden role="status" aria-live="polite"></div>
@@ -5149,7 +5150,7 @@
 <div id="troop-interface" hidden>
   <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
     <button id="troop-interface-close" type="button">Close</button>
-    <iframe id="troop-interface-frame" src="../troops/troopinterface.html?v=unit-sprites" title="Manage units in selected state"></iframe>
+    <iframe id="troop-interface-frame" src="../troops/troopinterface.html?v=unit-sprites&amp;ui=military" title="Manage units in selected state"></iframe>
   </section>
 </div>
 <div id="management-panel" hidden>
@@ -5163,7 +5164,7 @@
 <div id="laws-overlay" hidden>
   <section id="laws-card" role="dialog" aria-modal="true" aria-label="National laws">
     <button id="laws-close" type="button">Close</button>
-    <iframe id="laws-frame" src="../nation_control/laws.html" title="National laws"></iframe>
+    <iframe id="laws-frame" src="../nation_control/laws.html?v=military-ui" title="National laws"></iframe>
   </section>
 </div>
 <div id="super-event" hidden>

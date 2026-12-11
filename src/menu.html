@@ -9,15 +9,15 @@
     :root {
       color-scheme: dark;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: #111827;
+      background: #111710;
       color: #f7f3e8;
       font-synthesis: none;
       text-rendering: optimizeLegibility;
-      --muted: #abb2bf;
-      --line: rgba(214, 220, 226, .14);
-      --accent: #e8b45c;
-      --accent-soft: rgba(232, 180, 92, .12);
-      --panel: rgba(28, 38, 55, .94);
+      --muted: #c1bba8;
+      --line: rgba(201, 178, 122, .3);
+      --accent: #d7bc7c;
+      --accent-soft: rgba(215, 188, 124, .15);
+      --panel: rgba(24, 31, 24, .97);
     }
 
     * { box-sizing: border-box; }
@@ -27,7 +27,7 @@
       min-height: 100vh;
       margin: 0;
       background:
-        linear-gradient(rgba(8, 12, 9, .42), rgba(8, 12, 9, .68)),
+        linear-gradient(90deg, rgba(7, 12, 8, .83), rgba(12, 18, 12, .68)),
         url("Menu_kuvat/post-war-forest.webp") center / cover no-repeat fixed;
     }
 
@@ -45,7 +45,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-bottom: 24px;
+      padding-bottom: 16px;
       border-bottom: 1px solid var(--line);
     }
 
@@ -53,6 +53,8 @@
       display: flex;
       align-items: center;
       gap: 12px;
+      color: #e3d3a9;
+      font-family: Georgia, "Times New Roman", serif;
       font-size: 13px;
       font-weight: 750;
       letter-spacing: .17em;
@@ -64,9 +66,10 @@
       width: 35px;
       height: 35px;
       place-items: center;
-      border: 1px solid rgba(232, 180, 92, .55);
-      border-radius: 50%;
-      background: rgba(232, 180, 92, .08);
+      border: 1px solid rgba(215, 188, 124, .7);
+      border-radius: 4px;
+      background: linear-gradient(145deg, #343a29, #141b16);
+      box-shadow: inset 0 0 0 2px #1a2119, 0 3px 8px #0008;
       color: var(--accent);
       font-size: 17px;
     }
@@ -76,33 +79,24 @@
       align-items: end;
       justify-content: space-between;
       gap: 24px;
-      padding: 45px 0 25px;
+      padding: 34px 0 24px;
     }
 
 
     h1 {
       margin: 0;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: clamp(36px, 5vw, 58px);
+      font-size: clamp(34px, 4vw, 52px);
       font-weight: 500;
-      letter-spacing: -.035em;
+      letter-spacing: .01em;
       line-height: 1.05;
-      color: transparent;
-      background:
-        radial-gradient(ellipse at 18% 38%, #3a1a10 0 3%, transparent 3.5%),
-        radial-gradient(ellipse at 31% 68%, #a65a32 0 4%, transparent 4.8%),
-        radial-gradient(ellipse at 47% 27%, #d0c2a2 0 2%, transparent 3%),
-        radial-gradient(ellipse at 63% 58%, #6d2f1c 0 5%, transparent 6%),
-        radial-gradient(ellipse at 82% 35%, #b8673d 0 3%, transparent 4%),
-        repeating-linear-gradient(112deg, #b56d43 0 7px, #7d3d29 8px 13px, #d2c5a7 14px 16px, #8f4c32 17px 24px);
-      background-clip: text;
-      -webkit-background-clip: text;
-      filter: drop-shadow(1px 2px 0 rgba(25, 10, 5, .72));
+      color: #eee3c5;
+      text-shadow: 0 2px 10px #000;
     }
 
     .intro-copy {
-      max-width: 380px;
-      margin: 0 0 4px;
+      max-width: 500px;
+      margin: 10px 0 0;
       color: var(--muted);
       font-size: 14px;
       line-height: 1.65;
@@ -118,15 +112,12 @@
     .roster {
       min-width: 0;
       padding: 18px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
+      border: 1px solid #857552;
+      border-radius: 5px;
       background:
-        radial-gradient(ellipse at 8% 12%, rgba(142, 70, 35, .28) 0 4%, transparent 8%),
-        radial-gradient(ellipse at 42% 18%, rgba(75, 82, 58, .32) 0 9%, transparent 14%),
-        radial-gradient(ellipse at 88% 25%, rgba(112, 57, 32, .24) 0 7%, transparent 12%),
-        linear-gradient(145deg, rgba(78, 112, 158, .035), transparent 34%),
-        rgba(12, 18, 15, .94);
-      box-shadow: none;
+        repeating-linear-gradient(135deg, rgba(222, 201, 143, .025) 0 1px, transparent 1px 8px),
+        linear-gradient(155deg, rgba(53, 61, 43, .97), rgba(18, 25, 19, .98));
+      box-shadow: inset 0 0 0 3px #1b241c, inset 0 0 0 4px #8e80554d, 0 12px 30px #0009;
       isolation: isolate;
     }
 
@@ -140,7 +131,9 @@
 
     .roster-title {
       margin: 0;
-      font-size: 12px;
+      color: #e2d2aa;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 14px;
       font-weight: 700;
       letter-spacing: .12em;
       text-transform: uppercase;
@@ -157,9 +150,9 @@
       height: 38px;
       padding: 0 12px;
       border: 1px solid var(--line);
-      border-radius: 8px;
+      border-radius: 3px;
       outline: none;
-      background: #101725;
+      background: #151d17;
       color: #f7f3e8;
     }
 
@@ -180,8 +173,8 @@
       min-height: 32px;
       padding: 0 11px;
       border: 1px solid var(--line);
-      border-radius: 7px;
-      background: rgba(116, 139, 174, .035);
+      border-radius: 3px;
+      background: linear-gradient(#384132, #242e25);
       color: var(--muted);
       cursor: pointer;
       font-size: 11px;
@@ -191,8 +184,8 @@
 
     .continent-button[aria-pressed="true"] {
       border-color: var(--accent);
-      background: var(--accent-soft);
-      color: #f7f3e8;
+      background: linear-gradient(#d5c18e, #a18a55);
+      color: #191b13;
     }
 
     .continent-button:focus-visible {
@@ -207,8 +200,6 @@
       max-height: min(53vh, 480px);
       overflow: auto;
       padding-right: 3px;
-      scrollbar-color: #445247 transparent;
-      scrollbar-width: thin;
     }
 
     .country-card {
@@ -218,8 +209,9 @@
       gap: 8px;
       padding: 11px;
       border: 1px solid var(--country-color, var(--line));
-      border-radius: 9px;
-      background: rgba(116, 139, 174, .035);
+      border-radius: 3px;
+      background: linear-gradient(145deg, #354034, #202a22);
+      box-shadow: inset 0 1px #ffffff12, 0 2px 5px #0005;
       cursor: pointer;
       text-align: left;
       transition: border-color .15s ease, background .15s ease, transform .15s ease;
@@ -228,13 +220,13 @@
     .country-card:hover {
       transform: translateY(-1px);
       border-color: var(--country-color, rgba(232, 180, 92, .5));
-      background: rgba(232, 180, 92, .065);
+      background: linear-gradient(145deg, #4a5038, #2d382a);
     }
 
     .country-card[aria-pressed="true"] {
       border-color: var(--country-color, var(--accent));
-      background: var(--accent-soft);
-      box-shadow: none;
+      background: linear-gradient(145deg, #5c5b3e, #354031);
+      box-shadow: inset 0 0 0 1px #e7d09a, 0 2px 8px #0008;
     }
 
     .flag-icon {
@@ -251,6 +243,7 @@
 
     .country-name {
       overflow: hidden;
+      font-family: Georgia, "Times New Roman", serif;
       font-size: 13px;
       font-weight: 600;
       text-overflow: ellipsis;
@@ -265,15 +258,19 @@
       text-align: center;
     }
 
-    .selection {
+    .selection-column {
       position: sticky;
       top: 20px;
       width: 220px;
+    }
+
+    .selection,
+    .country-info {
       overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: 14px;
+      border: 1px solid #a69263;
+      border-radius: 5px;
       background: var(--panel);
-      box-shadow: none;
+      box-shadow: inset 0 0 0 3px #1b241c, inset 0 0 0 4px #8e80554d, 0 12px 30px #0009;
     }
 
     .selected-color {
@@ -282,7 +279,7 @@
       transition: background .15s ease;
     }
 
-    .selection-content { padding: 16px; }
+    .selection-content { padding: 20px 16px 16px; }
 
     .selection-label {
       margin: 0 0 12px;
@@ -336,10 +333,11 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      border: 1px solid var(--country-color, #f0ca83);
-      border-radius: 8px;
-      background: var(--country-color, var(--accent));
-      color: var(--country-contrast, #1c2028);
+      border: 1px solid #ead8a8;
+      border-radius: 3px;
+      background: linear-gradient(#e0cea0, #b69d63 48%, #927b48 51%, #bba56e);
+      box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0009;
+      color: #1d2016;
       cursor: pointer;
       font-size: 12px;
       font-weight: 800;
@@ -374,15 +372,35 @@
       line-height: 1.5;
     }
 
-    .footer {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      padding-top: 21px;
-      color: #768178;
+    .country-info {
+      margin-top: 16px;
+      padding: 16px;
+    }
+
+    .country-info h3 {
+      margin: 0 0 12px;
+      color: #e2d2aa;
+      font: 700 15px Georgia, "Times New Roman", serif;
+    }
+
+    .country-stats { margin: 0; }
+    .country-stats div {
+      padding: 8px 0;
+      border-top: 1px solid var(--line);
+    }
+    .country-stats dt {
+      color: var(--muted);
       font-size: 10px;
-      letter-spacing: .12em;
+      letter-spacing: .08em;
       text-transform: uppercase;
+    }
+    .country-stats dd {
+      margin: 3px 0 0;
+      overflow-wrap: anywhere;
+      color: #f7f3e8;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
     }
 
     .transition-screen {
@@ -428,6 +446,8 @@
       .transition-screen.active { transition-duration: 1s, 0s !important; }
     }
   </style>
+  <link rel="stylesheet" href="cursor.css?v=7">
+  <link rel="stylesheet" href="scroll-theme.css?v=1">
 </head>
 <body>
   <main class="menu" id="menu">
@@ -436,7 +456,10 @@
     </header>
 
     <section class="intro">
-      <p class="intro-copy">Take command of a country and shape the future of Europe. Choose your starting nation to begin.</p>
+      <div>
+        <h1>Choose your nation</h1>
+        <p class="intro-copy">Take command of a country and shape the future of Europe. Choose your starting nation to begin.</p>
+      </div>
     </section>
 
     <section class="setup" aria-label="Choose a country">
@@ -457,28 +480,39 @@
         <div class="country-grid" id="country-grid" role="group" aria-label="Countries"></div>
       </div>
 
-      <aside class="selection" aria-label="Selected country">
-        <div class="selected-color" id="selected-color"></div>
-        <div class="selection-content">
-          <p class="selection-label">Your nation</p>
-          <h2 class="selected-name" id="selected-name"></h2>
-          <p class="selected-code" id="selected-code"></p>
-          <p class="selection-note">Your campaign begins with this nation under your command.</p>
-          <button class="start-button" id="start-button" type="button">
-            <span>Start campaign</span><span class="arrow" aria-hidden="true">→</span>
-          </button>
-          <p class="status" id="status" role="status" aria-live="polite"></p>
-        </div>
+      <aside class="selection-column" aria-label="Selected country">
+        <section class="selection">
+          <div class="selected-color" id="selected-color"></div>
+          <div class="selection-content">
+            <p class="selection-label">Your nation</p>
+            <h2 class="selected-name" id="selected-name"></h2>
+            <p class="selected-code" id="selected-code"></p>
+            <p class="selection-note">Your campaign begins with this nation under your command.</p>
+            <button class="start-button" id="start-button" type="button">
+              <span>Start campaign</span><span class="arrow" aria-hidden="true">→</span>
+            </button>
+            <p class="status" id="status" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+        <section class="country-info" aria-labelledby="country-info-title">
+          <h3 id="country-info-title">Nation overview</h3>
+          <dl class="country-stats">
+            <div><dt>Population</dt><dd id="country-population"></dd></div>
+            <div><dt>Capital</dt><dd id="country-capital"></dd></div>
+            <div><dt>Starting states</dt><dd id="country-states"></dd></div>
+            <div><dt>Neighbouring nations</dt><dd id="country-neighbours"></dd></div>
+          </dl>
+        </section>
       </aside>
     </section>
-
-    <footer class="footer"><span>Select a nation to continue</span><span>Every move shapes the map</span></footer>
   </main>
 
   <div class="transition-screen" id="transition-screen" aria-hidden="true"></div>
 
   <iframe id="game" title="Europe strategy game"></iframe>
   <script src="map/country.js"></script>
+  <script src="map/cities.js"></script>
+  <script src="Populaatio/population.js"></script>
   <script>
     const countries = window.NATIONS;
     const countryFlags = window.COUNTRY_FLAGS;
@@ -489,6 +523,10 @@
     const selectedCode = document.getElementById('selected-code');
     const selectedColor = document.getElementById('selected-color');
     const countryCount = document.getElementById('country-count');
+    const countryPopulation = document.getElementById('country-population');
+    const countryCapital = document.getElementById('country-capital');
+    const countryStates = document.getElementById('country-states');
+    const countryNeighbours = document.getElementById('country-neighbours');
     const startButton = document.getElementById('start-button');
     const status = document.getElementById('status');
     const game = document.getElementById('game');
@@ -496,6 +534,11 @@
     const transitionScreen = document.getElementById('transition-screen');
     const playableCountries = Object.entries(countries)
       .sort(([, a], [, b]) => a.name.localeCompare(b.name));
+    const numberFormatter = new Intl.NumberFormat('en-US');
+    const startingStates = Object.values(window.REGIONS).reduce((counts, region) => {
+      counts[region.owner] = (counts[region.owner] || 0) + 1;
+      return counts;
+    }, {});
     let selectedCountry = 'de';
     let activeContinent = 'all';
 
@@ -584,16 +627,6 @@
       });
     }
 
-    function contrastingTextColor(color) {
-      const normalized = color.replace('#', '');
-      if (!/^[0-9a-f]{6}$/i.test(normalized)) return '#1c2028';
-      const red = parseInt(normalized.slice(0, 2), 16);
-      const green = parseInt(normalized.slice(2, 4), 16);
-      const blue = parseInt(normalized.slice(4, 6), 16);
-      const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
-      return luminance > 0.62 ? '#1c2028' : '#ffffff';
-    }
-
     function selectCountry(id) {
       const country = countries[id];
       if (!country) return;
@@ -601,8 +634,21 @@
       selectedName.replaceChildren(createCountryFlag(id), document.createTextNode(country.name));
       selectedCode.textContent = `Nation code · ${id.toUpperCase()}`;
       selectedColor.style.backgroundColor = country.color;
-      startButton.style.setProperty('--country-color', country.color);
-      startButton.style.setProperty('--country-contrast', contrastingTextColor(country.color));
+      const capital = CITIES.find(city => city.countryId === id && city.capital);
+      if (!capital || !Number.isSafeInteger(country.population) || !startingStates[id]) {
+        console.error(`Missing starting overview data for nation "${id}".`);
+        countryPopulation.textContent = 'Unavailable';
+        countryCapital.textContent = 'Unavailable';
+        countryStates.textContent = 'Unavailable';
+      } else {
+        countryPopulation.textContent = numberFormatter.format(country.population);
+        countryCapital.textContent = capital.city;
+        countryStates.textContent = numberFormatter.format(startingStates[id]);
+      }
+      const neighbours = new Set(country.n.map(neighbour =>
+        countries[neighbour] ? neighbour : window.REGIONS[neighbour].owner
+      ));
+      countryNeighbours.textContent = numberFormatter.format(neighbours.size);
       status.textContent = '';
       renderCountries();
     }
@@ -663,7 +709,7 @@
           }
           showCampaign();
         }, { once: true });
-        game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}&v=coastal-ports`;
+        game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map`;
       }
       transitionScreen.addEventListener('transitionend', onFadeIn);
       transitionScreen.classList.add('active');
