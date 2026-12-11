@@ -69,6 +69,16 @@ function calculateSurrenderProgress(nationId){
   }
   return Math.min(100,Math.round(progress));
 }
+function calculateNationLossProgress(nationId){
+  const initial=initialCount[nationId]||0;
+  if(initial<=0)return 0;
+  const remaining=[...regionIdsByOwner.get(nationId)||[]]
+    .filter(regionId=>owner[regionId]===nationId).length;
+  return Math.max(0,Math.min(100,Math.round((initial-remaining)/initial*100)));
+}
+function getNationCasualties(nationId){
+  return warCasualties.get(nationId)||0;
+}
 function getShortestOwnedPath(sourceId,destinationId){
   if(!regions.has(sourceId)||!regions.has(destinationId)||owner[sourceId]!==me||owner[destinationId]!==me)return null;
   if(hasTransportLink(sourceId,destinationId))return [sourceId,destinationId];
@@ -215,7 +225,17 @@ function isTroopBelowCombatThreshold(troop){
   const maxHealth=getTroopMaxHealth(troop);
   return maxHealth>0&&getTroopHealth(troop)<=maxHealth*0.1;
 }
-function resolveTroopBattleRound(attackers,defenders,battleDays=0,regionEntrenchment=0){
+function getStackManpower(troops){
+  return troops.reduce((total,troop)=>{
+    const definition=GROUND_UNITS[troop.type];
+    if(!definition)return total;
+    const healthRatio=getTroopHealth(troop)/getTroopMaxHealth(troop);
+    return total+Math.max(0,Math.round((definition.manpower||0)*getTroopCount(troop)*healthRatio));
+  },0);
+}
+function resolveTroopBattleRound(attackers,defenders,battleDays=0,regionEntrenchment=0,attackerNationId=null,defenderNationId=null){
+  const attackerManpowerBefore=getStackManpower(attackers);
+  const defenderManpowerBefore=getStackManpower(defenders);
   const attackPower=getStackCombatPower(attackers,'attack');
   const attackerUnits=getStackUnitCount(attackers);
   const defenderUnits=getStackUnitCount(defenders);
@@ -230,6 +250,14 @@ function resolveTroopBattleRound(attackers,defenders,battleDays=0,regionEntrench
   const defenceDamage=defenderAttackPower*0.3*(defenderAttackPower/(defenderAttackPower+attackerDefencePower||1));
   applyStackDamage(defenders,attackDamage);
   applyStackDamage(attackers,defenceDamage);
+  if(attackerNationId&&warCasualties.has(attackerNationId)){
+    const lost=Math.max(0,attackerManpowerBefore-getStackManpower(attackers));
+    warCasualties.set(attackerNationId,warCasualties.get(attackerNationId)+lost);
+  }
+  if(defenderNationId&&warCasualties.has(defenderNationId)){
+    const lost=Math.max(0,defenderManpowerBefore-getStackManpower(defenders));
+    warCasualties.set(defenderNationId,warCasualties.get(defenderNationId)+lost);
+  }
   return {
     attackerWithdraw:attackers.some(isTroopBelowCombatThreshold),
     defendersRetreating:defenders.filter(isTroopBelowCombatThreshold),
@@ -439,7 +467,9 @@ function processTroopMovements(){
       attackers,
       defenders,
       Math.max(...attackEntries.map(({movement})=>movement.battleDays||0)),
-      entrenchmentByRegion.get(destinationId)||0
+      entrenchmentByRegion.get(destinationId)||0,
+      attackerOwner,
+      formerOwner
     );
     attackEntries.forEach(({movement})=>{
       movement.battleDays=(movement.battleDays||0)+1;

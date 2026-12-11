@@ -35,6 +35,7 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
   updateWarWidget();
   postControlState();
   postTroopInterfaceState();
+  if(activeManagementTab==='military'&&!managementPanel.hidden)renderManagementMilitary();
   if(updateLabels){
     updateLabelTerritories();
     layoutLabels();
@@ -137,6 +138,7 @@ function resetGame(){
   activeWars.clear();
   justifiedWarGoals.clear();
   warGoalJustifications.clear();
+  warCasualties.forEach((value,nationId)=>warCasualties.set(nationId,0));
   troopsByRegion.forEach(troops=>troops.length=0);
   nextTroopId=1;
   regionIdsByOwner.forEach(regions=>regions.clear());

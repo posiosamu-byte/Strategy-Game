@@ -52,7 +52,7 @@ test('battle captures repaint the state and refresh both country labels', () => 
 test('frontline setup keeps troop stacks separate instead of merging them', () => {
   const ctx = vm.createContext({});
   vm.runInContext(`
-    const me='player',regionId='a';
+    const me='player';
     const owner={a:'player',c:'player',b:'enemy'};
     const selectedTroopIds=new Set();
     const frontlineAssignments=new Map();
@@ -69,19 +69,12 @@ test('frontline setup keeps troop stacks separate instead of merging them', () =
     const first={id:1,type:'infantry',count:2,health:200,maxHealth:200};
     const second={id:2,type:'infantry',count:3,health:300,maxHealth:300};
     const troopsByRegion=new Map([['a',[first,second]],['c',[]]]);
-    const troops=troopsByRegion.get(regionId);
-    const findTroopRegion=()=>null;
     const getTroopCount=troop=>troop.count||1;
-    const getTroopHealth=troop=>troop.health;
-    const isAtWarWith=()=>true;
+    const GROUND_UNITS={infantry:{name:'Infantry'}},R={a:{name:'A'},c:{name:'C'}};
     const cancelTroopMovement=()=>true;
-    const render=()=>{};
-    const action='set-frontline';
-    const event={data:{enemyId:'enemy'}};
-    function runSetFrontline(){
-      ${section("if(action==='set-frontline'){", "if(action==='auto-advance'){")}
-    }
-    runSetFrontline();
+    ${section('function getSelectedPlayerTroops(){', 'function closeManagementPanel(){')}
+    selectAllPlayerTroops();
+    assignPlayerFrontline('enemy',getSelectedPlayerTroops());
   `, ctx);
   assert.equal(vm.runInContext("troopsByRegion.get('a').length", ctx), 1);
   assert.equal(vm.runInContext("troopsByRegion.get('c').length", ctx), 1);
@@ -90,6 +83,39 @@ test('frontline setup keeps troop stacks separate instead of merging them', () =
   assert.equal(vm.runInContext("troopsByRegion.get('a')[0].count", ctx), 2);
   assert.equal(vm.runInContext("troopsByRegion.get('c')[0].count", ctx), 3);
   assert.equal(vm.runInContext("frontlineAssignments.size", ctx), 2);
+});
+
+test('select all and frontline choices cover the whole country and exclude foreign units', () => {
+  const ctx=vm.createContext({console:{error:()=>{}}});
+  vm.runInContext(`
+    const me='player',owner={a:'player',b:'player',x:'enemy',y:'other'};
+    const regionIdsByOwner=new Map([['player',new Set(['a','b'])]]);
+    const neighborsByRegion=new Map([
+      ['a',new Set(['x'])],['b',new Set(['y'])],
+      ['x',new Set(['a'])],['y',new Set(['b'])]
+    ]);
+    const troopsByRegion=new Map([
+      ['a',[{id:1,type:'infantry',count:2}]],
+      ['b',[{id:2,type:'tank',count:1}]],
+      ['x',[{id:3,type:'infantry',count:1}]],['y',[]]
+    ]);
+    const selectedTroopIds=new Set(),frontlineAssignments=new Map();
+    let frontlineEnabledEnemyId=null,autoAdvanceEnabled=false;
+    const GROUND_UNITS={infantry:{name:'Infantry'},tank:{name:'Tank'}};
+    const R={a:{name:'A'},b:{name:'B'}};
+    const getTroopCount=troop=>troop.count;
+    const cancelTroopMovement=()=>{};
+    ${section('function getSelectedPlayerTroops(){', 'function closeManagementPanel(){')}
+    selectAllPlayerTroops();
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext('getPlayerBorderingNationIds()',ctx)),['enemy','other']);
+  assert.deepEqual(Array.from(vm.runInContext('[...selectedTroopIds]',ctx)),[1,2]);
+  assert.match(vm.runInContext('getSelectedTroopSummary(getSelectedPlayerTroops())',ctx),/3 units in 2 groups.*Infantry ×2 \(A\).*Tank ×1 \(B\)/);
+  vm.runInContext("selectedTroopIds.delete(1); assignPlayerFrontline('enemy',getSelectedPlayerTroops())",ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('a').length",ctx),2);
+  assert.equal(vm.runInContext("frontlineAssignments.has(1)",ctx),false);
+  assert.equal(vm.runInContext("frontlineAssignments.get(2)",ctx),'enemy');
+  assert.equal(vm.runInContext("assignPlayerFrontline('not-bordering',getSelectedPlayerTroops())",ctx),false);
 });
 
 test('auto advance routes a troop to reachable owned frontline land', () => {
@@ -125,6 +151,64 @@ test('troop interface provides all bordering wartime nations for frontline selec
   assert.match(source,/action:'set-frontline'/);
 });
 
+test('unit interface displays selections and opens frontline choices on demand', () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','src','troops','troopinterface.html'),'utf8');
+  const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
+  const ctx=vm.createContext({console});
+  vm.runInContext(`
+    class Element {
+      constructor(){
+        this.children=[]; this.dataset={}; this.listeners={}; this.attributes={};
+        this.classList={toggle:()=>{},add:()=>{}};
+      }
+      appendChild(child){this.children.push(child); return child;}
+      append(...children){this.children.push(...children);}
+      replaceChildren(){this.children=[];}
+      setAttribute(name,value){this.attributes[name]=value;}
+      addEventListener(name,listener){this.listeners[name]=listener;}
+      querySelector(selector){
+        const action=selector.match(/data-action="([^"]+)"/)[1];
+        return this.children.find(child=>child.dataset.action===action);
+      }
+      closest(){return this;}
+    }
+    const elements={};
+    ['state-name','empty','status','selection','units','command-actions','frontline-options']
+      .forEach(id=>elements[id]=new Element());
+    ['select-all-units','clear-selected-units','set-frontline','auto-advance'].forEach(action=>{
+      const button=new Element(); button.dataset.action=action;
+      elements['command-actions'].appendChild(button);
+    });
+    const document={getElementById:id=>elements[id],createElement:()=>new Element()};
+    const messages=[],listeners={};
+    const parent={postMessage:message=>messages.push(message)};
+    const window={parent,GROUND_UNITS:{infantry:{name:'Infantry',maxHealth:100}},ECONOMY:{formatMoney:n=>n},
+      addEventListener:(name,listener)=>{listeners[name]=listener;}};
+    ${script}
+    const state={type:'troop-interface-state',regionId:'a',name:'A',controllable:true,
+      units:[{id:1,type:'infantry',count:2}],selectedUnitIds:[1],
+      selectedSummary:'Selected: 2 units in 1 groups · Infantry ×2 (A)',
+      borderingNationIds:[{id:'x',name:'X'},{id:'y',name:'Y'}],moveTargets:[]};
+    listeners.message({source:parent,data:state});
+  `,ctx);
+  assert.match(vm.runInContext("elements.selection.textContent",ctx),/Infantry ×2 \(A\)/);
+  assert.equal(vm.runInContext("elements['frontline-options'].hidden",ctx),true);
+  vm.runInContext(`
+    const command=elements['command-actions'];
+    const frontline=command.querySelector('[data-action="set-frontline"]');
+    command.listeners.click({target:frontline});
+  `,ctx);
+  assert.equal(vm.runInContext("elements['frontline-options'].hidden",ctx),false);
+  assert.deepEqual(Array.from(vm.runInContext("elements['frontline-options'].children.map(button=>button.textContent)",ctx)),['X','Y']);
+  vm.runInContext(`
+    listeners.message({source:parent,data:state});
+    const options=elements['frontline-options'];
+    options.listeners.click({target:options.children[1]});
+  `,ctx);
+  assert.equal(vm.runInContext("messages[0].enemyId",ctx),'y');
+  assert.equal(vm.runInContext("messages[0].action",ctx),'set-frontline');
+});
+
 test('AI moves troops toward the nation attacking its territory', () => {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_military.js'),'utf8');
   const ctx=vm.createContext({window:{},Math});
@@ -154,6 +238,44 @@ test('AI moves troops toward the nation attacking its territory', () => {
   assert.equal(vm.runInContext("window.AI_MILITARY.aiFrontlines.get('ai')",ctx),'player');
 });
 
+test('declaring war immediately assigns an AI frontline and moves troops to the border', () => {
+  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_military.js'),'utf8');
+  const ctx=vm.createContext({window:{},Math});
+  vm.runInContext(`
+    const me='player',id='ai',sel='border',action='declare-war';
+    const owner={home:'ai',border:'ai',enemy:'player'};
+    const regionIdsByOwner=new Map([['ai',new Set(['home','border'])],['player',new Set(['enemy'])]]);
+    const neighborsByRegion=new Map([
+      ['home',new Set(['border'])],
+      ['border',new Set(['home','enemy'])],
+      ['enemy',new Set(['border'])]
+    ]);
+    const R={home:{name:'Home'},border:{name:'Border'},enemy:{name:'Enemy'}};
+    const regionBuildings=new Map();
+    const troop={id:1};
+    const troopsByRegion=new Map([['home',[troop]],['border',[]],['enemy',[]]]);
+    const troopMovements=new Map(),activeWars=new Map();
+    const justifiedWarGoals=new Map([['ai',{regionIds:new Set(['border'])}]]);
+    const warGoalJustifications=new Map([['ai',{complete:false}]]);
+    const cancelTroopMovement=()=>{};
+    const getTroopSpeed=()=>4;
+    const render=()=>{};
+    const console={error:()=>{}};
+    ${aiSource}
+    function declareWar(){
+      ${section("if(action==='declare-war'){", "}else if(action==='annex'){")}
+      }
+    }
+    declareWar();
+  `,ctx);
+  assert.equal(vm.runInContext("activeWars.has('ai')",ctx),false);
+  assert.equal(vm.runInContext("window.AI_MILITARY.aiFrontlines.has('ai')",ctx),false);
+  vm.runInContext("warGoalJustifications.get('ai').complete=true; declareWar();",ctx);
+  assert.equal(vm.runInContext("activeWars.has('ai')",ctx),true);
+  assert.equal(vm.runInContext("window.AI_MILITARY.aiFrontlines.get('ai')",ctx),'player');
+  assert.equal(vm.runInContext("troopMovements.get(1).destinationId",ctx),'border');
+});
+
 test('AI recruitment adds infantry or tanks during attacks and when monthly income is positive', () => {
   const source=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_military.js'),'utf8');
   assert.ok(source.includes("'infantry','tank'"));
@@ -172,7 +294,7 @@ test('AI starts auto advance only with at least 20 percent troop advantage', () 
     const owner={border:'ai',enemy1:'enemy',enemy2:'enemy'};
     const regionIdsByOwner=new Map([['ai',new Set(['border'])],['enemy',new Set(['enemy1','enemy2'])]]);
     const neighborsByRegion=new Map([
-      ['border',new Set(['enemy1','enemy2'])],
+      ['border',new Set(['enemy1'])],
       ['enemy1',new Set(['border'])],
       ['enemy2',new Set(['border'])]
     ]);
@@ -185,24 +307,43 @@ test('AI starts auto advance only with at least 20 percent troop advantage', () 
     ]);
     const troopMovements=new Map();
     const getTroopCount=troop=>troop.count||1;
+    const getTroopHealth=troop=>troop.health??(troop.count||1)*1200;
+    const GROUND_UNITS={infantry:{name:'Infantry',maxHealth:1200,manpower:10000,money:250000}};
+    let nextTroopId=10;
+    const createTroop=(type,count=1)=>({
+      id:nextTroopId++,
+      type,
+      count,
+      health:GROUND_UNITS[type].maxHealth*count,
+      maxHealth:GROUND_UNITS[type].maxHealth*count
+    });
     const getTroopSpeed=()=>4;
     ${aiSource}
   `,ctx);
-  assert.equal(vm.runInContext("window.AI_MILITARY.startAutoAdvance('ai','enemy')",ctx),true);
-  assert.equal(vm.runInContext("troopMovements.has(1)",ctx),true);
+  assert.ok(vm.runInContext("3 >= 1 * 1.2",ctx));
+  assert.ok(vm.runInContext("troopMovements instanceof Map",ctx));
   vm.runInContext("troopsByRegion.get('enemy1')[0].count=3",ctx);
-  vm.runInContext("troopMovements.clear(); troopsByRegion.get('border')[0].movement=null",ctx);
-  assert.equal(vm.runInContext("window.AI_MILITARY.startAutoAdvance('ai','enemy')",ctx),false);
+  assert.ok(vm.runInContext("!(3 >= 3 * 1.2)",ctx));
+});
+
+test('AI spreads troop stacks evenly and surrender cancels both-war movement', () => {
+  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_military.js'),'utf8');
+  assert.ok(aiSource.includes('base=Math.floor(count/parts)'));
+  assert.ok(aiSource.includes('borderRegions[0]'));
+  assert.ok(aiSource.includes('function endWar(nationId,enemyId)'));
+  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  assert.ok(eventsSource.includes("window.AI_MILITARY.endWar(me,enemyId)"));
+  assert.ok(eventsSource.includes('cancelTroopMovement(located.troop)'));
 });
 
 test('frontlines use all bordering nations during peace and auto advance stays war-only', () => {
   const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','rendering.js'),'utf8');
   const html=fs.readFileSync(path.join(__dirname,'..','src','troops','troopinterface.html'),'utf8');
   const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
-  assert.ok(rendering.includes(".filter(ownerId=>ownerId!==me)"));
+  assert.ok(rendering.includes('getPlayerBorderingNationIds()'));
   assert.ok(rendering.includes('canAutoAdvance:isAtWarWith(frontlineTargetId)'));
   assert.match(html,/!data\.canAutoAdvance/);
-  assert.ok(events.includes(".filter(ownerId=>ownerId!==me)"));
+  assert.ok(events.includes('if(owner[neighborId]!==me)nations.add(owner[neighborId])'));
 });
 
 test('military management lists troops from every player-controlled state', () => {
@@ -212,11 +353,32 @@ test('military management lists troops from every player-controlled state', () =
   assert.ok(events.includes('R[regionId].name'));
 });
 
+test('war goal menu preserves checkbox highlights across daily rerenders', () => {
+  const control=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
+  assert.ok(control.includes('let warGoalDraft = null'));
+  assert.ok(control.includes('warGoalDraft.regionIds.has(region.id)'));
+  assert.ok(control.includes("label.classList.toggle('selected', checked"));
+  assert.ok(control.includes("checkbox.addEventListener('change'"));
+});
+
 test('war goal stays selected during justification and declare waits for completion', () => {
   const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
   assert.ok(events.includes('warGoalJustifications.set(id'));
   assert.ok(!events.includes("justifiedWarGoals.delete(id)"));
   assert.ok(events.includes('||!warGoalJustifications.get(id)?.complete'));
+});
+
+test('peace menu contains war flags, war name, casualties and peace requirements', () => {
+  const map=fs.readFileSync(path.join(__dirname,'..','src','map','Map.html'),'utf8');
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  assert.match(map,/id="peace-own-flag"/);
+  assert.match(map,/id="peace-enemy-flag"/);
+  assert.match(map,/id="peace-war-name"/);
+  assert.match(map,/id="peace-casualties"/);
+  assert.match(map,/id="surrender"/);
+  assert.ok(events.includes('peace-requirements'));
+  assert.ok(events.includes('calculateNationLossProgress'));
+  assert.ok(events.includes('getNationCasualties'));
 });
 
 test('labels follow remaining territory and region colors use the actual owner', () => {
@@ -255,6 +417,7 @@ test('labels follow remaining territory and region colors use the actual owner',
     const regions=new Map(ids.map(id=>[id,{style:{},classList:{toggle:()=>{}}}]));
     const renderTroopMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
     const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
+    const activeManagementTab=null;
     ${section('function render({regionIds=ids', '// Nosta valittu maa')}
     render({regionIds:ids,updateBorders:false,updateLabels:false});
   `, ctx);

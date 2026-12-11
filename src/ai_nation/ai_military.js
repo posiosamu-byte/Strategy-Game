@@ -3,6 +3,51 @@
   const processedPeaceMonths=new Map();
   const AI_RECRUITMENT_TYPES=['infantry','tank'];
 
+  function getNationTroopCount(nationId){
+    let total=0;
+    troopsByRegion.forEach((troops,regionId)=>{
+      if(owner[regionId]!==nationId)return;
+      troops.forEach(troop=>{
+        total+=typeof getTroopCount==='function'?getTroopCount(troop):(troop.count||1);
+      });
+    });
+    return total;
+  }
+
+  function distributeTroopsAcrossRegions(nationId,regions){
+    const destinations=regions.filter(regionId=>owner[regionId]===nationId);
+    if(destinations.length<2)return;
+    let destinationIndex=0;
+    troopsByRegion.forEach((troops,sourceId)=>{
+      if(owner[sourceId]!==nationId||troops.length===0)return;
+      const troopsToMove=[];
+      for(let index=troops.length-1;index>=0;index--){
+        const troop=troops[index];
+        if(troop.movement)continue;
+        const count=getTroopCount(troop);
+        const healthPerUnit=count>0?getTroopHealth(troop)/count:0;
+        const parts=Math.min(destinations.length,Math.max(1,count));
+        const base=Math.floor(count/parts);
+        let remainder=count-base*parts;
+        troops.splice(index,1);
+        for(let part=0;part<parts;part++){
+          const destinationId=destinations[destinationIndex%destinations.length];
+          destinationIndex++;
+          const splitCount=base+(remainder>0?1:0);
+          remainder=Math.max(0,remainder-1);
+          if(splitCount<=0)continue;
+          const split=createTroop(troop.type,splitCount);
+          split.health=Math.max(0,healthPerUnit*splitCount);
+          split.maxHealth=GROUND_UNITS[troop.type].maxHealth*splitCount;
+          troopsToMove.push({destinationId,troop:split});
+        }
+      }
+      troopsToMove.forEach(({destinationId,troop})=>{
+        troopsByRegion.get(destinationId).push(troop);
+      });
+    });
+  }
+
   function findNearestBorder(nationId,attackerId,sourceId){
     const borderRegions=[...regionIdsByOwner.get(nationId)||[]]
       .filter(regionId=>owner[regionId]===nationId
@@ -71,15 +116,19 @@
     if(!nationId||nationId===me||!attackerId||attackerId===nationId)return false;
     if(!regionIdsByOwner.has(nationId))return false;
     aiFrontlines.set(nationId,attackerId);
-    let moved=0;
-    troopsByRegion.forEach((troops,regionId)=>{
-      if(owner[regionId]!==nationId)return;
-      troops.forEach(troop=>{
-        if(moveTroopToBorder(troop,regionId,nationId,attackerId))moved++;
+    const borderRegions=getBorderRegions(nationId,attackerId);
+    if(borderRegions.length>1){
+      distributeTroopsAcrossRegions(nationId,borderRegions);
+    }else if(borderRegions.length===1){
+      troopsByRegion.forEach((troops,regionId)=>{
+        if(owner[regionId]!==nationId)return;
+        troops.forEach(troop=>{
+          if(regionId!==borderRegions[0])moveTroopToBorder(troop,regionId,nationId,attackerId);
+        });
       });
-    });
+    }
     recruitWhenAttacked(nationId,attackerId);
-    return moved>0;
+    return borderRegions.length>0;
   }
 
   function getBorderRegions(nationId,attackerId){
@@ -105,7 +154,12 @@
     const borderRegions=getBorderRegions(nationId,attackerId);
     if(!borderRegions.length)return false;
     const randomUnit=Math.random()<0.65?'infantry':'tank';
-    const regionId=borderRegions[Math.floor(Math.random()*borderRegions.length)];
+    borderRegions.sort((a,b)=>{
+      const aCount=(troopsByRegion.get(a)||[]).reduce((sum,troop)=>sum+(troop.count||1),0);
+      const bCount=(troopsByRegion.get(b)||[]).reduce((sum,troop)=>sum+(troop.count||1),0);
+      return aCount-bCount;
+    });
+    const regionId=borderRegions[0];
     return recruitInRegion(nationId,regionId,randomUnit);
   }
 
@@ -134,29 +188,45 @@
     if(aiCount<=0||aiCount<enemyCount*1.2)return false;
     let started=0;
     borderRegions.forEach(regionId=>{
-      const destinationId=[...neighborsByRegion.get(regionId)]
-        .find(neighborId=>owner[neighborId]===attackerId);
-      if(!destinationId)return;
+      const destinationIds=[...neighborsByRegion.get(regionId)]
+        .filter(neighborId=>owner[neighborId]===attackerId);
+      if(!destinationIds.length)return;
       (troopsByRegion.get(regionId)||[]).forEach(troop=>{
         if(troop.movement)return;
-        const totalDays=Math.max(1,Math.ceil(5/getTroopSpeed(troop)));
-        const movement={
-          fromRegionId:regionId,
-          destinationId,
-          path:[regionId,destinationId],
-          hopDays:[1],
-          totalDays,
-          elapsedDays:0,
-          remainingDays:totalDays,
-          currentRegionId:regionId,
-          currentRegionName:R[regionId].name,
-          destinationRegionName:R[destinationId].name,
-          enemyCapture:true,
-          attackerOwner:nationId
-        };
-        troop.movement=movement;
-        troopMovements.set(troop.id,movement);
-        started++;
+        const count=getTroopCount(troop);
+        const parts=Math.min(destinationIds.length,count);
+        const base=Math.floor(count/parts);
+        let remainder=count-base*parts;
+        const healthPerUnit=getTroopHealth(troop)/count;
+        troopsByRegion.get(regionId).splice(troopsByRegion.get(regionId).indexOf(troop),1);
+        for(let part=0;part<parts;part++){
+          const splitCount=base+(remainder>0?1:0);
+          remainder=Math.max(0,remainder-1);
+          if(splitCount<=0)continue;
+          const destinationId=destinationIds[part%destinationIds.length];
+          const totalDays=Math.max(1,Math.ceil(5/getTroopSpeed(troop)));
+          const split=createTroop(troop.type,splitCount);
+          split.health=Math.max(0,healthPerUnit*splitCount);
+          split.maxHealth=GROUND_UNITS[troop.type].maxHealth*splitCount;
+          const movement={
+            fromRegionId:regionId,
+            destinationId,
+            path:[regionId,destinationId],
+            hopDays:[1],
+            totalDays,
+            elapsedDays:0,
+            remainingDays:totalDays,
+            currentRegionId:regionId,
+            currentRegionName:R[regionId].name,
+            destinationRegionName:R[destinationId].name,
+            enemyCapture:true,
+            attackerOwner:nationId
+          };
+          split.movement=movement;
+          troopMovements.set(split.id,movement);
+          troopsByRegion.get(regionId).push(split);
+          started++;
+        }
       });
     });
     return started>0;
@@ -173,7 +243,7 @@
     if(date.getUTCDate()!==1)return;
     const monthKey=`${date.getUTCFullYear()}-${date.getUTCMonth()+1}`;
     nationIds.forEach(nationId=>{
-      if(nationId===me||N[nationId]?.virtual)return;
+      if(nationId===me)return;
       if(processedPeaceMonths.get(nationId)===monthKey)return;
       processedPeaceMonths.set(nationId,monthKey);
       if(typeof calculateMonthlyEconomy!=='function')return;
@@ -184,7 +254,12 @@
         .filter(regionId=>owner[regionId]===nationId
           &&getRegionRecruitmentQueue(regionId).length===0);
       if(!regions.length)return;
-      const regionId=regions[Math.floor(Math.random()*regions.length)];
+      regions.sort((a,b)=>{
+        const aCount=(troopsByRegion.get(a)||[]).reduce((sum,troop)=>sum+(troop.count||1),0);
+        const bCount=(troopsByRegion.get(b)||[]).reduce((sum,troop)=>sum+(troop.count||1),0);
+        return aCount-bCount;
+      });
+      const regionId=regions[0];
       const unitId=AI_RECRUITMENT_TYPES[Math.floor(Math.random()*AI_RECRUITMENT_TYPES.length)];
       recruitInRegion(nationId,regionId,unitId);
     });
@@ -195,9 +270,38 @@
     processedPeaceMonths.clear();
   }
 
+  function endWar(nationId,enemyId){
+    aiFrontlines.forEach((attackerId,aiNationId)=>{
+      if((aiNationId===nationId&&attackerId===enemyId)
+        ||(aiNationId===enemyId&&attackerId===nationId)){
+        aiFrontlines.delete(aiNationId);
+      }
+    });
+    troopsByRegion.forEach((troops,regionId)=>{
+      if(owner[regionId]!==nationId&&owner[regionId]!==enemyId)return;
+      troops.forEach(troop=>{
+        if(troop.movement){
+          const movementNation=owner[regionId];
+          if(movementNation===nationId||movementNation===enemyId){
+            troopMovements.delete(troop.id);
+            delete troop.movement;
+          }
+        }
+      });
+    });
+  }
+
+  function redistributeNation(nationId){
+    const regionIds=[...regionIdsByOwner.get(nationId)||[]]
+      .filter(regionId=>owner[regionId]===nationId);
+    distributeTroopsAcrossRegions(nationId,regionIds);
+  }
+
   window.AI_MILITARY={
     onAttack,
     reset,
+    endWar,
+    redistributeNation,
     aiFrontlines,
     processAIAdvantage,
     startAutoAdvance

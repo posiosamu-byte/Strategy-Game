@@ -119,6 +119,9 @@ function advanceTroopRecruitment(){
     if(index>=0)troopRecruitmentQueue.splice(index,1);
     if(owner[project.regionId]===project.nationId){
       troopsByRegion.get(project.regionId)?.push(createTroop(project.unitId));
+      if(project.nationId!==me&&window.AI_MILITARY&&typeof window.AI_MILITARY.redistributeNation==='function'){
+        window.AI_MILITARY.redistributeNation(project.nationId);
+      }
     }
     changed=true;
   });
