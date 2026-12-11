@@ -18,6 +18,9 @@ stops the automatic camera movement.
 The map fills the available viewport; drag it to reach areas outside the
 current view. Use the zoom controls or mouse wheel to zoom, and the home button
 to return to the default view.
+Press Escape to open the game menu and pause the campaign. Resume, return to
+nation selection with **Reset game**, or leave for the main menu. Escape first
+closes an open panel or cancels an active placement or support order.
 Captured states immediately take their new owner's map color. Country labels
 follow their remaining territory and disappear once no states remain.
 

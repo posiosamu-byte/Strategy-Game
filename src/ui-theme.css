@@ -31,7 +31,7 @@
 }
 
 .game-map :is(#peace-dialog, #construction-interface-card, #laws-card,
-  #troop-interface-card, #management-panel-card, #super-event-card) {
+  #troop-interface-card, #management-panel-card, #super-event-card, #game-menu-card) {
   border: 1px solid var(--ui-border);
   border-radius: 5px;
   background: var(--ui-panel-fill);
@@ -57,7 +57,7 @@
   #construction-placement-cancel, #laws-close, #troop-interface-close,
   #management-panel-close, #peace-options button, .ship-management-row button,
   .aircraft-management-row button, .management-panel-card button,
-  .management-panel-actions button, .super-event-button) {
+  .management-panel-actions button, .super-event-button, .game-menu-actions button) {
   border: 1px solid #ead8a8;
   border-radius: 3px;
   background: var(--ui-button-fill);

@@ -41,6 +41,7 @@ function createMenu(mapReady = true) {
     const label = {textContent: 'Start campaign'}, status = {}, menu = {};
     startButton.querySelector = () => label;
     const messages = [];
+    game.focus = () => { game.focused = true; };
     game.contentWindow = {postMessage: (message, origin) => messages.push({message, origin})};
     game.contentDocument = {getElementById: () => mapReady ? {} : null};
     const selectedCountry = 'fi', window = {location: {origin: 'http://localhost'}};
@@ -62,6 +63,7 @@ test('campaign loads after fading to black and zooms only after fading out', () 
   vm.runInContext("game.dispatch('load')", ctx);
   assert.equal(vm.runInContext('menu.hidden', ctx), true);
   assert.equal(vm.runInContext("game.classList.contains('visible')", ctx), true);
+  assert.equal(vm.runInContext('game.focused', ctx), true);
   assert.equal(vm.runInContext("transitionScreen.classList.contains('active')", ctx), false);
   assert.equal(vm.runInContext('messages.length', ctx), 0);
 

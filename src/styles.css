@@ -875,6 +875,61 @@ select {
   background: rgba(5, 8, 12, .72);
 }
 
+#game-menu[hidden] { display: none; }
+
+#game-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 8, 12, .76);
+}
+
+#game-menu-card {
+  width: min(390px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 30px;
+  text-align: center;
+}
+
+.game-menu-kicker {
+  margin: 0 0 8px;
+  color: var(--ui-gold);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+#game-menu-title {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 30px;
+}
+
+#game-menu-description, .game-menu-hint {
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+
+.game-menu-actions {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 18px;
+}
+
+.game-menu-actions button {
+  min-height: 44px;
+  padding: 10px 16px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.game-menu-hint { margin: 0; line-height: 1.5; }
+
 #management-panel-card {
   position: relative;
   width: min(760px, 100%);
@@ -1158,7 +1213,7 @@ select {
   }
 }
 
-:is(#peace-options, #construction-interface, #troop-interface, #management-panel) {
+:is(#peace-options, #construction-interface, #troop-interface, #management-panel, #game-menu) {
   padding-right: calc(18px + var(--control-panel-width));
 }
 #laws-overlay { padding-right: calc(20px + var(--control-panel-width)); }
@@ -1183,7 +1238,7 @@ select {
     flex-wrap: wrap;
   }
 
-  :is(#peace-options, #construction-interface, #troop-interface, #management-panel) {
+  :is(#peace-options, #construction-interface, #troop-interface, #management-panel, #game-menu) {
     padding-bottom: calc(18px + 42vh);
   }
   #laws-overlay { padding-bottom: calc(20px + 42vh); }
