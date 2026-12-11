@@ -16,6 +16,47 @@ test('money formatting handles boundaries, negative values and large amounts', (
   assert.throws(() => formatMoney(Infinity));
 });
 
+test('HUD receives current available manpower and displays whole people', () => {
+  const events = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'events.js'), 'utf8');
+  const start = events.indexOf('function postTimeState(){');
+  const end = events.indexOf("timeGui.addEventListener('load',postTimeState)", start);
+  assert.ok(start >= 0 && end > start);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'time', 'time_bar.html'), 'utf8');
+  const script = html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'));
+  const ctx = vm.createContext({ ECONOMY: context.window.ECONOMY });
+  vm.runInContext(`
+    const errors = [], listeners = {}, elements = {};
+    const parent = {};
+    const window = {parent, ECONOMY, addEventListener:(type,fn)=>listeners[type]=fn};
+    parent.postMessage=()=>{};
+    const document = {
+      getElementById(id) {
+        return elements[id] ||= {textContent:'', classList:{toggle(){}}, addEventListener(){}};
+      },
+      querySelectorAll:()=>[]
+    };
+    const console = {error:message=>errors.push(message)};
+    ${script}
+    let available = 12345.9, sent;
+    const me='player', N={player:{population:100000,populationChangePercent:0}};
+    const timeGui={contentWindow:{postMessage:data=>{sent=data;}}};
+    const GameTime={state:{timestamp:Date.UTC(2022,0,1),paused:false,speed:1}};
+    const treasury={total:()=>1500000};
+    const calculateMonthlyEconomy=()=>({income:100,upkeep:50,netIncome:50});
+    const getAvailableManpower=()=>available;
+    ${events.slice(start, end)}
+    postTimeState();
+    listeners.message({source:parent,data:sent});
+  `, ctx);
+  assert.equal(vm.runInContext('sent.availableManpower', ctx), 12345);
+  assert.equal(vm.runInContext("elements['manpower-value'].textContent", ctx), '12,345');
+  vm.runInContext('available=2345; postTimeState(); listeners.message({source:parent,data:sent})', ctx);
+  assert.equal(vm.runInContext("elements['manpower-value'].textContent", ctx), '2,345');
+  vm.runInContext('sent.availableManpower=-1; listeners.message({source:parent,data:sent})', ctx);
+  assert.equal(vm.runInContext("elements['manpower-value'].textContent", ctx), '2,345');
+  assert.equal(vm.runInContext('errors.length', ctx), 1);
+});
+
 test('allocation preserves every euro, including for large safe integers', () => {
   assert.deepEqual(Array.from(allocate(7, [1, 1, 1])), [3, 2, 2]);
   const shares = allocate(Number.MAX_SAFE_INTEGER, [Number.MAX_SAFE_INTEGER, 1]);
@@ -105,8 +146,8 @@ test('monthly payouts accumulate direct construction income with modifiers and o
   vm.runInContext('calculateMonthlyEconomy(); day(new Date("2022-01-02T00:00:00Z"))', ctx);
   assert.equal(vm.runInContext('constructionIncome.size', ctx), 0);
   vm.runInContext('day(new Date("2022-02-01T00:00:00Z"))', ctx);
-  assert.equal(vm.runInContext("treasury.balances.get('city')", ctx), 115020);
-  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','factory',null))", ctx), 49500);
+  assert.equal(vm.runInContext("treasury.balances.get('city')", ctx), 100170);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','factory',null))", ctx), 34650);
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','farm',null))", ctx), 19800);
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','bank','city'))", ctx), 44550);
   assert.equal(vm.runInContext("constructionIncome.has(constructionMarkerKey('a','hospital','city'))", ctx), false);
@@ -118,13 +159,17 @@ test('monthly payouts accumulate direct construction income with modifiers and o
     regionIdsByOwner.get('player').add('b');
     regionBuildings.get('a').factory=2;
     regionBuildings.get('a').development=0;
+    regionBuildings.get('b').market=1;
+    regionBuildings.get('b').mine=2;
     laws.conscription=0;
     day(new Date('2022-03-01T00:00:00Z'));
   `, ctx);
-  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','factory',null))", ctx), 149500);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','factory',null))", ctx), 104650);
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','farm',null))", ctx), 39800);
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','bank','city'))", ctx), 89550);
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('b','farm',null))", ctx), 40000);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('b','market',null))", ctx), 20000);
+  assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('b','mine',null))", ctx), 50000);
   assert.equal(vm.runInContext('updates', ctx), 3);
 });
 
@@ -214,10 +259,11 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
   vm.runInContext(`
     class Element {
       constructor(){this.children=[];this.textContent='';}
+      append(...children){this.children.push(...children);}
       appendChild(child){this.children.push(child);return child;}
       replaceChildren(){this.children=[];}
     }
-    const document={createElement:()=>new Element()};
+    const document={createElement:()=>new Element(),createTextNode:text=>({textContent:text})};
     const managementPanelTitle=new Element(),managementPanelContent=new Element(),managementPanelStatus=new Element();
     let managementRecruitmentRenderKey=null;
     const sel='a',regionBuildings=new Map([['a',{port:0}]]);
@@ -225,13 +271,17 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
     const hasCityBuilding=(_,building)=>cityBuildings[building]>0;
     const getRegionRecruitmentQueue=()=>[],getAvailableManpower=()=>1000;
     const me='player',treasury={total:()=>2000};
-    const getInfantryRecruitmentCost=()=>200;
+    let infantryCost=200;
+    const getInfantryRecruitmentCost=()=>infantryCost;
     const GROUND_UNITS={infantry:{name:'Infantry',money:200,manpower:100}};
     const AIR_UNITS={fighter:{name:'Fighter',money:800,manpower:100,upkeep:8}};
     const NAVAL_ASSETS={ship:{name:'Ship',money:350,manpower:150,upkeep:4}};
     const CONSTRUCTION_ICONS={airport:'airport.jpg',port:'port.svg'};
     const window={ECONOMY:{formatMoney:n=>String(n)}};
-    const createManagementCard=(icon,title,details,label,disabled,data)=>({icon,title,details,label,disabled,data});
+    const createManagementCard=(icon,title,details,label,disabled,data)=>{
+      const heading=new Element();
+      return {icon,title,details,label,disabled,data,querySelector:()=>heading};
+    };
     ${source.slice(source.indexOf('function supportUnitIconPath('),source.indexOf('function openManagementPanel('))}
     ${source.slice(start,end)}
     renderManagementRecruitment();
@@ -245,6 +295,39 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
   vm.runInContext("AIR_UNITS.fighter.sprite='stealth_jet (1).png'; NAVAL_ASSETS.ship.sprite='destrpyer (1).png'; managementRecruitmentRenderKey=null; renderManagementRecruitment()",ctx);
   assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].icon',ctx),'/troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
   assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].icon',ctx),'/troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
+  vm.runInContext('infantryCost=190; renderManagementRecruitment()',ctx);
+  assert.equal(vm.runInContext("managementPanelContent.children[1].children[0].querySelector('strong').children[0].textContent",ctx),'€200');
+  assert.equal(vm.runInContext("managementPanelContent.children[1].children[0].querySelector('strong').children[1].textContent",ctx),' €190');
+  vm.runInContext('infantryCost=200; renderManagementRecruitment()',ctx);
+  assert.equal(vm.runInContext("managementPanelContent.children[1].children[0].querySelector('strong').children.length",ctx),0);
+});
+
+test('recruitment button shows the original infantry price only when discounted', () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','src','troops','recruit.html'),'utf8');
+  const start=html.indexOf('    function setRecruitmentPrice(');
+  const end=html.indexOf('    if (!stateId',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    class Element {
+      constructor(tag){this.tag=tag;this.children=[];this.value='';}
+      set textContent(value){this.value=value;this.children=[];}
+      get textContent(){return this.value;}
+      appendChild(child){this.children.push(child);}
+    }
+    const document={createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text})};
+    const window={ECONOMY:{formatMoney:n=>String(n)}};
+    const unitDefinitions={infantry:{money:250000}};
+    const button=new Element('button');
+    ${html.slice(start,end)}
+    setRecruitmentPrice(button,'infantry',237500);
+  `,ctx);
+  assert.equal(vm.runInContext("button.children[0].tag",ctx),'s');
+  assert.equal(vm.runInContext("button.children[0].textContent",ctx),'€250000');
+  assert.equal(vm.runInContext("button.children[2].textContent",ctx),'€237500');
+  vm.runInContext("setRecruitmentPrice(button,'infantry',250000)",ctx);
+  assert.equal(vm.runInContext("button.children.length",ctx),1);
+  assert.equal(vm.runInContext("button.children[0].textContent",ctx),'€250000');
 });
 
 test('state ports are offered only on the coast and use the normal construction queue', () => {
@@ -280,4 +363,8 @@ test('state ports are offered only on the coast and use the normal construction 
   assert.equal(vm.runInContext("regionBuildings.get('coast').port",ctx),1);
   assert.equal(vm.runInContext("getConstructionData('coast').statePort.id",ctx),'region:coast');
   assert.equal(vm.runInContext('treasury.balance',ctx),500000);
+  vm.runInContext("regionBuildings.get('coast').solar=2; startConstruction('coast','solar',null,{x:10,y:10})",ctx);
+  assert.equal(vm.runInContext('treasury.balance',ctx),200000);
+  assert.equal(vm.runInContext("constructionQueue[0].cost",ctx),300000);
+  assert.equal(vm.runInContext("getConstructionOption('coast','solar').cost",ctx),300000);
 });

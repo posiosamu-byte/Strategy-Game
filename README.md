@@ -33,8 +33,9 @@ income in a state account.
 On the first of each month, every nation receives its city and building income
 and population-based tax revenue, then pays troop upkeep (up to its available
 funds). Basic city and tax income is small; buildings are the main way to grow
-income. Farms produce €20k and factories €50k per month per level before
-development and conscription modifiers. Buildings can be upgraded to level 10;
+income. Farms produce €20k and factories €35k per month per level before
+development and conscription modifiers. Solar power plants cost €300k per level,
+including upgrades. Buildings can be upgraded to level 10;
 their construction screen shows their base monthly production, total direct
 income earned and upgrade cost. Total income is recorded at monthly payouts
 after development and conscription modifiers, excluding taxes and troop upkeep;

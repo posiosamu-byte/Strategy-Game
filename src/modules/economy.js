@@ -350,7 +350,7 @@ function getConstructionOption(regionId,buildingId,cityId=null){
     id:buildingId,
     name:definition.name,
     scope:buildingId==='port'&&!cityId?'state':definition.scope,
-    cost:definition.cost*(level+queued+1),
+    cost:definition.flatCost?definition.cost:definition.cost*(level+queued+1),
     days:definition.days,
     effect:definition.effect,
     monthlyIncome:definition.monthlyIncome||0,
@@ -446,7 +446,7 @@ function startConstruction(regionId,buildingId,cityId,position=null){
     reportConstructionResult(false,`${definition.name} has reached its maximum level.`);
     return;
   }
-  const cost=definition.cost*(level+queued+1);
+  const cost=getConstructionOption(regionId,buildingId,city?city.id:null).cost;
   if(treasury.total(me)<cost){
     reportConstructionResult(false,`Not enough money. ${definition.name} costs €${window.ECONOMY.formatMoney(cost)}.`);
     return false;

@@ -709,7 +709,7 @@
           }
           showCampaign();
         }, { once: true });
-        game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map`;
+        game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map&hud=manpower&income=balanced&prices=discount`;
       }
       transitionScreen.addEventListener('transitionend', onFadeIn);
       transitionScreen.classList.add('active');

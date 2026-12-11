@@ -734,11 +734,11 @@ test('removed annex actions cannot transfer territory', () => {
   assert.ok(vm.runInContext("errors.every(message=>message.startsWith('Unknown control panel action'))",ctx));
 });
 
-test('war goal menu preserves checkbox highlights across daily rerenders', () => {
+test('war goal menu preserves checked regions across daily rerenders', () => {
   const control=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
   assert.ok(control.includes('let warGoalDraft = null'));
   assert.ok(control.includes('warGoalDraft.regionIds.has(region.id)'));
-  assert.ok(control.includes("label.classList.toggle('selected', checked"));
+  assert.ok(control.includes('checkbox.checked = checked'));
   assert.ok(control.includes("checkbox.addEventListener('change'"));
 });
 

@@ -7,46 +7,66 @@
     * { box-sizing: border-box; }
   html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent;
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-    #time-panel { display: flex; width: 100%; min-height: 90px; align-items: center;
-      gap: 12px; padding: 8px 10px; border: 2px solid #26313b;
-      border-radius: 4px; background: #17202a; color: #fff2d2; }
-    #date-section { display: flex; min-width: 124px; flex-direction: column; gap: 6px; }
-    #time-label { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-    #time-date { margin: 0; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
-    #controls { display: flex; gap: 4px; }
-    #money-panel { display: flex; min-width: 128px; flex-direction: column; gap: 5px;
-      padding-left: 12px; border-left: 1px solid #3a4a5a; }
-    #money-label { color: #aeb8c2; font-size: 10px; font-weight: 700;
-      letter-spacing: .08em; text-transform: uppercase; }
-    #money-total { display: flex; align-items: baseline; gap: 5px; margin: 0;
-      font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+    #time-panel { position: relative; display: grid; width: 100%; height: 100%;
+      grid-template-columns: minmax(108px, 1fr) minmax(120px, 1.15fr) minmax(122px, 1.1fr) minmax(145px, 1.15fr);
+      align-items: stretch; gap: 5px; padding: 8px; border: 1px solid #857552;
+      border-radius: 4px; background: #172019; color: #fff2d2; }
+    #time-panel::before { content: ""; position: absolute; top: 3px; left: 16px; right: 16px;
+      height: 1px; background: linear-gradient(90deg, transparent, #d7bc7c, transparent); }
+    #time-panel section { min-width: 0; display: flex; flex-direction: column; gap: 5px;
+      padding: 6px 7px; border: 1px solid #716343; background: linear-gradient(145deg, #303b2b, #18221b);
+      box-shadow: inset 0 0 0 2px #131c15, 0 2px 4px #0007; }
+    .hud-heading { display: flex; align-items: center; gap: 5px; min-width: 0; color: #d7bc7c; }
+    .hud-heading svg { flex: 0 0 19px; width: 19px; height: 19px; padding: 2px;
+      border: 1px solid #8e7c51; background: #1a241b; stroke: #e4ce96; }
+    #time-label, #money-label, #population-label, #manpower-label { overflow: hidden; color: #d7bc7c;
+      font: 700 9px/1.1 Georgia, "Times New Roman", serif; letter-spacing: .1em;
+      text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+    #manpower-label { font-size: 8px; letter-spacing: .04em; white-space: normal; }
+    #time-date { margin: 0; color: #fff1d2; font: 700 16px/1.1 Georgia, "Times New Roman", serif;
+      font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #controls { display: flex; gap: 3px; margin-top: auto; }
+    #money-total { display: flex; align-items: baseline; gap: 4px; margin: 0; color: #fff1d2;
+      font: 700 19px/1 Georgia, "Times New Roman", serif; font-variant-numeric: tabular-nums; }
     #money-value { white-space: nowrap; }
     #monthly-economy { display: flex; flex-wrap: wrap; gap: 3px 6px; margin: 0;
       color: #aeb8c2; font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1.2; }
     #monthly-net { color: #9ee6a0; font-weight: 700; }
     #monthly-net.negative { color: #ff9b94; }
-    #population-panel { display: flex; min-width: 146px; flex-direction: column; gap: 3px;
-      padding-left: 12px; border-left: 1px solid #3a4a5a; }
-    #population-label { color: #aeb8c2; font-size: 10px; font-weight: 700;
-      letter-spacing: .08em; text-transform: uppercase; }
-    #population-value { margin: 0; font-size: 16px; font-weight: 700;
-      font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #population-value, #manpower-value { margin: 0; color: #fff1d2; font: 700 16px/1.1 Georgia, "Times New Roman", serif;
+      font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    #manpower-note { margin: 0; color: #c1bba8; font-size: 10px; }
     #population-change { display: flex; justify-content: space-between; gap: 8px;
       color: #aeb8c2; font-size: 11px; font-variant-numeric: tabular-nums; }
     #population-change-value { color: #fff2d2; font-weight: 700; }
     #population-change-value.positive { color: #9ee6a0; }
     #population-change-value.negative { color: #ff9b94; }
-    button { min-width: 28px; height: 22px; padding: 0 6px; border: 1px solid #3a4a5a; border-radius: 3px;
-      background: #26313b; color: #fff2d2; font: 700 11px system-ui, sans-serif; cursor: pointer; }
-    button:hover { background: #34424f; }
-    button.active { background: #fff2d2; color: #17202a; }
+    button { flex: 1 1 0; min-width: 0; height: 22px; padding: 0 3px; border: 1px solid #a69263;
+      border-radius: 2px; background: #303b2e; color: #fff2d2; font: 700 10px system-ui, sans-serif;
+      cursor: pointer; }
+    button:hover { filter: brightness(1.2); }
+    @media (max-width: 520px) {
+      #time-panel { gap: 3px; padding: 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+      #time-panel section { padding: 5px; }
+      #time-date, #population-value, #manpower-value { font-size: 14px; }
+      #money-total { font-size: 17px; }
+      #monthly-economy, #population-change { font-size: 9px; }
+    }
+    @media (max-width: 350px) {
+      #time-panel section { padding: 4px; }
+      .hud-heading { gap: 3px; }
+      .hud-heading svg { flex-basis: 16px; width: 16px; height: 16px; }
+      #time-date { font-size: 12px; }
+      #population-value, #manpower-value { font-size: 11px; }
+      #money-total { font-size: 15px; }
+    }
   </style>
   <link rel="stylesheet" href="../ui-theme.css?v=military-ui">
 </head>
 <body>
   <main id="time-panel">
     <section id="date-section">
-      <span id="time-label">Date</span>
+      <div class="hud-heading"><svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="14" height="12" rx="1"/><path d="M3 9h14M7 3v4M13 3v4M7 12h2m2 0h2m-6 3h2"/></svg><span id="time-label">Date</span></div>
       <p id="time-date">--</p>
       <div id="controls">
         <button id="pause" aria-label="Pause or resume">❚❚</button>
@@ -56,7 +76,7 @@
       </div>
     </section>
     <section id="money-panel" aria-label="Treasury">
-      <span id="money-label">Money</span>
+      <div class="hud-heading"><svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M12.5 7.3c-.7-.7-1.5-1-2.5-1-2 0-3.3 1.5-3.3 3.7s1.3 3.7 3.3 3.7c1 0 1.8-.3 2.5-1M5.5 9h5m-5 2h5"/></svg><span id="money-label">Money</span></div>
       <p id="money-total"><span aria-hidden="true">€</span><span id="money-value">0</span></p>
       <p id="monthly-economy">
         <span id="monthly-net">Monthly €0</span>
@@ -64,12 +84,17 @@
       </p>
     </section>
     <section id="population-panel" aria-label="Controlled country population">
-      <span id="population-label">Population</span>
+      <div class="hud-heading"><svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="6.5" r="2.5"/><path d="M5.5 16v-1.5a4.5 4.5 0 0 1 9 0V16zM4 8.5a2 2 0 0 0 0 4m12-4a2 2 0 0 1 0 4"/></svg><span id="population-label">Population</span></div>
       <p id="population-value">--</p>
       <div id="population-change">
         <span>Change</span>
         <strong id="population-change-value">--</strong>
       </div>
+    </section>
+    <section id="manpower-panel" aria-label="Available manpower">
+      <div class="hud-heading"><svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" aria-hidden="true"><path d="M10 2l6 2v5c0 4-2.5 6.7-6 9-3.5-2.3-6-5-6-9V4z"/><circle cx="10" cy="7.5" r="2"/><path d="M6.5 14a3.5 3.5 0 0 1 7 0"/></svg><span id="manpower-label">Available manpower</span></div>
+      <p id="manpower-value">--</p>
+      <p id="manpower-note">Ready to recruit</p>
     </section>
   </main>
   <script src="../economy/economy.js"></script>
@@ -80,6 +105,7 @@
     const monthlyBreakdownEl = document.getElementById('monthly-breakdown');
     const populationEl = document.getElementById('population-value');
     const populationChangeEl = document.getElementById('population-change-value');
+    const manpowerEl = document.getElementById('manpower-value');
     const pauseBtn = document.getElementById('pause');
     const speedBtns = [...document.querySelectorAll('[data-speed]')];
     const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -104,6 +130,7 @@
         || !Number.isSafeInteger(d.upkeep) || d.upkeep < 0
         || !Number.isSafeInteger(d.netIncome)
         || !Number.isSafeInteger(d.population) || d.population < 0
+        || !Number.isSafeInteger(d.availableManpower) || d.availableManpower < 0
         || !Number.isFinite(d.populationChangePercent)) {
         console.error('Received invalid game HUD state.');
         return;
@@ -117,6 +144,7 @@
       monthlyNetEl.classList.toggle('negative', d.netIncome < 0);
       monthlyBreakdownEl.textContent = `Income €${formatMoney(d.income)} · Upkeep €${formatMoney(d.upkeep)}`;
       populationEl.textContent = populationFormatter.format(d.population);
+      manpowerEl.textContent = populationFormatter.format(d.availableManpower);
       populationChangeEl.textContent = `${percentFormatter.format(d.populationChangePercent)}%`;
       populationChangeEl.classList.toggle('positive', d.populationChangePercent > 0);
       populationChangeEl.classList.toggle('negative', d.populationChangePercent < 0);
