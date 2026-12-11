@@ -54,38 +54,62 @@
 </head>
 <body>
   <h1>Available units</h1>
-  <article class="unit">
-    <div class="portrait"><img id="unit-image" src="unit_sprite/infantry.png" alt=""></div>
-    <div>
-      <p class="name" id="unit-name">Infantry</p>
-      <p class="stats" id="unit-stats"></p>
-      <p class="stats" id="unit-role"></p>
-    </div>
-  </article>
   <div id="units"></div>
   <p id="status" role="status" aria-live="polite"></p>
 
-  <script src="troops.js"></script>
+  <script src="troops.js?v=unit-sprites"></script>
+  <script src="../economy/economy.js"></script>
   <script>
     const stateId = new URLSearchParams(window.location.search).get('state');
     const units = document.getElementById('units');
     const status = document.getElementById('status');
 
-    if (!stateId || !Object.keys(unitDefinitions).length) {
+    const unitDefinitions = window.GROUND_UNITS;
+    let infantryCost = unitDefinitions && unitDefinitions.infantry.money;
+    const pendingButtons = new Set();
+
+    if (!stateId || !unitDefinitions || !Object.keys(unitDefinitions).length) {
       status.textContent = 'Recruitment data or selected state is unavailable.';
       console.error('Recruitment page is missing ground-unit data or a state ID.');
     } else {
-      document.getElementById('unit-name').textContent = infantry.name;
-      document.getElementById('unit-stats').textContent =
-        `Attack ${infantry.attack} · Defence ${infantry.defence} · Speed ${infantry.speed} · Health ${infantry.maxHealth} · Cost €${infantry.money}`;
-      recruitButton.addEventListener('click', () => {
-        recruitButton.disabled = true;
-        window.parent.postMessage({
-          type: 'recruit-unit',
-          stateId,
-          unitId: 'infantry'
-        }, '*');
-        status.textContent = 'Recruitment request sent. Check the state troop panel.';
+      Object.entries(unitDefinitions).forEach(([unitId, definition]) => {
+        const card = document.createElement('article');
+        card.className = 'unit';
+        const portrait = document.createElement('div');
+        portrait.className = 'portrait';
+        const image = document.createElement('img');
+        image.src = `/troops/unit_sprite/${definition.sprite}?v=unit-sprites`;
+        image.alt = '';
+        image.onerror = () => {
+          if (image.dataset.fallback !== 'infantry') {
+            image.dataset.fallback = 'infantry';
+            image.src = '/troops/unit_sprite/infantry.png?v=unit-sprites';
+          }
+        };
+        portrait.appendChild(image);
+        const info = document.createElement('div');
+        const name = document.createElement('p');
+        name.className = 'name';
+        name.textContent = definition.name;
+        const stats = document.createElement('p');
+        stats.className = 'stats';
+        stats.textContent = `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${definition.maxHealth} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Manpower ${new Intl.NumberFormat('en-US').format(definition.manpower)}`;
+        const role = document.createElement('p');
+        role.className = 'stats';
+        role.textContent = definition.role;
+        info.append(name, stats, role);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.unitId = unitId;
+        button.textContent = `Recruit · €${window.ECONOMY.formatMoney(unitId === 'infantry' ? infantryCost : definition.money)}`;
+        button.addEventListener('click', () => {
+          button.disabled = true;
+          pendingButtons.add(button);
+          window.parent.postMessage({ type: 'recruit-unit', stateId, unitId }, '*');
+          status.textContent = 'Recruitment request sent.';
+        });
+        card.append(portrait, info, button);
+        units.appendChild(card);
       });
       window.addEventListener('message', event => {
         if (event.source === window.parent && event.data
@@ -94,8 +118,13 @@
             console.error('Recruitment page received an invalid recruitment cost.');
             return;
           }
-          recruitmentCost = event.data.cost;
-          renderInfantryCost();
+          infantryCost = event.data.cost;
+          units.querySelector('[data-unit-id="infantry"]').textContent =
+            `Recruit · €${window.ECONOMY.formatMoney(infantryCost)}`;
+          const queue=Array.isArray(event.data.recruitment)?event.data.recruitment:[];
+          status.textContent=queue.length
+            ?`Recruitment queue: ${queue.map(project=>`${project.name} · ${project.remainingDays}/${project.totalDays} days${project.queuePosition>1?` · Queue #${project.queuePosition}`:''}`).join(' | ')}`
+            :'Recruitment slot available.';
           return;
         }
         if (event.source !== window.parent || !event.data || event.data.type !== 'recruitment-result') return;
@@ -103,9 +132,11 @@
         pendingButtons.clear();
         const definition = unitDefinitions[event.data.unitId];
         if (event.data.success) {
-          status.textContent = `${definition ? definition.name : 'Unit'} recruited for €${event.data.cost}. Remaining money: €${event.data.balance}.`;
+          const remainingDays=Number.isFinite(event.data.remainingDays)?event.data.remainingDays:30;
+          const queuePosition=Number.isSafeInteger(event.data.queuePosition)?event.data.queuePosition:1;
+          status.textContent = `${definition ? definition.name : 'Unit'} training started for €${window.ECONOMY.formatMoney(event.data.cost)}. Deploys in ${remainingDays} days${queuePosition>1?` (queue #${queuePosition})`:''}. Remaining money: €${window.ECONOMY.formatMoney(event.data.balance)}.`;
         } else if (event.data.reason === 'insufficient-funds') {
-          status.textContent = `Not enough money. This unit costs €${event.data.cost}; you have €${event.data.balance}.`;
+          status.textContent = `Not enough money. This unit costs €${window.ECONOMY.formatMoney(event.data.cost)}; you have €${window.ECONOMY.formatMoney(event.data.balance)}.`;
         } else if (event.data.reason === 'insufficient-manpower') {
           status.textContent = `Not enough manpower. This unit requires ${event.data.manpowerCost}; you have ${event.data.manpower} available.`;
         } else {

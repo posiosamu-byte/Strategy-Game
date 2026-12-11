@@ -197,6 +197,18 @@
     .construction-notice[data-success="true"] { color: #82d69a; }
     .construction-notice[data-success="false"] { color: #ff8585; }
 
+    .recruit-option {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 0;
+      border-top: 1px solid var(--edge);
+    }
+    .recruit-option:first-of-type { border-top: 0; }
+    .recruit-option p { margin: 2px 0; }
+    .recruit-option .act { flex: 0 0 auto; width: auto; margin: 0; }
+
     #russia-control-frame,
     #german-control-frame {
       display: block;
@@ -307,7 +319,7 @@
       <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
     </section>
     <section id="troop-panel" hidden aria-label="Troops stationed in this state">
-      <iframe id="troop-frame" class="unit-frame" src="../troops/troop.html" title="Troops stationed in selected state"></iframe>
+      <iframe id="troop-frame" class="unit-frame" src="../troops/troop.html?v=unit-sprites" title="Troops stationed in selected state"></iframe>
     </section>
     <section id="recruit-panel" hidden aria-label="Recruit units">
       <header>
@@ -339,13 +351,24 @@
       <progress id="war-justification-progress" max="90" value="0"></progress>
     </aside>
     <section id="nation-controls" hidden aria-label="National decisions">
-      <iframe id="russia-control-frame" src="rs_control.html" title="Russia national decisions"></iframe>
+      <iframe id="russia-control-frame" src="ru_control.html" title="Russia national decisions"></iframe>
     </section>
     <section id="german-controls" hidden aria-label="German national decisions">
       <iframe id="german-control-frame" src="de.control.html" title="German national decisions"></iframe>
     </section>
+    <section id="czech-controls" hidden aria-label="Czech national decisions">
+      <iframe id="czech-control-frame" src="cz.control.html" title="Czech national decisions"></iframe>
+    </section>
+    <section id="yugoslav-controls" hidden aria-label="Yugoslav national decisions">
+      <iframe id="yugoslav-control-frame" src="yug_control.html" title="Yugoslav national decisions"></iframe>
+    </section>
+    <section id="nordic-controls" hidden aria-label="Nordic national decisions">
+      <iframe id="nordic-control-frame" src="nord_control.html" title="Nordic national decisions"></iframe>
+    </section>
     <button id="reset" class="act" type="button" data-action="reset">Reset game</button>
   </main>
+  <script src="../economy/economy.js"></script>
+  <script src="../troops/troops.js"></script>
   <script>
     const modeTitle = document.getElementById('mode-title');
     const playerName = document.getElementById('player-name');
@@ -356,6 +379,12 @@
     const russiaControlFrame = document.getElementById('russia-control-frame');
     const germanControls = document.getElementById('german-controls');
     const germanControlFrame = document.getElementById('german-control-frame');
+    const czechControls = document.getElementById('czech-controls');
+    const czechControlFrame = document.getElementById('czech-control-frame');
+    const yugoslavControls = document.getElementById('yugoslav-controls');
+    const yugoslavControlFrame = document.getElementById('yugoslav-control-frame');
+    const nordicControls = document.getElementById('nordic-controls');
+    const nordicControlFrame = document.getElementById('nordic-control-frame');
     const troopPanel = document.getElementById('troop-panel');
     const troopFrame = document.getElementById('troop-frame');
     const recruitPanel = document.getElementById('recruit-panel');
@@ -378,6 +407,8 @@
     let activeTabRegionId = null;
     let constructionNotice = '';
     let constructionNoticeSuccess = true;
+    let recruitmentNotice = '';
+    let recruitmentNoticeSuccess = true;
 
     function sendRussiaControlState() {
       if (!latestState || latestState.playerId !== 'ru') return;
@@ -396,6 +427,36 @@
         formed: latestState.germanReichFormed,
         canReform: latestState.canReformGermanReich,
         cores: latestState.germanCoreProgress
+      }, '*');
+    }
+
+    function sendCzechControlState() {
+      if (!latestState || latestState.playerId !== 'cz') return;
+      czechControlFrame.contentWindow.postMessage({
+        type: 'czech-control-state',
+        formed: latestState.czechoslovakiaFormed,
+        canReform: latestState.canReformCzechoslovakia,
+        cores: latestState.czechCoreProgress
+      }, '*');
+    }
+
+    function sendYugoslavControlState() {
+      if (!latestState || !['si','hr','ba','rs','me','mk','xk'].includes(latestState.playerId)) return;
+      yugoslavControlFrame.contentWindow.postMessage({
+        type: 'yug-control-state',
+        formed: latestState.yugoslaviaFormed,
+        canReform: latestState.canReformYugoslavia,
+        cores: latestState.yugoslavCoreProgress
+      }, '*');
+    }
+
+    function sendNordicControlState() {
+      if (!latestState || !['se','no','dk','fi','is'].includes(latestState.playerId)) return;
+      nordicControlFrame.contentWindow.postMessage({
+        type: 'nord-control-state',
+        formed: latestState.nordicUnionFormed,
+        canReform: latestState.canFormNordicUnion,
+        cores: latestState.nordicCoreProgress
       }, '*');
     }
 
@@ -431,7 +492,8 @@
         type: 'recruitment-state',
         stateId: selected.id,
         cost: selected.recruitmentCost,
-        balance: latestState.moneyBalance
+        balance:latestState.moneyBalance,
+        recruitment:selected.recruitment || []
       }, '*');
     }
 
@@ -453,7 +515,8 @@
       notice.dataset.success = String(constructionNoticeSuccess);
       notice.setAttribute('aria-live', 'polite');
       notice.hidden = !constructionNotice;
-      addParagraph(parent, `Available money: €${construction.treasury}`);
+      addParagraph(parent, `Available money: €${window.ECONOMY.formatMoney(construction.treasury)}`);
+      addParagraph(parent, 'Base building income is before development and conscription modifiers.', 'mute');
 
       function addOptions(target, group, options, cityId) {
         const section = document.createElement('section');
@@ -466,16 +529,21 @@
           row.className = 'construction-option';
           const description = document.createElement('div');
           const title = document.createElement('strong');
-          title.textContent = `${option.name} · Level ${option.level}${option.queued ? ` (+${option.queued} queued)` : ''}`;
+          title.textContent = `${option.name} · Level ${option.level}/${option.maxLevel}${option.queued ? ` (+${option.queued} scheduled)` : ''}`;
           description.appendChild(title);
           addParagraph(description, `${option.effect} · ${option.days} days`);
+          if (option.monthlyIncome) {
+            addParagraph(description, `Base income: €${window.ECONOMY.formatMoney(option.monthlyIncome * option.level)}/mo · +€${window.ECONOMY.formatMoney(option.monthlyIncome)}/mo per level`);
+          }
           const button = document.createElement('button');
           button.className = 'act';
           button.type = 'button';
           button.dataset.action = 'start-construction';
           button.dataset.buildingId = option.id;
           if (cityId) button.dataset.cityId = cityId;
-          button.textContent = `Build · €${option.cost}`;
+          button.textContent = option.level >= option.maxLevel ? 'Max level'
+            : option.disabled ? 'Max level queued'
+            : `Build · €${window.ECONOMY.formatMoney(option.cost)}`;
           button.disabled = !construction.canBuild || option.disabled
             || construction.treasury < option.cost;
           row.append(description, button);
@@ -505,6 +573,7 @@
       citySection.appendChild(cityList);
       const selectedCity = construction.cities.find(city => city.selected);
       if (selectedCity) {
+        addParagraph(citySection, `City funds: €${window.ECONOMY.formatMoney(selectedCity.treasury)}`, 'mute');
         addOptions(citySection, `${selectedCity.name} construction`, selectedCity.options, selectedCity.id);
       } else {
         addParagraph(citySection, 'Select a city to view its construction options.', 'mute');
@@ -515,14 +584,64 @@
         const projectsSection = document.createElement('section');
         projectsSection.className = 'construction-group';
         const projectsHeading = document.createElement('h3');
-        projectsHeading.textContent = 'Under construction';
+        projectsHeading.textContent = 'Construction queue';
         projectsSection.appendChild(projectsHeading);
         construction.projects.forEach(project => {
           addParagraph(projectsSection,
-            `${project.name} · ${project.location} · ${project.remainingDays} days remaining`);
+            project.queuePosition === 1
+              ? `${project.name} · ${project.location} · ${project.remainingDays} days remaining`
+              : `Queued #${project.queuePosition} · ${project.name} · ${project.location} · ${project.totalDays} days to build`);
         });
         parent.appendChild(projectsSection);
       }
+    }
+
+    function renderRecruitment(parent, selected) {
+      const notice = addParagraph(parent, recruitmentNotice, 'construction-notice');
+      notice.dataset.success = String(recruitmentNoticeSuccess);
+      notice.setAttribute('aria-live', 'polite');
+      notice.hidden = !recruitmentNotice;
+      addParagraph(parent, `Available money: €${window.ECONOMY.formatMoney(latestState.moneyBalance)}`);
+      addParagraph(parent, `Available manpower: ${new Intl.NumberFormat().format(selected.availableManpower || 0)}`, 'mute');
+      const recruitmentQueue = selected.recruitment || [];
+      if (recruitmentQueue.length) {
+        addParagraph(parent,
+          `Training queue: ${recruitmentQueue.map(project => `${project.name} · ${project.remainingDays}/${project.totalDays} days`).join(' | ')}`,
+          'mute');
+      } else {
+        addParagraph(parent, 'Recruitment slot available.', 'mute');
+      }
+      const section = document.createElement('section');
+      section.className = 'construction-group';
+      const heading = document.createElement('h3');
+      heading.textContent = 'Recruit units';
+      section.appendChild(heading);
+      Object.entries(window.GROUND_UNITS || {}).forEach(([unitId, definition]) => {
+        const cost = unitId === 'infantry' ? selected.recruitmentCost : definition.money;
+        const row = document.createElement('div');
+        row.className = 'recruit-option';
+        const description = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`;
+        description.append(
+          title,
+          document.createTextNode(` · Attack ${definition.attack} · Defence ${definition.defence}`)
+        );
+        const stats = document.createElement('p');
+        stats.textContent = `Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Health ${definition.maxHealth} · Manpower ${new Intl.NumberFormat().format(definition.manpower)}`;
+        description.appendChild(stats);
+        const button = document.createElement('button');
+        button.className = 'act';
+        button.type = 'button';
+        button.dataset.action = 'recruit-unit';
+        button.dataset.unitId = unitId;
+        button.textContent = 'Recruit';
+        button.disabled = latestState.moneyBalance < cost
+          || (selected.availableManpower || 0) < (definition.manpower || 0);
+        row.append(description, button);
+        section.appendChild(row);
+      });
+      parent.appendChild(section);
     }
 
     function render(state) {
@@ -539,6 +658,12 @@
       if (!nationControls.hidden) sendRussiaControlState();
       germanControls.hidden = state.playerId !== 'de';
       if (!germanControls.hidden) sendGermanControlState();
+      czechControls.hidden = state.playerId !== 'cz';
+      if (!czechControls.hidden) sendCzechControlState();
+      yugoslavControls.hidden = !['si','hr','ba','rs','me','mk','xk'].includes(state.playerId);
+      if (!yugoslavControls.hidden) sendYugoslavControlState();
+      nordicControls.hidden = !['se','no','dk','fi','is'].includes(state.playerId);
+      if (!nordicControls.hidden) sendNordicControlState();
       playerName.textContent = state.playerName;
       stat.textContent = `You hold ${state.heldCount} of ${state.totalRegions} regions.`;
       const activeJustification = (state.warJustifications || []).find(item => !item.complete)
@@ -579,7 +704,7 @@
       const heading = document.createElement('h2');
       heading.textContent = selected.name;
       details.appendChild(heading);
-      if (selected.homeName && selected.homeName !== selected.name) addParagraph(details, `Region of ${selected.homeName}`, 'mute');
+      if (selected.ownerName && selected.ownerName !== selected.name) addParagraph(details, `Region of ${selected.ownerName}`, 'mute');
       addParagraph(details, `Owner: ${selected.ownerName}`);
       addParagraph(details, `Core nation: ${selected.coreName}`, 'mute');
 
@@ -589,7 +714,7 @@
         warJustification.hidden = true;
         const tabs = document.createElement('div');
         tabs.className = 'management-tabs';
-        [['overview', 'Overview'], ['construction', 'Construction']].forEach(([tab, label]) => {
+        [['overview', 'Overview'], ['military', 'Military'], ['construction', 'Construction'], ['recruit', 'Recruit']].forEach(([tab, label]) => {
           const button = document.createElement('button');
           button.className = 'act';
           button.type = 'button';
@@ -600,16 +725,10 @@
           tabs.appendChild(button);
         });
         details.appendChild(tabs);
-        if (activeTab === 'construction') {
-          renderConstruction(details, selected.construction);
+        if (activeTab === 'construction' || activeTab === 'recruit' || activeTab === 'military') {
+          addParagraph(details, 'Choose an option in the centered management panel.', 'mute');
         } else {
           addParagraph(details, 'This territory is under your management.', 'mute');
-          const recruitButton = document.createElement('button');
-          recruitButton.className = 'act';
-          recruitButton.type = 'button';
-          recruitButton.dataset.action = 'open-recruit';
-          recruitButton.textContent = 'Recruit';
-          details.appendChild(recruitButton);
         }
         return;
       }
@@ -634,7 +753,7 @@
 
       warGoalPanel.hidden = selected.atWar;
       warStatus.hidden = !selected.atWar;
-      warGoalTarget.textContent = `Enemy: ${selected.ownerName} · Treasury: €${selected.enemyTreasury}`;
+      warGoalTarget.textContent = `Enemy: ${selected.ownerName} · Treasury: €${window.ECONOMY.formatMoney(selected.enemyTreasury)}`;
       warGoalRegions.replaceChildren();
       (selected.enemyRegions || []).forEach(region => {
         const item = document.createElement('li');
@@ -674,7 +793,25 @@
       if (!button) return;
       if (button.dataset.action === 'management-tab') {
         activeTab = button.dataset.tab;
+        window.parent.postMessage({
+          type: 'management-panel-open',
+          tab: activeTab
+        }, '*');
         if (latestState) render(latestState);
+        return;
+      }
+      if (button.dataset.action === 'recruit-unit') {
+        if (!latestState || !latestState.selected
+          || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Recruitment can only be requested for a player-owned state.');
+          return;
+        }
+        window.parent.postMessage({
+          type:'control-action',
+          action:'recruit-unit',
+          id:latestState.selected.id,
+          unitId:button.dataset.unitId
+        }, '*');
         return;
       }
       if (button.dataset.action === 'open-recruit') {
@@ -685,7 +822,7 @@
         recruitingStateId = latestState.selected.id;
         recruitPanel.hidden = false;
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
-          recruitFrame.src = `../troops/recruit.html?state=${encodeURIComponent(recruitingStateId)}`;
+          recruitFrame.src = `../troops/recruit.html?v=unit-sprites&state=${encodeURIComponent(recruitingStateId)}`;
         }
         sendRecruitmentState();
         return;
@@ -797,7 +934,13 @@
         return;
       }
       if (event.source === window.parent && event.data && event.data.type === 'recruitment-result') {
-        recruitFrame.contentWindow.postMessage(event.data, '*');
+        recruitmentNoticeSuccess = Boolean(event.data.success);
+        recruitmentNotice = event.data.success
+          ? `${window.GROUND_UNITS[event.data.unitId]?.name || 'Unit'} recruited for €${window.ECONOMY.formatMoney(event.data.cost)}.`
+          : event.data.reason === 'insufficient-manpower'
+            ? `Not enough manpower. This unit requires ${event.data.manpowerCost}; you have ${event.data.manpower} available.`
+            : `Not enough money. This unit costs €${window.ECONOMY.formatMoney(event.data.cost)}.`;
+        if (latestState) render(latestState);
         return;
       }
       if (event.source === germanControlFrame.contentWindow && event.data && event.data.type === 'germany-control-ready') {
@@ -807,6 +950,44 @@
       if (event.source === germanControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
         if (!latestState || latestState.playerId !== 'de' || event.data.action !== 'reform-german-reich') {
           console.error('German control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
+      if (event.source === czechControlFrame.contentWindow && event.data && event.data.type === 'czech-control-ready') {
+        sendCzechControlState();
+        return;
+      }
+      if (event.source === czechControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || latestState.playerId !== 'cz' || event.data.action !== 'reform-czechoslovakia') {
+          console.error('Czech control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
+      if (event.source === yugoslavControlFrame.contentWindow && event.data && event.data.type === 'yug-control-ready') {
+        sendYugoslavControlState();
+        return;
+      }
+      if (event.source === yugoslavControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || !['si','hr','ba','rs','me','mk','xk'].includes(latestState.playerId)
+          || event.data.action !== 'reform-yugoslavia') {
+          console.error('Yugoslav control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
+      if (event.source === nordicControlFrame.contentWindow && event.data && event.data.type === 'nord-control-ready') {
+        sendNordicControlState();
+        return;
+      }
+      if (event.source === nordicControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || !['se','no','dk','fi','is'].includes(latestState.playerId)
+          || event.data.action !== 'form-nordic-union') {
+          console.error('Nordic control panel requested an invalid action.');
           return;
         }
         window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
@@ -828,6 +1009,9 @@
 
     russiaControlFrame.addEventListener('load', sendRussiaControlState);
     germanControlFrame.addEventListener('load', sendGermanControlState);
+    czechControlFrame.addEventListener('load', sendCzechControlState);
+    yugoslavControlFrame.addEventListener('load', sendYugoslavControlState);
+    nordicControlFrame.addEventListener('load', sendNordicControlState);
     troopFrame.addEventListener('load', sendTroopState);
     recruitFrame.addEventListener('load', sendRecruitmentState);
     window.parent.postMessage({ type: 'control-ready' }, '*');

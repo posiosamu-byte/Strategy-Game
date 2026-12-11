@@ -71,7 +71,7 @@ select {
 #app {
   /* Kartta käyttää jäljellä olevan tilan ja tiedot ovat kiinteän levyisessä paneelissa. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-columns: minmax(0, 1fr) 443.3px;
   min-width: 1000px;
   height: 100%;
 }
@@ -186,6 +186,58 @@ select {
   pointer-events: all;
 }
 
+.construction-marker {
+  cursor: pointer;
+  outline: none;
+  pointer-events: none;
+}
+
+.construction-marker rect {
+  fill: #fff;
+  stroke: #1d2330;
+  stroke-width: 1.5;
+  pointer-events: all;
+}
+
+.construction-marker:focus rect {
+  stroke: #ffe66d;
+  stroke-width: 2;
+}
+
+.construction-marker image,
+.construction-marker text {
+  pointer-events: none;
+}
+
+.construction-marker text {
+  fill: #1d2330;
+  stroke: #fff;
+  stroke-width: 2px;
+  paint-order: stroke;
+  font: 700 7px system-ui, sans-serif;
+}
+
+#construction-placement[hidden] { display: none; }
+#construction-placement {
+  position: absolute;
+  z-index: 4;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+#construction-placement-cancel { cursor: pointer; }
+#map.placing-construction, #map.placing-construction * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 2v20M2 12h20' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") 12 12, crosshair;
+}
+
 .troop-marker:focus rect {
   stroke: #ffe66d;
   stroke-width: 2;
@@ -206,6 +258,12 @@ select {
 .troop-marker.marching .troop-tile {
   stroke: #ffe66d;
   stroke-width: 2.5;
+}
+
+.troop-marker.selected .troop-tile {
+  stroke: #35a7ff;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 3px #35a7ff);
 }
 
 .troop-marker.battling .troop-tile {
@@ -452,6 +510,57 @@ select {
   display: none;
 }
 
+#construction-interface[hidden] {
+  display: none;
+}
+
+#construction-interface {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 8, 12, .72);
+}
+
+#construction-interface-card {
+  width: min(460px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+#construction-interface-card h2 { margin: 0 0 8px; }
+#construction-interface-card dl { margin: 16px 0; }
+#construction-interface-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--edge);
+}
+#construction-interface-card dd { margin: 0; text-align: right; }
+#construction-close { float: right; }
+#construction-close, #construction-upgrade, #construction-sell, #construction-move {
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--btn);
+  color: var(--btnink);
+  cursor: pointer;
+  font: inherit;
+}
+#construction-upgrade:disabled, #construction-sell:disabled, #construction-move:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+#construction-notice { min-height: 1.5em; }
+
 #laws-overlay[hidden] {
   display: none;
 }
@@ -538,6 +647,155 @@ select {
   height: min(580px, calc(100vh - 36px));
   border: 0;
   background: var(--panel);
+}
+
+#management-panel[hidden] {
+  display: none;
+}
+
+#management-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 8, 12, .72);
+}
+
+#management-panel-card {
+  position: relative;
+  width: min(760px, calc(100vw - 36px));
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+#management-panel-close {
+  float: right;
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+
+#management-panel-title {
+  margin: 0 82px 8px 0;
+}
+
+#management-panel-status {
+  min-height: 20px;
+  margin: 0 0 10px;
+  color: #aeb8c2;
+}
+
+.management-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.management-panel-card {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .025);
+}
+
+.management-panel-card img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.management-panel-card strong,
+.management-panel-card p {
+  display: block;
+  margin: 0;
+}
+
+.management-panel-card p {
+  margin-top: 4px;
+  color: #aeb8c2;
+  font-size: 12px;
+}
+
+.management-panel-card button,
+.management-panel-actions button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--btn);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.management-panel-card button:disabled,
+.management-panel-actions button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.management-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.management-panel-actions button[aria-pressed="true"] {
+  border: 1px solid #f0ca83;
+  background: #3d4d61;
+}
+
+.management-construction-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+
+.management-construction-section:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.management-construction-section h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.management-construction-hint {
+  margin: 8px 0 0;
+  color: #aeb8c2;
+}
+
+@media (max-width: 700px) {
+  .management-panel-grid {
+    grid-template-columns: 1fr;
+  }
+  .management-panel-card {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .management-panel-card button {
+    grid-column: 1 / -1;
+  }
 }
 
 #super-event[hidden] {

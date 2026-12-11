@@ -55,7 +55,8 @@
   <p id="empty">No troops stationed here.</p>
   <p id="movement-status" role="status" aria-live="polite"></p>
   <div id="units"></div>
-  <script src="troops.js"></script>
+  <script src="troops.js?v=unit-sprites"></script>
+  <script src="../economy/economy.js"></script>
   <script>
     const stateName = document.getElementById('state-name');
     const empty = document.getElementById('empty');
@@ -85,8 +86,14 @@
         const portrait = document.createElement('div');
         portrait.className = 'portrait';
         const image = document.createElement('img');
-        image.src = `unit_sprite/${definition.sprite || 'infantry.png'}`;
+        image.src = `/troops/unit_sprite/${definition.sprite || 'infantry.png'}?v=unit-sprites`;
         image.alt = '';
+        image.onerror = () => {
+          if (image.dataset.fallback !== 'infantry') {
+            image.dataset.fallback = 'infantry';
+            image.src = '/troops/unit_sprite/infantry.png?v=unit-sprites';
+          }
+        };
         portrait.appendChild(image);
 
         const info = document.createElement('div');
@@ -97,7 +104,7 @@
         const stats = document.createElement('p');
         stats.className = 'unit-stats';
         stats.textContent =
-          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${Math.ceil(unit.health ?? definition.maxHealth * count)}/${unit.maxHealth ?? definition.maxHealth * count} · Upkeep €${(definition.upkeep || 0) * count}/mo · Manpower ${(definition.manpower || 0) * count}`;
+          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${Math.ceil(unit.health ?? definition.maxHealth * count)}/${unit.maxHealth ?? definition.maxHealth * count} · Upkeep €${window.ECONOMY.formatMoney((definition.upkeep || 0) * count)}/mo · Manpower ${(definition.manpower || 0) * count}`;
         info.append(name, stats);
         const moveButton = document.createElement('button');
         const isMoving = data.movingTroopId === unit.id;
