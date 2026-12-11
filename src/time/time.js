@@ -8,7 +8,7 @@ const GameTime = (() => {
     state,
     onDay(fn) { listeners.push(fn); },
     getDayProgress() { return carry / DAY_MS; },
-    // `blocked()` lets the game freeze time (e.g. during a super-event overlay).
+    // Blocking freezes time without changing the player's pause setting.
     tick(blocked = false) {
       const now = performance.now(), dt = now - last;
       last = now;

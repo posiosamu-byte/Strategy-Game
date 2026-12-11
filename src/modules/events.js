@@ -760,134 +760,12 @@ GameTime.onDay(processEntrenchment);
 GameTime.onDay(processWarGoalJustifications);
 setInterval(()=>{
   const menuOpen=!$('game-menu').hidden;
-  if(GameTime.tick(!!activeSuperEvent||menuOpen))postTimeState();
+  if(GameTime.tick(menuOpen))postTimeState();
   if(!menuOpen)updateSupportMissilePositions();
 },100);
 
-function playSuperEventMusic(){
-  const event=activeSuperEvent;
-  if(!event)return;
-  const attempt=++superEventMusicAttempt;
-  const isCurrentAttempt=()=>activeSuperEvent===event&&superEventMusicAttempt===attempt;
-  const startSeconds=event.musicStartSeconds===undefined?0:event.musicStartSeconds;
-  if(!Number.isFinite(startSeconds)||startSeconds<0){
-    console.error('Super-event music has an invalid start time.');
-    superEventMusicStatus.textContent='Event music has an invalid start time.';
-    return;
-  }
-  const startLabel=`${Math.floor(startSeconds/60)}:${String(Math.floor(startSeconds%60)).padStart(2,'0')}`;
-  superEventMusicButton.hidden=true;
-  const beginPlayback=()=>{
-    if(!isCurrentAttempt())return;
-    const playback=superEventAudio.play();
-    if(!playback||typeof playback.then!=='function'){
-      superEventMusicButton.hidden=false;
-      superEventMusicStatus.textContent=`Select Start music to play the soundtrack from ${startLabel}.`;
-      return;
-    }
-    playback.then(()=>{
-      if(!isCurrentAttempt())return;
-      superEventMusicStatus.textContent=`Event music is playing from ${startLabel}.`;
-    }).catch(error=>{
-      console.warn('Super-event music could not start automatically.',error);
-      if(!isCurrentAttempt())return;
-      if(superEventAudio.error){
-        superEventMusicStatus.textContent=`Music unavailable. Add src/${event.musicSrc}.`;
-        return;
-      }
-      superEventMusicButton.hidden=false;
-      superEventMusicButton.textContent='Start music';
-      superEventMusicStatus.textContent=`Your browser blocked automatic playback. Select Start music to play from ${startLabel}.`;
-    });
-  };
-  const seekAndPlay=()=>{
-    if(!isCurrentAttempt()||superEventAudio.error)return;
-    if(Number.isFinite(superEventAudio.duration)&&superEventAudio.duration<=startSeconds){
-      console.error(`Super-event music is too short to start at ${startLabel}.`);
-      superEventMusicStatus.textContent=`The anthem is too short to start at ${startLabel}.`;
-      return;
-    }
-    if(Math.abs(superEventAudio.currentTime-startSeconds)>=0.05){
-      try{
-        superEventAudio.currentTime=startSeconds;
-      }catch(error){
-        console.error(`Could not seek super-event music to ${startLabel}.`,error);
-        superEventMusicStatus.textContent=`Could not seek the anthem to ${startLabel}.`;
-        return;
-      }
-    }
-    beginPlayback();
-  };
-  if(superEventAudio.readyState>=1)seekAndPlay();
-  else superEventAudio.addEventListener('loadedmetadata',seekAndPlay,{once:true});
-}
-
-function closeSuperEvent(){
-  superEventMusicAttempt++;
-  activeSuperEvent=null;
-  superEventOverlay.hidden=true;
-  superEventVideo.pause();
-  superEventVideoSource.removeAttribute('src');
-  superEventVideo.load();
-  superEventAudio.pause();
-  superEventAudio.removeAttribute('src');
-  superEventAudio.load();
-}
-
-function showSuperEvent(event){
-  if(!event||['title','subtitle','story','videoSrc','musicSrc'].some(key=>typeof event[key]!=='string'||!event[key].trim())){
-    console.error('Cannot show the event because its content or media paths are invalid.');
-    return;
-  }
-  activeSuperEvent=event;
-  superEventTitle.textContent=event.title;
-  superEventSubtitle.textContent=event.subtitle;
-  superEventStory.textContent=event.story;
-  superEventVideo.hidden=false;
-  superEventVideo.muted=true;
-  superEventVideo.defaultMuted=true;
-  superEventVideo.volume=0;
-  superEventVideoPlaceholder.hidden=true;
-  superEventVideoPath.textContent=`Add src/${event.videoSrc} to enable the event video.`;
-  superEventMusicButton.hidden=true;
-  superEventMusicButton.disabled=false;
-  superEventMusicButton.textContent='Start music';
-  const startSeconds=event.musicStartSeconds===undefined?0:event.musicStartSeconds;
-  const startLabel=`${Math.floor(startSeconds/60)}:${String(Math.floor(startSeconds%60)).padStart(2,'0')}`;
-  superEventMusicStatus.textContent=`Starting event music at ${startLabel}...`;
-  superEventAudio.autoplay=false;
-  superEventAudio.muted=false;
-  superEventAudio.volume=1;
-  superEventVideo.onerror=()=>{
-    if(!activeSuperEvent)return;
-    superEventVideo.hidden=true;
-    superEventVideoPlaceholder.hidden=false;
-  };
-  superEventAudio.onerror=()=>{
-    if(!activeSuperEvent)return;
-    superEventMusicButton.disabled=true;
-    superEventMusicStatus.textContent=`Music unavailable. Add src/${activeSuperEvent.musicSrc}.`;
-  };
-  superEventOverlay.hidden=false;
-  superEventVideoSource.src=event.videoSrc;
-  superEventAudio.src=event.musicSrc;
-  superEventVideo.load();
-  superEventAudio.load();
-  const videoPlayback=superEventVideo.play();
-  if(videoPlayback&&typeof videoPlayback.catch==='function'){
-    videoPlayback.catch(error=>console.warn('Super-event video autoplay could not start.',error));
-  }
-  playSuperEventMusic();
-  $('super-event-continue').focus();
-}
-
-$('super-event-continue').addEventListener('click',closeSuperEvent);
-superEventMusicButton.addEventListener('click',()=>{
-  playSuperEventMusic();
-});
 document.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!superEventOverlay.hidden)closeSuperEvent();
-  else if(event.key==='Escape'&&!troopInterfaceOverlay.hidden)closeTroopInterface();
+  if(event.key==='Escape'&&!troopInterfaceOverlay.hidden)closeTroopInterface();
   else if(event.key==='Escape'&&!lawsOverlay.hidden)closeLaws();
 });
 
@@ -1462,7 +1340,6 @@ window.addEventListener('message',event=>{
     labelRecords.forEach(record=>{record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id)});
     updateNationFlag();
     render({regionIds:[...regionIdsByOwner.get('ru')]});
-    showSuperEvent(window.RU_SUPER_EVENT);
   }else if(action==='reform-german-reich'){
     if(!canReformGermanReich()){
       console.error('Control panel requested an invalid German Reich reform.');
@@ -1472,7 +1349,6 @@ window.addEventListener('message',event=>{
     labelRecords.forEach(record=>{record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id)});
     updateNationFlag();
     render({regionIds:[...regionIdsByOwner.get('de')]});
-    showSuperEvent(window.GERMAN_REICH_EVENT);
   }else if(action==='reform-czechoslovakia'){
     if(!canReformCzechoslovakia()){
       console.error('Control panel requested an invalid Czechoslovakia reform.');

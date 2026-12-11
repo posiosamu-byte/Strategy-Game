@@ -31,7 +31,7 @@
 }
 
 .game-map :is(#peace-dialog, #construction-interface-card, #laws-card,
-  #troop-interface-card, #management-panel-card, #super-event-card, #game-menu-card) {
+  #troop-interface-card, #management-panel-card, #game-menu-card) {
   border: 1px solid var(--ui-border);
   border-radius: 5px;
   background: var(--ui-panel-fill);
@@ -57,21 +57,13 @@
   #construction-placement-cancel, #laws-close, #troop-interface-close,
   #management-panel-close, #peace-options button, .ship-management-row button,
   .aircraft-management-row button, .management-panel-card button,
-  .management-panel-actions button, .super-event-button, .game-menu-actions button) {
+  .management-panel-actions button, .game-menu-actions button) {
   border: 1px solid #ead8a8;
   border-radius: 3px;
   background: var(--ui-button-fill);
   color: #1d2016;
   box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0006;
   font-weight: 700;
-}
-
-.game-map #super-event-continue {
-  background: var(--ui-button-fill);
-}
-.game-map :is(#super-event-continue, #super-event-music):hover:not(:disabled) {
-  background: var(--ui-button-fill);
-  filter: brightness(1.08);
 }
 
 .game-map #management-panel .management-panel-actions button[aria-pressed="true"] {

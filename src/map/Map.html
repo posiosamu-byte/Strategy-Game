@@ -34,8 +34,7 @@
   html.map-preview-mode #cities,
   html.map-preview-mode #construction-layer,
   html.map-preview-mode #tip,
-  html.map-preview-mode #troop-interface,
-  html.map-preview-mode #super-event { display: none !important; }
+  html.map-preview-mode #troop-interface { display: none !important; }
   html.map-preview-mode #borders .b.hot { stroke-width: 0.8; }
   html.map-preview-mode #labels .map-label { display: none !important; }
   html.map-preview-mode #labels .map-label.preview-country-label {
@@ -5180,33 +5179,6 @@
     <p class="game-menu-hint">Resetting or leaving ends the current campaign.</p>
   </section>
 </div>
-<div id="super-event" hidden>
-  <section id="super-event-card" role="dialog" aria-modal="true" aria-labelledby="super-event-title" aria-describedby="super-event-story">
-    <header id="super-event-header">
-      <p id="super-event-kicker">Historic event</p>
-      <h1 id="super-event-title"></h1>
-      <p id="super-event-subtitle"></p>
-    </header>
-    <div id="super-event-media">
-      <video id="super-event-video" autoplay muted playsinline>
-        <source id="super-event-video-source" type="video/mp4">
-      </video>
-      <div id="super-event-video-placeholder" hidden role="status">
-        <strong>Event video is not installed</strong>
-        <span id="super-event-video-path"></span>
-      </div>
-    </div>
-    <p id="super-event-story"></p>
-    <footer id="super-event-footer">
-      <div>
-        <button id="super-event-music" class="super-event-button" type="button" hidden>Start music</button>
-        <p id="super-event-music-status" role="status" aria-live="polite"></p>
-      </div>
-      <button id="super-event-continue" class="super-event-button" type="button">Continue</button>
-    </footer>
-    <audio id="super-event-audio" loop preload="auto" hidden></audio>
-  </section>
-</div>
 <script src="cities.js" defer></script>
 <script src="../economy/economy.js" defer></script>
 <script src="../time/time.js" defer></script>
@@ -5217,8 +5189,6 @@
 <script src="../troops/navy.js?v=transport-ships" defer></script>
 <script src="../troops/Air.js?v=transport-ships" defer></script>
 <script src="../troops/naval-navigation.js?v=naval-range" defer></script>
-<script src="../news/ru_event.js" defer></script>
-<script src="../news/de_event.js" defer></script>
 <script src="../modules/core.js?v=coastline" defer></script>
 <script src="../modules/troops.js?v=slower-movement" defer></script>
 <script src="../modules/economy.js?v=slower-movement" defer></script>

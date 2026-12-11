@@ -146,7 +146,7 @@ Select an anti-air unit in Military or its troop panel to show its range.
 Buildings lose a level per 2,000 damage. Enemy AI nations can build airports,
 recruit fighters and attack player units. Aircraft cannot capture territory.
 
-## Adding a formable nation, decision, and event
+## Adding a formable nation and decision
 
 1. Add the nation’s name, color, flag tag, and core nation IDs to
    `src/formable_nations.js`. Core IDs must exist in `src/map/country.js`, and
@@ -155,9 +155,3 @@ recruit fighters and attack player units. Aircraft cannot capture territory.
    `src/nation_control/control.html`. The panel sends a `nation-control-action`
    message; `src/modules/events.js` must publish its eligibility/progress state and validate
    the action before changing the game.
-3. Define the event in its own `src/news/` script using a unique `window` name,
-   load that script in `src/map/Map.html` before the modules, and call
-   `showSuperEvent` after the decision succeeds.
-4. Put the event’s video and music files in `src/news/` using the paths declared
-   by the event. Without those files, the event text can still display, but its
-   media will be unavailable.

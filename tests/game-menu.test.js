@@ -34,7 +34,7 @@ function createGameMenu() {
     const window = {location: {href: 'http://localhost/map/Map.html?country=de'}, top: {location: {}}};
     let isMapPreview = false, pendingConstructionPlacement = null, supportOrdersActive = false;
     const constructionOverlay = new Element(), managementPanel = new Element();
-    const superEventOverlay = new Element(), troopInterfaceOverlay = new Element();
+    const troopInterfaceOverlay = new Element();
     const lawsOverlay = new Element(), peaceOptions = new Element();
     document.activeElement = new Element();
     const originalFocus = document.activeElement;
@@ -92,7 +92,6 @@ test('opening the menu blocks game time and missile updates without changing the
     const menu={hidden:false}, calls=[];
     const $=()=>menu;
     const GameTime={state:{paused:false},tick:blocked=>{calls.push(['tick',blocked]);return false;}};
-    let activeSuperEvent=null;
     function updateSupportMissilePositions(){calls.push(['missiles']);}
     function postTimeState(){}
     let runInterval;

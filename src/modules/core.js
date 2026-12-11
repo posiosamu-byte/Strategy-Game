@@ -95,16 +95,10 @@ const combatToast=$('combat-toast');
 const timeGui=$('time-gui');
 const lawsOverlay=$('laws-overlay'),lawsFrame=$('laws-frame');
 const troopInterfaceOverlay=$('troop-interface'),troopInterfaceFrame=$('troop-interface-frame');
-const superEventOverlay=$('super-event'),superEventTitle=$('super-event-title'),superEventSubtitle=$('super-event-subtitle');
-const superEventStory=$('super-event-story'),superEventVideo=$('super-event-video'),superEventVideoSource=$('super-event-video-source');
-const superEventVideoPlaceholder=$('super-event-video-placeholder');
-const superEventVideoPath=$('super-event-video-path'),superEventAudio=$('super-event-audio');
 const warWidget=$('war-widget'),warSurrenderProgress=$('war-surrender-progress');
 const warEnemyButton=$('war-enemy-button'),warEnemyFlag=$('war-enemy-flag');
 const peaceOptions=$('peace-options'),whitePeace=$('white-peace'),forceDemands=$('force-demands');
 const peaceClose=$('peace-close'),surrenderButton=$('surrender');
-const superEventMusicButton=$('super-event-music'),superEventMusicStatus=$('super-event-music-status');
-let activeSuperEvent=null,superEventMusicAttempt=0;
 let activeTroopRegion=null;
 const svgNamespace='http://www.w3.org/2000/svg';
 
