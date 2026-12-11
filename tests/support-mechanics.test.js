@@ -31,7 +31,7 @@ function createGame(){
       GroundAttack:{name:'Ground attack',attack:100,AirDefence:50,AirMaxHealth:400,speed:10,range:100,manpower:10},
       Transport:{name:'Transport',capacity:5,AirDefence:20,AirMaxHealth:300,speed:10,range:100,manpower:10}
     };
-    const NAVAL_ASSETS={...navalDefinitions,ship:{name:'Ship',attack:50,defence:20,maxHealth:200,speed:10,range:100,manpower:20}};
+    const NAVAL_ASSETS={...navalDefinitions,ship:{name:'Ship',attack:50,defence:20,maxHealth:200,speed:5,range:100,manpower:20}};
     const GROUND_UNITS={infantry:{name:'Infantry',manpower:100,maxHealth:100},
       aa:{name:'Anti-air',manpower:100,maxHealth:100,airAttack:100,airRange:120}};
     const troop={id:10,type:'infantry',count:3,health:300,maxHealth:300};
@@ -194,13 +194,13 @@ test('destroyers and cruisers fire at nearby hostile aircraft while moving and b
       aircraft.push(plane(3,'player','home','Fighter',5),plane(4,'neutral','home','Fighter',6),
         plane(5,'enemy','enemy-base','Fighter',7));
       aircraft.find(unit=>unit.id===5).grounded=true;
-      ships.push({id:3,ownerId:'player',type:'${type}',x:0,y:0,route:[{x:5,y:0}],
+      ships.push({id:3,ownerId:'player',type:'${type}',x:0,y:0,route:[{x:4,y:0}],
         health:10000,dockedPortId:null,returningPortId:null,attackRegionId:'b',attackOwnerId:'enemy'});
       processSupportUnits();
     `,ctx);
     assert.equal(vm.runInContext('supportMissiles.length',ctx),1,type);
     assert.equal(vm.runInContext('supportMissiles[0].attack.id',ctx),2,type);
-    assert.equal(vm.runInContext('supportMissiles[0].x',ctx),5,type);
+    assert.equal(vm.runInContext('supportMissiles[0].x',ctx),4,type);
     assert.equal(vm.runInContext('enemyTroop.health',ctx),0,type);
     assert.equal(vm.runInContext('defender.health',ctx),5000,type);
     vm.runInContext('processSupportUnits(); processSupportUnits(); processSupportUnits()',ctx);
@@ -314,9 +314,24 @@ test('aircraft and ships move over days and reject invalid destinations',()=>{
   assert.equal(vm.runInContext("orderSupportMove(ships[0],'ship',{x:25,y:0}).success",ctx),true);
   vm.runInContext('processSupportUnits(); processSupportUnits(); processSupportUnits()',ctx);
   assert.equal(vm.runInContext('attacker.x',ctx),25);
-  assert.equal(vm.runInContext('ships[0].x',ctx),25);
+  assert.equal(vm.runInContext('ships[0].x',ctx),15);
   assert.equal(vm.runInContext('attacker.target',ctx),null);
+  vm.runInContext('processSupportUnits(); processSupportUnits()',ctx);
+  assert.equal(vm.runInContext('ships[0].x',ctx),25);
   assert.equal(vm.runInContext('ships[0].route.length',ctx),0);
+});
+
+test('each ship type travels at half its former daily speed',()=>{
+  const speeds={Destroyer:5,Frigate:6,Cruiser:4,aircraftCarrier:3,Submarine:7.5,NuclearSubmarine:10};
+  for(const [type,speed] of Object.entries(speeds)){
+    const ctx=createGame();
+    vm.runInContext(`
+      ships.push({id:3,ownerId:'player',type:'${type}',x:0,y:0,route:[{x:100,y:0}],
+        health:20000,dockedPortId:null,returningPortId:null,attackRegionId:null});
+      processSupportUnits();
+    `,ctx);
+    assert.equal(vm.runInContext('ships[0].x',ctx),speed,type);
+  }
 });
 
 test('AI builds an airport and queues an affordable fighter through normal recruitment',()=>{
@@ -347,7 +362,7 @@ test('warship bombardment waits for arrival and stops at peace',()=>{
       route:[],health:200,dockedPortId:null,returningPortId:null,attackRegionId:null});
   `,ctx);
   assert.equal(vm.runInContext("orderSupportBombardment(ships[0],'b').success",ctx),true);
-  vm.runInContext('processSupportUnits()',ctx);
+  vm.runInContext('processSupportUnits(); processSupportUnits(); processSupportUnits()',ctx);
   assert.equal(vm.runInContext('enemyTroop.health',ctx),100);
   vm.runInContext('processSupportUnits()',ctx);
   assert.equal(vm.runInContext('enemyTroop.health',ctx),50);

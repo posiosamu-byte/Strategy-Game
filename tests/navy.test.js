@@ -72,9 +72,9 @@ test('recruitment rejects invalid ports, funds, manpower, and missing water with
 test('ships advance along their route over multiple days', () => {
   const ctx = game();
   vm.runInContext("recruitShip('state','Frigate','port'); ships[0].route=[{x:1,y:12},{x:31,y:12}]; processShipMovements()", ctx);
-  assert.equal(vm.runInContext('ships[0].x', ctx), 3);
-  assert.equal(vm.runInContext('ships[0].y', ctx), 12);
-  vm.runInContext('processShipMovements(); processShipMovements(); processShipMovements()', ctx);
+  assert.equal(vm.runInContext('ships[0].x', ctx), 1);
+  assert.equal(vm.runInContext('ships[0].y', ctx), 8);
+  vm.runInContext('for(let i=0;i<6;i++)processShipMovements()', ctx);
   assert.equal(vm.runInContext('ships[0].x', ctx), 31);
   assert.equal(vm.runInContext('ships[0].route.length', ctx), 0);
 });
@@ -86,7 +86,7 @@ test('recalling docks a ship on arrival and deploying unlocks it', () => {
   assert.equal(vm.runInContext("ships[0].returningPortId", ctx), 'port');
   vm.runInContext('processShipMovements()', ctx);
   assert.equal(vm.runInContext('ships[0].dockedPortId', ctx), null);
-  vm.runInContext('processShipMovements(); processShipMovements(); processShipMovements()', ctx);
+  vm.runInContext('for(let i=0;i<6;i++)processShipMovements()', ctx);
   assert.equal(vm.runInContext('ships[0].dockedPortId', ctx), 'port');
   assert.equal(vm.runInContext('ships[0].route.length', ctx), 0);
   assert.equal(vm.runInContext("manageShipAtPort(1,'port','deploy').success", ctx), true);
@@ -139,7 +139,7 @@ test('port ship list displays operating and inactive combat stats with the appro
   `, ctx);
   assert.equal(vm.runInContext('list.children.length', ctx), 1);
   assert.equal(vm.runInContext('list.children[0].children[0].children[0].textContent', ctx), 'Frigate #1 · Docked at Harbor');
-  assert.match(vm.runInContext('list.children[0].children[0].children[1].textContent', ctx), /Speed 12 map units\/day · Crew 150 · Upkeep €7000\/month/);
+  assert.match(vm.runInContext('list.children[0].children[0].children[1].textContent', ctx), /Speed 6 map units\/day · Crew 150 · Upkeep €7000\/month/);
   assert.match(vm.runInContext('list.children[0].children[0].children[2].textContent', ctx), /Bombardment 200\/day · Naval defence 150 \(not active yet\) · Max health 4,000/);
   assert.equal(vm.runInContext('list.children[0].children[1].textContent', ctx), 'Deploy');
 });
@@ -158,7 +158,7 @@ test('a ship can rebase to another controlled state after it arrives', () => {
   vm.runInContext("recruitShip('state','Frigate','port'); owner.other='player'; cityById.set('other',{id:'other',city:'Other',regionId:'other',x:240,y:2,launch:{x:240,y:2}}); cityBuildings.set('other',{port:1})", ctx);
   assert.equal(vm.runInContext("manageShipAtPort(1,'other','recall').success", ctx), true);
   assert.equal(vm.runInContext("ships[0].baseCityId", ctx), 'port');
-  vm.runInContext('for(let i=0;i<20;i++)processShipMovements()', ctx);
+  vm.runInContext('for(let i=0;i<40;i++)processShipMovements()', ctx);
   assert.equal(vm.runInContext("ships[0].baseCityId", ctx), 'other');
   assert.equal(vm.runInContext("ships[0].dockedPortId", ctx), 'other');
   assert.equal(vm.runInContext("manageShipAtPort(1,'other','deploy').success", ctx), true);
@@ -191,7 +191,7 @@ test('warships bombard only reachable enemy coastal troops without capturing or 
   assert.equal(vm.runInContext('ships[0].route[0].x', ctx), 5);
   vm.runInContext("coast.set('enemy',[{x:30,y:30}])", ctx);
   assert.equal(vm.runInContext("orderShipBombardment(ships[0],'enemy').success", ctx), true);
-  vm.runInContext("for(let i=0;i<3;i++)processShipMovements()", ctx);
+  vm.runInContext("for(let i=0;i<6;i++)processShipMovements()", ctx);
   assert.equal(vm.runInContext("troopsByRegion.get('enemy')[0].health", ctx), 1200);
   vm.runInContext("processShipMovements()", ctx);
   assert.equal(vm.runInContext("troopsByRegion.get('enemy')[0].health", ctx), 1000);

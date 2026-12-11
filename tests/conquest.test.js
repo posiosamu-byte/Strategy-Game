@@ -82,6 +82,134 @@ test('battle captures repaint the state and refresh both country labels', () => 
   assert.equal(vm.runInContext('rendered.updateBorders && rendered.updateLabels', ctx), true);
 });
 
+function captureGame() {
+  const ctx=vm.createContext({console:{error:()=>{}}});
+  vm.runInContext(`
+    const me='player',owner={home:'player',enemy:'enemy',claimed:'enemy',safe:'enemy'};
+    const regionIdsByOwner=new Map([['player',new Set(['home'])],['enemy',new Set(['enemy','claimed','safe'])]]);
+    const neighborsByRegion=new Map([
+      ['home',new Set(['enemy'])],['enemy',new Set(['home','claimed','safe'])],
+      ['claimed',new Set(['enemy'])],['safe',new Set(['enemy'])]
+    ]);
+    const R=Object.fromEntries(Object.keys(owner).map(id=>[id,{name:id}]));
+    const troopsByRegion=new Map(Object.keys(owner).map(id=>[id,[]]));
+    const troopMovements=new Map(),selectedTroopIds=new Set(),frontlineAssignments=new Map();
+    const citiesByRegion=new Map(),dirtyLabels=new Set(),entrenchmentByRegion=new Map(),constructionMarkers=new Map();
+    const pendingConstructionPlacement=null,autoAdvanceEnabled=false,frontlineEnabledEnemyId=null,window={};
+    let troopMoveSelection=null;
+    const getTroopHealth=troop=>troop.health,getTroopCount=troop=>troop.count;
+    const processTroopRegeneration=()=>false,releaseSupportFacility=()=>{},refreshAllBorders=()=>{},updateConstructionInterface=()=>{},postEconomyState=()=>{},render=()=>{},showBattleMessage=()=>{};
+    const removeDestroyedTroops=troops=>{for(let i=troops.length-1;i>=0;i--)if(troops[i].health<=0)troops.splice(i,1);};
+    let round={attackerWithdraw:false,defendersRetreating:[]};
+    const resolveTroopBattleRound=()=>round;
+    ${section('function findTroopRegion(', 'function getTroopTravelSchedule(')}
+    ${section('function cancelTroopMovement(', 'function showBattleMessage(')}
+    ${section('function captureBattledRegion(', 'function processWarGoalJustifications(')}
+    ${section('function setRegionOwner(', 'function refreshAllBorders(')}
+  `,ctx);
+  return ctx;
+}
+
+test('surrounded defenders keep fighting and cannot become the captor’s troops', () => {
+  const ctx=captureGame();
+  vm.runInContext(`
+    neighborsByRegion.set('enemy',new Set(['home']));
+    const attacker={id:1,count:1,health:100},defender={id:2,count:1,health:8};
+    const movement={fromRegionId:'home',destinationId:'enemy',attackerOwner:'player',enemyCapture:true,battling:true};
+    attacker.movement=movement;
+    troopsByRegion.get('home').push(attacker);
+    troopsByRegion.get('enemy').push(defender);
+    troopMovements.set(attacker.id,movement);
+    round.defendersRetreating=[defender];
+    processTroopMovements();
+  `,ctx);
+  assert.equal(vm.runInContext('owner.enemy',ctx),'enemy');
+  assert.equal(vm.runInContext("troopsByRegion.get('enemy')[0].health",ctx),8);
+  assert.equal(vm.runInContext("captureBattledRegion('enemy',[{troop:attacker,troops:troopsByRegion.get('home'),regionId:'home',movement}],'enemy')",ctx),false);
+  vm.runInContext('defender.health=0; round.defendersRetreating=[]; processTroopMovements()',ctx);
+  assert.equal(vm.runInContext('owner.enemy',ctx),'player');
+  assert.deepEqual(Array.from(vm.runInContext("troopsByRegion.get('enemy').map(t=>t.id)",ctx)),[1]);
+});
+
+test('retreating defenders retain their units and cancel their previous movement', () => {
+  const ctx=captureGame();
+  vm.runInContext(`
+    const attacker={id:1,count:1,health:100},defender={id:2,count:1,health:8};
+    const movement={fromRegionId:'home',destinationId:'enemy',attackerOwner:'player',enemyCapture:true,battling:true};
+    const defenderMovement={fromRegionId:'enemy',destinationId:'safe',enemyCapture:false,elapsedDays:0,totalDays:10,hopDays:[10],path:['enemy','safe']};
+    attacker.movement=movement;defender.movement=defenderMovement;
+    troopsByRegion.get('home').push(attacker);troopsByRegion.get('enemy').push(defender);
+    troopMovements.set(1,movement);troopMovements.set(2,defenderMovement);
+    round.defendersRetreating=[defender];
+    processTroopMovements();
+  `,ctx);
+  assert.equal(vm.runInContext('owner.enemy',ctx),'player');
+  assert.equal(vm.runInContext("troopsByRegion.get('claimed')[0].id",ctx),2);
+  assert.equal(vm.runInContext("troopsByRegion.get('claimed')[0].health",ctx),8);
+  assert.equal(vm.runInContext('troopMovements.has(2)',ctx),false);
+  assert.equal(vm.runInContext('defender.movement',ctx),undefined);
+});
+
+test('a retreating defender cannot continue a battle already queued from its old state', () => {
+  const ctx=captureGame();
+  vm.runInContext(`
+    const attacker={id:1,count:1,health:100},defender={id:2,count:1,health:8};
+    const attack={fromRegionId:'home',destinationId:'enemy',attackerOwner:'player',enemyCapture:true,battling:true};
+    const counterattack={fromRegionId:'enemy',destinationId:'home',attackerOwner:'enemy',enemyCapture:true,battling:true};
+    attacker.movement=attack;defender.movement=counterattack;
+    troopsByRegion.get('home').push(attacker);troopsByRegion.get('enemy').push(defender);
+    troopMovements.set(1,attack);troopMovements.set(2,counterattack);
+    round.defendersRetreating=[defender];
+    processTroopMovements();
+  `,ctx);
+  assert.equal(vm.runInContext('owner.home',ctx),'player');
+  assert.equal(vm.runInContext('owner.enemy',ctx),'player');
+  assert.equal(vm.runInContext("troopsByRegion.get('claimed')[0].id",ctx),2);
+});
+
+test('peace transfers relocate defenders outside all claimed states and remove them only on full annexation', () => {
+  const ctx=captureGame();
+  vm.runInContext(`
+    const activeWarWidgetNation='enemy',peaceOptions={hidden:false};
+    const activeWars=new Map([['enemy',{goal:{annexFully:false,regionIds:new Set(['enemy','claimed'])}}]]);
+    const justifiedWarGoals=new Map(),warGoalJustifications=new Map();
+    const calculateSurrenderProgress=()=>100,getWarGoal=()=>null;
+    const forceDemands={addEventListener(_,fn){this.click=fn;}};
+    window.POPULATION_DATA={updateControlledPopulations:()=>{}};
+    ${section("forceDemands.addEventListener('click'", 'function postControlState(')}
+    const defender={id:2,count:2,health:150,movement:{fromRegionId:'enemy'}};
+    troopsByRegion.get('enemy').push(defender);
+    troopMovements.set(2,defender.movement);selectedTroopIds.add(2);frontlineAssignments.set(2,'player');
+    forceDemands.click();
+  `,ctx);
+  assert.equal(vm.runInContext('owner.enemy',ctx),'player');
+  assert.equal(vm.runInContext("troopsByRegion.get('safe')[0].id",ctx),2);
+  assert.equal(vm.runInContext("troopsByRegion.get('safe')[0].health",ctx),150);
+  assert.equal(vm.runInContext('troopMovements.has(2)',ctx),false);
+  assert.equal(vm.runInContext("troopsByRegion.get('enemy').length+troopsByRegion.get('claimed').length",ctx),0);
+  vm.runInContext("activeWars.set('enemy',{goal:{annexFully:true}}); forceDemands.click()",ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('safe').length",ctx),0);
+  assert.equal(vm.runInContext('selectedTroopIds.has(2)||frontlineAssignments.has(2)',ctx),false);
+});
+
+test('a lost player state evacuates its troops and cancels a pending move order', () => {
+  const ctx=captureGame();
+  vm.runInContext(`
+    owner.reserve='player';regionIdsByOwner.get('player').add('reserve');
+    neighborsByRegion.get('home').add('reserve');neighborsByRegion.set('reserve',new Set(['home']));
+    troopsByRegion.set('reserve',[]);
+    const troop={id:3,count:1,health:70,movement:{fromRegionId:'home'}};
+    troopsByRegion.get('home').push(troop);troopMovements.set(3,troop.movement);
+    selectedTroopIds.add(3);troopMoveSelection={unitId:3,fromRegionId:'home'};
+    setRegionOwner('home','enemy');
+  `,ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('reserve')[0].health",ctx),70);
+  assert.equal(vm.runInContext("troopsByRegion.get('home').length",ctx),0);
+  assert.equal(vm.runInContext('troopMovements.has(3)',ctx),false);
+  assert.equal(vm.runInContext('selectedTroopIds.has(3)',ctx),true);
+  assert.equal(vm.runInContext('troopMoveSelection',ctx),null);
+});
+
 test('frontline setup keeps troop stacks separate instead of merging them', () => {
   const ctx = vm.createContext({});
   vm.runInContext(`
@@ -233,6 +361,87 @@ test('auto advance routes a troop to reachable owned frontline land', () => {
   assert.equal(vm.runInContext('movementDestination',ctx),'c');
 });
 
+test('land journeys take three times their previous days while port links take twice as long', () => {
+  const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  const start=economy.indexOf('function getTransportLinkType('),end=economy.indexOf('function getConstructionOption(',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const regionBuildings=new Map([
+      ['a',{railway:0,port:0}],['b',{railway:0,port:0}],['c',{railway:0,port:0}]
+    ]);
+    const airports=new Set();
+    const hasCityBuilding=(id,kind)=>kind==='airport'&&airports.has(id);
+    const getTroopSpeed=troop=>troop.speed;
+    ${economy.slice(start,end)}
+    ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
+    const infantry={speed:4},tank={speed:8};
+  `,ctx);
+  assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','b']).totalDays",ctx),6);
+  assert.equal(vm.runInContext("getTroopTravelSchedule(tank,['a','b']).totalDays",ctx),3);
+  assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','b','c']).totalDays",ctx),9);
+  assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','b','c']).hopDays.reduce((a,b)=>a+b,0)",ctx),9);
+  vm.runInContext("regionBuildings.get('a').railway=2",ctx);
+  assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','b']).totalDays",ctx),3);
+  vm.runInContext("regionBuildings.get('a').port=1;regionBuildings.get('c').port=1",ctx);
+  assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','c']).totalDays",ctx),2);
+  vm.runInContext("airports.add('a');airports.add('c')",ctx);
+  assert.equal(vm.runInContext("getTroopTravelSchedule(infantry,['a','c']).totalDays",ctx),1);
+  assert.equal(vm.runInContext("getTroopAttackTravelDays(infantry)",ctx),6);
+  assert.equal(vm.runInContext("getTroopAttackTravelDays(infantry,'sea')",ctx),4);
+  assert.equal(vm.runInContext("getTroopAttackTravelDays(infantry,'air')",ctx),2);
+});
+
+test('ground movement reaches its destination only after the slower travel time', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const me='player',owner={a:'player',b:'player'},R={a:{name:'A'},b:{name:'B'}};
+    const regionBuildings=new Map([['a',{railway:0}],['b',{railway:0}]]);
+    const troop={id:1,speed:4},troopsByRegion=new Map([['a',[troop]],['b',[]]]);
+    const troopMovements=new Map(),frontlineAssignments=new Map(),autoAdvanceEnabled=false;
+    const processTroopRegeneration=()=>false,render=()=>{},getTroopSpeed=unit=>unit.speed;
+    const getTransportLinkType=()=>null,getShortestOwnedPath=()=>['a','b'];
+    const findTroopRegion=id=>{for(const [regionId,troops] of troopsByRegion){const unit=troops.find(t=>t.id===id);if(unit)return {regionId,troops,troop:unit};}return null;};
+    ${section('function getTroopTravelSchedule(', 'function startTroopAdvanceAgainst(')}
+    ${section('function cancelTroopMovement(', 'function showBattleMessage(')}
+    startTroopMovementToOwnedRegion(troop,'a','b');
+    for(let i=0;i<5;i++)processTroopMovements();
+  `,ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('a').length",ctx),1);
+  assert.equal(vm.runInContext('troop.movement.remainingDays',ctx),1);
+  vm.runInContext('processTroopMovements()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('b')[0].id",ctx),1);
+});
+
+test('manual and automatic attacks use the correct land, sea or air travel time', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const me='player',owner={home:'player',land:'enemy',sea:'enemy',air:'enemy'};
+    const R=Object.fromEntries(Object.keys(owner).map(id=>[id,{name:id}]));
+    const neighborsByRegion=new Map([['home',new Set(['land'])]]);
+    const troop={id:1},troopsByRegion=new Map([['home',[troop]]]),troopMovements=new Map();
+    const isAtWarWith=()=>true,getTroopSpeed=()=>4,render=()=>{};
+    const getTransportLinkType=(from,to)=>to==='sea'?'sea':to==='air'?'air':null;
+    const hasTransportLink=(from,to)=>getTransportLinkType(from,to)!==null;
+    const cancelTroopMovement=unit=>{troopMovements.delete(unit.id);delete unit.movement;};
+    let troopMoveSelection=null;
+    ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
+    ${section('function startTroopAdvanceAgainst(', 'function cancelTroopMovement(')}
+    ${section('function moveSelectedTroop(', '// Palauttaa kaikki omistukset')}
+    function order(id){
+      troopMoveSelection={unitId:1,fromRegionId:'home'};
+      const started=moveSelectedTroop(id),days=troop.movement.totalDays;
+      cancelTroopMovement(troop);
+      return {started,days};
+    }
+  `,ctx);
+  for(const [destination,days] of [['land',6],['sea',4],['air',2]]){
+    assert.equal(vm.runInContext(`order('${destination}').days`,ctx),days);
+  }
+  assert.equal(vm.runInContext("startTroopAdvanceAgainst(troop,'home','enemy')",ctx),true);
+  assert.equal(vm.runInContext('troop.movement.totalDays',ctx),6);
+});
+
 test('troop interface provides all bordering wartime nations for frontline selection', () => {
   const source=fs.readFileSync(path.join(__dirname,'..','src','troops','troopinterface.html'),'utf8');
   assert.match(source,/data\.borderingNationIds/);
@@ -319,11 +528,13 @@ test('AI moves troops toward the nation attacking its territory', () => {
     const troopMovements=new Map();
     const cancelTroopMovement=()=>{};
     const getTroopSpeed=()=>4;
+    ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
     ${aiSource}
   `,ctx);
   assert.equal(vm.runInContext("window.AI_MILITARY.onAttack('ai','player')",ctx),true);
   assert.equal(vm.runInContext("troopMovements.has(1)",ctx),true);
   assert.equal(vm.runInContext("troopMovements.get(1).destinationId",ctx),'border');
+  assert.equal(vm.runInContext("troopMovements.get(1).totalDays",ctx),6);
   assert.equal(vm.runInContext("window.AI_MILITARY.aiFrontlines.get('ai')",ctx),'player');
 });
 
@@ -348,6 +559,7 @@ test('declaring war immediately assigns an AI frontline and moves troops to the 
     const warGoalJustifications=new Map([['ai',{complete:false}]]);
     const cancelTroopMovement=()=>{};
     const getTroopSpeed=()=>4;
+    ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
     const render=()=>{};
     const console={error:()=>{}};
     ${aiSource}
@@ -407,12 +619,14 @@ test('AI starts auto advance only with at least 20 percent troop advantage', () 
       maxHealth:GROUND_UNITS[type].maxHealth*count
     });
     const getTroopSpeed=()=>4;
+    ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
     ${aiSource}
   `,ctx);
-  assert.ok(vm.runInContext("3 >= 1 * 1.2",ctx));
-  assert.ok(vm.runInContext("troopMovements instanceof Map",ctx));
   vm.runInContext("troopsByRegion.get('enemy1')[0].count=3",ctx);
-  assert.ok(vm.runInContext("!(3 >= 3 * 1.2)",ctx));
+  assert.equal(vm.runInContext("window.AI_MILITARY.startAutoAdvance('ai','enemy')",ctx),false);
+  vm.runInContext("troopsByRegion.get('enemy1')[0].count=1",ctx);
+  assert.equal(vm.runInContext("window.AI_MILITARY.startAutoAdvance('ai','enemy')",ctx),true);
+  assert.equal(vm.runInContext("[...troopMovements.values()][0].totalDays",ctx),6);
 });
 
 test('AI spreads troop stacks evenly and surrender cancels both-war movement', () => {

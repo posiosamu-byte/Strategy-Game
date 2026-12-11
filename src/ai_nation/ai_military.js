@@ -85,15 +85,7 @@
     const path=typeof target==='string'?[sourceId,target]:target.path;
     if(path.length<2)return false;
     cancelTroopMovement(troop);
-    const hopDays=path.slice(1).map((regionId,index)=>{
-      const previousRegionId=path[index];
-      const railwayLevel=Math.max(
-        regionBuildings.get(previousRegionId)?.railway||0,
-        regionBuildings.get(regionId)?.railway||0
-      );
-      return 5/getTroopSpeed(troop)/(1+railwayLevel*0.15);
-    });
-    const totalDays=Math.max(1,Math.ceil(hopDays.reduce((total,days)=>total+days,0)));
+    const {hopDays,totalDays}=getTroopTravelSchedule(troop,path,false);
     const movement={
       fromRegionId:sourceId,
       destinationId,
@@ -204,7 +196,7 @@
           remainder=Math.max(0,remainder-1);
           if(splitCount<=0)continue;
           const destinationId=destinationIds[part%destinationIds.length];
-          const totalDays=Math.max(1,Math.ceil(5/getTroopSpeed(troop)));
+          const totalDays=getTroopAttackTravelDays(troop);
           const split=createTroop(troop.type,splitCount);
           split.health=Math.max(0,healthPerUnit*splitCount);
           split.maxHealth=GROUND_UNITS[troop.type].maxHealth*splitCount;
@@ -212,7 +204,7 @@
             fromRegionId:regionId,
             destinationId,
             path:[regionId,destinationId],
-            hopDays:[1],
+            hopDays:[totalDays],
             totalDays,
             elapsedDays:0,
             remainingDays:totalDays,

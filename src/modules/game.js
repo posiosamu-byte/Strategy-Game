@@ -97,10 +97,11 @@ function moveSelectedTroop(destinationId){
     return false;
   }
   const troop=sourceTroops[troopIndex];
-  const travelSchedule=getTroopTravelSchedule(troop,path);
-  const totalDays=enemyCapture
-    ?Math.max(1,Math.ceil(5/getTroopSpeed(troop)))
-    :travelSchedule.totalDays;
+  const transport=enemyCapture&&!neighborsByRegion.get(path[0]).has(destinationId)
+    ?getTransportLinkType(path[0],destinationId):null;
+  const attackDays=enemyCapture?getTroopAttackTravelDays(troop,transport):0;
+  const travelSchedule=enemyCapture?{hopDays:[attackDays],totalDays:attackDays}:getTroopTravelSchedule(troop,path);
+  const totalDays=travelSchedule.totalDays;
   if(!totalDays){
     troopMoveSelection=null;
     return false;
