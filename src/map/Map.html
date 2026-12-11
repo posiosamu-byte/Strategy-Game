@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="../styles.css?v=construction-queue">
+<link rel="stylesheet" href="../styles.css?v=destination-pulse">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -5045,6 +5045,11 @@
 <g id="construction-layer"></g>
 <g id="troops-layer"></g>
 <g id="cities"></g>
+<g id="ship-destinations" aria-hidden="true"></g>
+<g id="ship-range" aria-hidden="true"></g>
+<g id="ships-layer"></g>
+<g id="aircraft-range" aria-hidden="true"></g>
+<g id="aircraft-layer"></g>
 </svg>
 <div id="labels" aria-hidden="true"></div>
 <div id="construction-placement" hidden>
@@ -5057,7 +5062,7 @@
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
-<iframe id="control-panel" src="../nation_control/control.html?v=construction-queue" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/control.html?v=coastal-ports" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="combat-toast" hidden role="status" aria-live="polite"></div>
@@ -5090,6 +5095,20 @@
     <button id="construction-upgrade" type="button"></button>
     <button id="construction-sell" type="button"></button>
     <button id="construction-move" type="button">Move location · €500,000</button>
+    <button id="construction-manage-ships" type="button" aria-expanded="false" aria-controls="ship-management" hidden>Manage ships</button>
+    <section id="ship-management" hidden aria-label="Ship management">
+      <h3>Ships and rebasing</h3>
+      <p>Ships built in this state and ships able to rebase here are listed below. Returning to this port changes their base.</p>
+      <div id="ship-management-list"></div>
+      <p id="ship-management-notice" role="status" aria-live="polite"></p>
+    </section>
+    <button id="construction-manage-aircraft" type="button" aria-expanded="false" aria-controls="aircraft-management" hidden>Manage aircraft</button>
+    <section id="aircraft-management" hidden aria-label="Aircraft management">
+      <h3>Aircraft</h3>
+      <p>Recall aircraft or load troops here. Select an aircraft, then click a destination or an enemy troop, ship or building to attack.</p>
+      <div id="aircraft-management-list"></div>
+      <p id="aircraft-management-notice" role="status" aria-live="polite"></p>
+    </section>
     <p id="construction-availability"></p>
     <p id="construction-notice" role="status" aria-live="polite"></p>
   </section>
@@ -5140,8 +5159,11 @@
 <script src="../Populaatio/population.js" defer></script>
 <script src="../formable_nations.js" defer></script>
 <script src="../troops/troops.js" defer></script>
+<script src="../troops/navy.js?v=naval-range" defer></script>
+<script src="../troops/Air.js?v=aircraft-strike" defer></script>
+<script src="../troops/naval-navigation.js?v=naval-range" defer></script>
 <script src="../news/ru_event.js" defer></script>
 <script src="../news/de_event.js" defer></script>
-<script src="../app.js?v=construction-queue" defer></script>
+<script src="../app.js?v=coastal-ports" defer></script>
 </body>
 </html>
