@@ -205,6 +205,9 @@
         stats.className = 'unit-stats';
         stats.textContent =
           `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${Math.ceil(unit.health ?? definition.maxHealth * count)}/${unit.maxHealth ?? definition.maxHealth * count} · Upkeep €${window.ECONOMY.formatMoney((definition.upkeep || 0) * count)}/mo · Manpower ${(definition.manpower || 0) * count}`;
+        if (definition.airRange) {
+          stats.textContent += ` · Air attack ${definition.airAttack} · Anti-air range ${definition.airRange}`;
+        }
         if (unit.movement) {
           stats.textContent += unit.movement.battling
             ? ` · Fighting at ${unit.movement.destinationRegionName || 'the border'} · Day ${unit.movement.battleDays || 0}`

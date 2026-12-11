@@ -75,6 +75,7 @@ const GROUND_UNITS = {
         name: "Anti-Aircraft",
         attack: 45,
         airAttack: 1000,
+        airRange: 120,
         defence: 10,
         speed: 5,
         maxHealth: 650,

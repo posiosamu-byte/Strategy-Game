@@ -141,8 +141,8 @@ test('all unit types share the state queue while different states recruit indepe
     const cityById=new Map([['city',city]]);
     const cityBuildings=new Map([['city',{airport:0,port:0}]]);
     const regionBuildings=new Map([['a',{port:0}],['b',{port:0}],['enemy',{port:1}]]);
-    const AIR_UNITS={fighter:{name:'Fighter',money:800,manpower:100,upkeep:16}};
-    const NAVAL_ASSETS={ship:{name:'Ship',money:350,manpower:150,upkeep:7}};
+    const AIR_UNITS={fighter:{name:'Fighter',money:800,manpower:100,upkeep:16,AirMaxHealth:1000}};
+    const NAVAL_ASSETS={ship:{name:'Ship',money:350,manpower:150,upkeep:7,maxHealth:2000}};
     const GROUND_UNITS={infantry:{name:'Infantry',money:200,manpower:100,upkeep:2}};
     const troopsByRegion=new Map([['a',[]],['b',[]],['enemy',[]]]),troopRecruitmentQueue=[];
     const aircraft=[],ships=[];
@@ -151,6 +151,7 @@ test('all unit types share the state queue while different states recruit indepe
     const constructionMarkerKey=(region,building,city)=>JSON.stringify([region,building,city]);
     const constructionPositions=new Map([[constructionMarkerKey('b','port',null),{x:30,y:40}]]);
     const createTroop=type=>({type,count:1});
+    const supportPortLaunch=(region,base)=>({x:base.x,y:base.y+1});
     const window={};
     const laws={conscription:10},N={player:{population:10000}};
     const getTroopCount=troop=>troop.count||1;
@@ -168,7 +169,7 @@ test('all unit types share the state queue while different states recruit indepe
   assert.equal(vm.runInContext("recruitSupportUnit('b','ship','ship').success",ctx),true);
   vm.runInContext("startTroopRecruitment('a','infantry',200)",ctx);
   assert.equal(vm.runInContext('treasury.balance',ctx),850);
-  assert.equal(vm.runInContext('getAvailableManpower()',ctx),900);
+  assert.equal(vm.runInContext('getAvailableManpower()',ctx),650);
   assert.equal(vm.runInContext("calculateTroopUpkeep('player')",ctx),0);
   assert.deepEqual(Array.from(vm.runInContext("getRegionRecruitmentQueue('a').map(project=>project.name)",ctx)),['Fighter','Infantry']);
   vm.runInContext('for(let day=0;day<29;day++)advanceTroopRecruitment()',ctx);
@@ -231,6 +232,7 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
     const CONSTRUCTION_ICONS={airport:'airport.jpg',port:'port.svg'};
     const window={ECONOMY:{formatMoney:n=>String(n)}};
     const createManagementCard=(icon,title,details,label,disabled,data)=>({icon,title,details,label,disabled,data});
+    ${source.slice(source.indexOf('function supportUnitIconPath('),source.indexOf('function openManagementPanel('))}
     ${source.slice(start,end)}
     renderManagementRecruitment();
   `,ctx);
@@ -240,6 +242,9 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
   assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].title',ctx),'Fighter · €800');
   assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].title',ctx),'Ship · €350');
   assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].data.category',ctx),'ship');
+  vm.runInContext("AIR_UNITS.fighter.sprite='stealth_jet (1).png'; NAVAL_ASSETS.ship.sprite='destrpyer (1).png'; managementRecruitmentRenderKey=null; renderManagementRecruitment()",ctx);
+  assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].icon',ctx),'/troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
+  assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].icon',ctx),'/troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
 });
 
 test('state ports are offered only on the coast and use the normal construction queue', () => {
@@ -255,6 +260,8 @@ test('state ports are offered only on the coast and use the normal construction 
     const regionBuildings=new Map([['coast',{port:0}],['inland',{port:0}]]);
     const citiesByRegion=new Map([['coast',[]],['inland',[]]]),cityBuildings=new Map(),cityById=new Map();
     const getCoastalBoundaryPoints=id=>id==='coast'?[{x:10,y:10}]:[];
+    const supportPortAvailable=(id,city)=>city?city.coastal:getCoastalBoundaryPoints(id).length>0;
+    const supportPortLaunch=(id,point)=>point;
     const constructionQueue=[],constructionPositions=new Map(),constructionPurchases=new Map();
     const constructionMarkerKey=(region,building,city)=>JSON.stringify([region,building,city]);
     const treasury={balance:1000000,total(){return this.balance;},spend(_,n){this.balance-=n;return true;},accounts:new Map()};

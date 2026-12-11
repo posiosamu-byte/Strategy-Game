@@ -58,9 +58,11 @@ them near the coast. Completed ports and airports unlock ship and aircraft
 recruitment in that state. Ground units, aircraft and ships share one
 30-day-per-unit recruitment queue per state. If an airport or port is lost,
 its completed unit waits until that facility is restored. Aircraft and ships
-cost their listed price and 2% of that price per month in upkeep. They appear
-on the map and in Military; their movement and combat systems are not connected
-to the split-module map.
+cost their listed price and 2% of that price per month in upkeep. Select them
+individually in Military or select a group by clicking its map marker. Aircraft
+and ship markers show a health bar; grouped markers show their combined health.
+Aircraft and ships use their own movement and attack orders; merge and frontline
+orders apply only to ground units.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
 State income is shared between its cities in proportion to their base and city
@@ -75,54 +77,55 @@ Build a port in a coastal city or under State construction in a coastal state,
 even if it has no cities. Place state ports near the coast; ships based there
 must rebase before the port can be moved. Select that state and open Recruit to
 buy ships. Each ship costs money and crew manpower and has monthly upkeep. The six
-ship types and their prices are balancing estimates. Click a ship on the map
-to show its pulsing range around its base port, then click water within that
-range to set its destination. The entire water route must stay within range.
-Click an overlapping stack repeatedly
-to cycle through its ships; press Escape to cancel selection. A pulsing dot
-marks each moving ship's destination until it arrives. Ships move as game
-days pass, retain their owner if the port is captured, and cannot capture land.
-Open a completed port's icon and choose Manage ships to recall ships built in
-that state or rebase a ship from another state. The destination port must be
-reachable within the ship's current range. Ships dock on arrival, acquire the
-new base and can be deployed from that port. Docked
-ships still use crew and incur upkeep. The list shows each ship's status, speed,
-crew, upkeep and combat statistics. Selling the last port
-level or losing the port releases docked ships and cancels returns to it.
+ship types and their prices are balancing estimates. Click a ship marker, then
+click water within its base range to move. The entire route must stay within
+range; press Escape to cancel selection. Ships move as game days pass. In
+Military, choose a controlled port and use **Return / rebase** or **Deploy**.
+Docked ships still use crew and incur upkeep. Selling the last port level or
+losing the port releases docked ships and cancels returns to it.
 Routes avoid mapped land, but very narrow straits may not be navigable at the
 current routing resolution. During a war, select a ship and click an enemy
 coastal state with troops to send it to reachable water and bombard those
 troops daily. Bombardment stops when the troops are destroyed, ownership changes,
 peace is made, or the ship receives another order. Ships cannot capture land;
-there is no return fire or enemy naval AI.
+bombarding ships do not receive return fire from ground troops, and there is no
+enemy naval AI. Deployed destroyers and cruisers automatically fire missiles at
+the nearest hostile airborne aircraft within 120 map units, even while moving
+or bombarding. They use the same reload and missile travel rules as anti-air
+troops; docked ships cannot fire. Select one to show its anti-air range.
 
 ## Aircraft
 
 Build an airport and use the state's Recruit tab to buy aircraft. Select an
-aircraft on the map, then click within its pulsing base-range circle to fly.
-A pulsing dot shows its destination; Escape cancels selection. The aircraft
-stays at its destination until given another order. Open an airport's icon and
-choose Manage aircraft to recall it, ground it on arrival, deploy it again, or
-rebase it to another controlled airport within its current base range. Aircraft
-and their crew continue to cost upkeep and manpower while grounded. Losing or
-selling an airport releases grounded aircraft and cancels returns to it.
+aircraft on the map, then click within its base-range circle to fly. A pulsing
+dot shows its destination; Escape cancels selection. In Military, choose a
+controlled airport and use **Return / rebase** or **Deploy**. Aircraft and their
+crew continue to cost upkeep and manpower while grounded. Losing or selling an
+airport releases grounded aircraft and cancels returns to it.
 
 Transport aircraft can load up to five stationary ground units from their base
-airport's state. With the aircraft stationary at its base, open the airport
-icon, choose Manage aircraft, select a unit and quantity, and press Load.
-Use Manage aircraft to drop them on controlled land or land
+airport's state. With the aircraft stationary at its base, use its Military
+card to select a unit and quantity and press **Load troops**.
+Use **Drop troops** on controlled land or land
 owned by a nation currently at war with you. Enemy landings use the existing
 ground battle and capture system; an empty enemy state receives an infantry
 defender for the landing. Embarked troops keep their health and continue to
 use manpower and upkeep.
 
-During a war, select a non-transport aircraft and click an enemy troop marker,
-ship, or completed building within range. The aircraft flies to the target and
-strikes it each game day until it is destroyed, leaves range, the war ends, or
-the aircraft receives another order. Strikes damage troops and ships; buildings
-lose a level per 2,000 damage, with partial damage shown in their details.
-Aircraft never capture territory. There is no return fire, aircraft-to-aircraft
-combat, or new enemy AI; enemy ships can be targeted when present.
+During a war, select an attack aircraft and click an enemy troop marker, ship,
+or completed building within missile range. Fighters and stealth fighters can
+also target enemy aircraft; the stealth fighter has higher air attack, defence,
+speed and range. Aircraft fire at most once every five game days while the target
+remains in range and the war continues. Missiles travel 40 map units per game
+day and follow moving targets; they are lost if the target is destroyed,
+grounded, captured or no longer at war. Missiles deal twice their normal damage
+after target defence. The dashed circle shows missile range
+from the aircraft's current position; the other circle shows flight range from
+its base. Anti-air troops automatically fire at the nearest hostile airborne
+aircraft within 120 map units, using the same reload and missile travel rules.
+Select an anti-air unit in Military or its troop panel to show its range.
+Buildings lose a level per 2,000 damage. Enemy AI nations can build airports,
+recruit fighters and attack player units. Aircraft cannot capture territory.
 
 ## Adding a formable nation, decision, and event
 

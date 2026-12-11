@@ -131,6 +131,11 @@ function resetGame(){
   troopMoveSelection=null;
   troopMovements.clear();
   selectedTroopIds.clear();
+  selectedAircraftIds.clear();
+  selectedShipIds.clear();
+  supportOrdersActive=false;
+  supportBuildingDamage.clear();
+  supportMissiles.length=0;
   frontlineAssignments.clear();
   frontlineEnabledEnemyId=null;
   autoAdvanceEnabled=false;

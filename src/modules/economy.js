@@ -15,13 +15,19 @@ function calculateManpowerUsed(){
       used+=definition.manpower*getTroopCount(troop);
     });
   });
+  aircraft.forEach(unit=>{
+    if(unit.ownerId!==me)return;
+    used+=AIR_UNITS[unit.type].manpower;
+    (unit.cargo||[]).forEach(troop=>{used+=GROUND_UNITS[troop.type].manpower*getTroopCount(troop);});
+  });
+  ships.forEach(unit=>{if(unit.ownerId===me)used+=NAVAL_ASSETS[unit.type].manpower;});
   return used;
 }
 function getAvailableManpower(){
   const queuedManpower=troopRecruitmentQueue
-    .filter(project=>owner[project.regionId]===me&&(!project.category||project.category==='ground'))
+    .filter(project=>owner[project.regionId]===me)
     .reduce((total,project)=>{
-      const definition=GROUND_UNITS[project.unitId];
+      const definition=getRecruitmentDefinition(project.category||'ground',project.unitId);
       return total+Math.max(0,Math.floor(definition?.manpower||0));
     },0);
   return Math.max(0,getManpowerCapacity()-calculateManpowerUsed()-manpowerSpent-queuedManpower);
@@ -76,7 +82,11 @@ function calculateTroopUpkeep(nationId){
       upkeep+=definition.upkeep*getTroopCount(troop);
     });
   });
-  aircraft.forEach(unit=>{if(unit.ownerId===nationId)upkeep+=AIR_UNITS[unit.type].upkeep;});
+  aircraft.forEach(unit=>{
+    if(unit.ownerId!==nationId)return;
+    upkeep+=AIR_UNITS[unit.type].upkeep;
+    (unit.cargo||[]).forEach(troop=>{upkeep+=GROUND_UNITS[troop.type].upkeep*getTroopCount(troop);});
+  });
   ships.forEach(unit=>{if(unit.ownerId===nationId)upkeep+=NAVAL_ASSETS[unit.type].upkeep;});
   return Math.max(0,upkeep);
 }
@@ -113,6 +123,9 @@ function recruitSupportUnit(regionId,unitId,category,baseId=null){
   if(treasury.total(me)<definition.money){
     return {success:false,message:`Not enough money for ${definition.name}.`};
   }
+  if(getAvailableManpower()<definition.manpower){
+    return {success:false,message:`Not enough manpower for ${definition.name}.`};
+  }
   if(!treasury.spend(me,definition.money)){
     return {success:false,message:`Unable to pay for ${definition.name}.`};
   }
@@ -131,6 +144,7 @@ function getRegionRecruitmentQueue(regionId){
       totalDays:project.totalDays,
       waitingForFacility:project.remainingDays===0&&!recruitmentFacilityAvailable(
         project.regionId,project.category||'ground',project.baseId),
+      waitingForLaunch:Boolean(project.launchWarning),
       queuePosition:index+1
     }));
 }
@@ -179,6 +193,14 @@ function advanceTroopRecruitment(){
     if(category!=='ground'&&(!base||!Number.isFinite(base.x)||!Number.isFinite(base.y))){
       throw new Error(`Missing deployment location for ${project.unitId} in ${project.regionId}.`);
     }
+    const launch=category==='ship'?supportPortLaunch(project.regionId,base):null;
+    if(category==='ship'&&!launch){
+      if(!project.launchWarning){
+        console.error(`No water launch point for ${project.unitId} in ${project.regionId}; deployment is waiting.`);
+        project.launchWarning=true;
+      }
+      return;
+    }
     const index=troopRecruitmentQueue.indexOf(project);
     if(index>=0)troopRecruitmentQueue.splice(index,1);
     if(owner[project.regionId]===project.nationId){
@@ -186,9 +208,12 @@ function advanceTroopRecruitment(){
         troopsByRegion.get(project.regionId).push(createTroop(project.unitId));
       }else{
         const unit={type:project.unitId,ownerId:project.nationId,baseCityId:project.baseId,
-          homeRegionId:project.regionId,x:base.x,y:base.y};
-        if(category==='aircraft')aircraft.push({id:nextAircraftId++,...unit});
-        else ships.push({id:nextShipId++,...unit});
+          homeRegionId:project.regionId,baseX:base.x,baseY:base.y,
+          x:launch?launch.x:base.x,y:launch?launch.y:base.y};
+        if(category==='aircraft')aircraft.push({id:nextAircraftId++,...unit,
+          health:AIR_UNITS[project.unitId].AirMaxHealth,target:null,attack:null,returnCityId:null,grounded:false,cargo:[]});
+        else ships.push({id:nextShipId++,...unit,health:NAVAL_ASSETS[project.unitId].maxHealth,
+          route:[],dockedPortId:null,returningPortId:null,attackRegionId:null,attackOwnerId:null});
       }
       if(category==='ground'&&project.nationId!==me&&window.AI_MILITARY&&typeof window.AI_MILITARY.redistributeNation==='function'){
         window.AI_MILITARY.redistributeNation(project.nationId);
@@ -340,7 +365,7 @@ function getConstructionData(regionId){
     treasury:treasury.total(me),
     stateOptions:Object.keys(CONSTRUCTION_TYPES)
       .filter(id=>CONSTRUCTION_TYPES[id].scope==='state'
-        ||(id==='port'&&getCoastalBoundaryPoints(regionId).length>0))
+        ||(id==='port'&&supportPortAvailable(regionId)))
       .map(id=>getConstructionOption(regionId,id)),
     statePort:regionBuildings.get(regionId).port>0
       ?{id:`region:${regionId}`,name:R[regionId].name}:null,
@@ -349,13 +374,13 @@ function getConstructionData(regionId){
       name:city.city,
       population:city.population,
       treasury:treasury.accounts.get(city.id).balance,
-      coastal:city.coastal,
+      coastal:supportPortAvailable(regionId,city),
       selected:city.id===selectedCityId,
       buildings:{...cityBuildings.get(city.id)},
       options:['commercial','bank','hospital','airport','port']
         .map(id=>{
           const option=getConstructionOption(regionId,id,city.id);
-          if(id==='port'&&!city.coastal){
+          if(id==='port'&&!supportPortAvailable(regionId,city)){
             return {...option,disabled:true,coastalRequired:true};
           }
           return option;
@@ -393,13 +418,17 @@ function startConstruction(regionId,buildingId,cityId,position=null){
     reportConstructionResult(false,'This construction must be placed in a state.');
     return;
   }
-  if(buildingId==='port'&&(city?!city.coastal:!getCoastalBoundaryPoints(regionId).length)){
+  if(buildingId==='port'&&!supportPortAvailable(regionId,city)){
     reportConstructionResult(false,'Ports can only be built in coastal states or coastal cities.');
     return;
   }
   if(buildingId==='port'&&!cityId&&position
     &&!getCoastalBoundaryPoints(regionId).some(point=>Math.hypot(point.x-position.x,point.y-position.y)<=12)){
     reportConstructionResult(false,'Choose a coastal location for this port.');
+    return;
+  }
+  if(buildingId==='port'&&position&&!supportPortLaunch(regionId,city||position)){
+    reportConstructionResult(false,'Choose a port location with access to navigable water.');
     return;
   }
 
@@ -458,6 +487,11 @@ function advanceConstruction(){
     if(!activeByRegion.has(project.regionId))activeByRegion.set(project.regionId,project);
   });
   for(const project of activeByRegion.values()){
+    if(project.nationId&&owner[project.regionId]!==project.nationId){
+      constructionQueue.splice(constructionQueue.indexOf(project),1);
+      syncConstructionMarker(project.regionId,project.buildingId,project.cityId);
+      continue;
+    }
     project.remainingDays-=1;
     if(project.remainingDays>0){
       syncConstructionMarker(project.regionId,project.buildingId,project.cityId);

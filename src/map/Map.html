@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="../styles.css?v=map-centered-popups">
+<link rel="stylesheet" href="../styles.css?v=support-combat-ui">
 <link rel="stylesheet" href="../ui-theme.css?v=military-ui">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
@@ -5050,6 +5050,7 @@
 <g id="ship-range" aria-hidden="true"></g>
 <g id="ships-layer"></g>
 <g id="aircraft-range" aria-hidden="true"></g>
+<g id="missile-layer" aria-hidden="true"></g>
 <g id="aircraft-layer"></g>
 </svg>
 <div id="labels" aria-hidden="true"></div>
@@ -5205,13 +5206,14 @@
 <script src="../troops/naval-navigation.js?v=naval-range" defer></script>
 <script src="../news/ru_event.js" defer></script>
 <script src="../news/de_event.js" defer></script>
-<script src="../modules/core.js?v=split-modules" defer></script>
-<script src="../modules/troops.js?v=split-modules" defer></script>
-<script src="../modules/economy.js?v=split-modules" defer></script>
-<script src="../modules/events.js?v=split-modules" defer></script>
-<script src="../modules/rendering.js?v=split-modules" defer></script>
-<script src="../modules/game.js?v=split-modules" defer></script>
-<script src="../modules/map.js?v=split-modules" defer></script>
+<script src="../modules/core.js?v=support-combat" defer></script>
+<script src="../modules/troops.js?v=support-combat" defer></script>
+<script src="../modules/economy.js?v=support-combat" defer></script>
+<script src="../modules/support.js?v=support-combat" defer></script>
+<script src="../modules/events.js?v=support-combat" defer></script>
+<script src="../modules/rendering.js?v=support-combat" defer></script>
+<script src="../modules/game.js?v=support-combat" defer></script>
+<script src="../modules/map.js?v=support-combat" defer></script>
 <script src="../ai_nation/ai_economy.js?v=ai-economy" defer></script>
 <script src="../ai_nation/ai_military.js?v=ai-military" defer></script>
 </body>

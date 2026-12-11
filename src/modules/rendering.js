@@ -95,6 +95,7 @@ function renderTroopMarkers(){
           destinationRegionId:unit.movement?.destinationId||null,
           type:unit.type,
           count:0,
+          unitIds:[],
           health:0,
           maxHealth:0,
           ownerId:owner[id],
@@ -102,6 +103,7 @@ function renderTroopMarkers(){
         });
       }
       const group=markerGroups.get(groupKey);
+      group.unitIds.push(unit.id);
       group.count+=(unit.count||1);
       group.health+=getTroopHealth(unit);
       group.maxHealth+=getTroopMaxHealth(unit);
@@ -128,6 +130,7 @@ function renderTroopMarkers(){
     }));
     marker.setAttribute('transform',`translate(${x+offset} ${y})`);
     marker.setAttribute('data-region',sourceRegionId);
+    marker.dataset.unitIds=group.unitIds.join(',');
     marker.dataset.renderRegion=renderRegionId;
     marker.dataset.offset=String(offset);
     marker.setAttribute('role','button');
@@ -201,43 +204,97 @@ function updateTroopMarkerSizes(){
 
 const constructionMarkerKey=(regionId,buildingId,cityId)=>JSON.stringify([regionId,buildingId,cityId]);
 function renderSupportMarkers(){
+  const destinations=$('ship-destinations');
+  destinations.replaceChildren();
+  const destinationScale=1/Math.abs(svg.getScreenCTM()?.a||1);
+  [...aircraft.filter(unit=>unit.ownerId===me&&unit.target).map(unit=>unit.target),
+    ...ships.filter(unit=>unit.ownerId===me&&unit.route.length).map(unit=>unit.route[unit.route.length-1])]
+    .forEach(point=>{
+      const marker=document.createElementNS(svgNamespace,'g');
+      marker.dataset.x=String(point.x);marker.dataset.y=String(point.y);
+      marker.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${destinationScale})`);
+      const ring=document.createElementNS(svgNamespace,'circle');
+      ring.classList.add('ship-destination-pulse');ring.setAttribute('r','4');
+      const dot=document.createElementNS(svgNamespace,'circle');
+      dot.classList.add('ship-destination-dot');dot.setAttribute('r','3');
+      marker.append(ring,dot);destinations.appendChild(marker);
+    });
   const categories=[
-    {layer:$('aircraft-layer'),units:aircraft,definitions:AIR_UNITS,kind:'aircraft',
+    {layer:$('aircraft-layer'),units:aircraft,definitions:AIR_UNITS,selectedIds:selectedAircraftIds,kind:'aircraft',
       path:'M0 -7 L2 -2 L7 1 L7 3 L2 2 L2 6 L4 7 L4 8 L0 7 L-4 8 L-4 7 L-2 6 L-2 2 L-7 3 L-7 1 L-2 -2 Z'},
-    {layer:$('ships-layer'),units:ships,definitions:NAVAL_ASSETS,kind:'ship',
+    {layer:$('ships-layer'),units:ships,definitions:NAVAL_ASSETS,selectedIds:selectedShipIds,kind:'ship',
       path:'M-6 2 H6 L4 5 H-4 Z M-3 1 V-2 H0 V-5 H2 V1 Z'}
   ];
-  categories.forEach(({layer,units,definitions,kind,path})=>{
+  categories.forEach(({layer,units,definitions,selectedIds,kind,path})=>{
     layer.replaceChildren();
+    const rangeLayer=$(kind==='aircraft'?'aircraft-range':'ship-range');
+    rangeLayer.replaceChildren();
     if(isMapPreview)return;
     const groups=new Map();
-    units.filter(unit=>unit.ownerId===me).forEach(unit=>{
-      const key=JSON.stringify([unit.baseCityId,unit.type]);
-      if(!groups.has(key))groups.set(key,{unit,count:0});
-      groups.get(key).count++;
+    units.filter(unit=>(unit.ownerId===me||isAtWarWith(unit.ownerId))
+      &&!unit.grounded&&!unit.dockedPortId).forEach(unit=>{
+      const key=JSON.stringify([unit.ownerId,unit.baseCityId,unit.type,unit.x,unit.y]);
+      if(!groups.has(key))groups.set(key,{unit,count:0,selected:0,health:0});
+      const group=groups.get(key);
+      group.count++;
+      group.health+=unit.health;
+      if(selectedIds.has(unit.id))group.selected++;
     });
     const baseCounts=new Map();
     groups.forEach(({unit})=>baseCounts.set(unit.baseCityId,(baseCounts.get(unit.baseCityId)||0)+1));
     const baseIndexes=new Map();
-    groups.forEach(({unit,count})=>{
+    groups.forEach(({unit,count,selected,health})=>{
       const index=baseIndexes.get(unit.baseCityId)||0;
       baseIndexes.set(unit.baseCityId,index+1);
       const marker=document.createElementNS(svgNamespace,'g');
       marker.classList.add(`${kind}-marker`);
-      marker.style.pointerEvents='none';
+      marker.classList.toggle('selected',unit.ownerId===me&&selected>0);
+      marker.classList.toggle('enemy',unit.ownerId!==me);
+      marker.dataset.kind=kind;
+      marker.dataset.baseId=unit.baseCityId;
+      marker.dataset.type=unit.type;
+      marker.dataset.region=unit.homeRegionId;
+      marker.dataset.ownerId=unit.ownerId;
+      marker.dataset.unitIds=units.filter(candidate=>candidate.ownerId===unit.ownerId
+        &&candidate.baseCityId===unit.baseCityId&&candidate.type===unit.type
+        &&candidate.x===unit.x&&candidate.y===unit.y&&!candidate.grounded&&!candidate.dockedPortId)
+        .map(candidate=>candidate.id).join(',');
       marker.dataset.x=String(unit.x);
       marker.dataset.y=String(unit.y);
       marker.dataset.dy=kind==='aircraft'?'-14':'14';
       marker.dataset.offset=String((index-(baseCounts.get(unit.baseCityId)-1)/2)*20);
-      marker.setAttribute('role','img');
-      marker.setAttribute('aria-label',`${count} ${definitions[unit.type].name} in ${R[unit.homeRegionId].name}`);
+      marker.setAttribute('role','button');
+      marker.setAttribute('tabindex','0');
+      if(unit.ownerId===me)marker.setAttribute('aria-pressed',selected===0?'false':selected===count?'true':'mixed');
+      const maxHealth=count*(kind==='aircraft'?definitions[unit.type].AirMaxHealth:definitions[unit.type].maxHealth);
+      marker.setAttribute('aria-label',`${unit.ownerId===me?'':'Enemy '}${count} ${definitions[unit.type].name} based in ${R[unit.homeRegionId].name} · Health ${Math.ceil(health)}/${maxHealth}`);
       const title=document.createElementNS(svgNamespace,'title');
       title.textContent=marker.getAttribute('aria-label');
       const circle=document.createElementNS(svgNamespace,'circle');
       circle.setAttribute('r','9');
-      const icon=document.createElementNS(svgNamespace,'path');
-      icon.setAttribute('d',path);
-      marker.append(title,circle,icon);
+      marker.append(title,circle);
+      if(definitions[unit.type].sprite){
+        const icon=document.createElementNS(svgNamespace,'image');
+        icon.classList.add('support-sprite');
+        icon.setAttribute('x','-7');icon.setAttribute('y','-7');
+        icon.setAttribute('width','14');icon.setAttribute('height','14');
+        icon.setAttribute('href',`/troops/unit_sprite/${encodeURIComponent(definitions[unit.type].sprite)}?v=unit-sprites`);
+        marker.appendChild(icon);
+      }else{
+        const icon=document.createElementNS(svgNamespace,'path');
+        icon.setAttribute('d',path);
+        marker.appendChild(icon);
+      }
+      const healthTrack=document.createElementNS(svgNamespace,'rect');
+      healthTrack.classList.add('support-health-track');
+      healthTrack.setAttribute('x','-9');healthTrack.setAttribute('y','-13');
+      healthTrack.setAttribute('width','18');healthTrack.setAttribute('height','2.5');healthTrack.setAttribute('rx','1.25');
+      const healthBar=document.createElementNS(svgNamespace,'rect');
+      healthBar.classList.add('support-health-bar');
+      healthBar.setAttribute('x','-9');healthBar.setAttribute('y','-13');
+      healthBar.setAttribute('width',String(18*Math.max(0,Math.min(1,health/maxHealth))));
+      healthBar.setAttribute('height','2.5');healthBar.setAttribute('rx','1.25');
+      marker.append(healthTrack,healthBar);
       if(count>1){
         const quantity=document.createElementNS(svgNamespace,'text');
         quantity.setAttribute('x','7');
@@ -249,6 +306,63 @@ function renderSupportMarkers(){
       }
       layer.appendChild(marker);
     });
+    units.filter(unit=>unit.ownerId===me&&selectedIds.has(unit.id)&&!unit.grounded&&!unit.dockedPortId).forEach(unit=>{
+      const base=supportBase(unit);
+      if(!base)return;
+      const circle=document.createElementNS(svgNamespace,'circle');
+      circle.classList.add(kind==='aircraft'?'aircraft-range-circle':'ship-range-circle');
+      circle.setAttribute('cx',String(base.x));circle.setAttribute('cy',String(base.y));
+      circle.setAttribute('r',String(definitions[unit.type].range));
+      rangeLayer.appendChild(circle);
+      if(kind==='aircraft'&&(definitions[unit.type].attack||definitions[unit.type].AirAttack)){
+        const missileRange=document.createElementNS(svgNamespace,'circle');
+        missileRange.classList.add('support-missile-range');
+        missileRange.setAttribute('cx',String(unit.x));missileRange.setAttribute('cy',String(unit.y));
+        missileRange.setAttribute('r',String(definitions[unit.type].range));
+        rangeLayer.appendChild(missileRange);
+      }
+      if(kind==='ship'&&definitions[unit.type].airRange){
+        const airRange=document.createElementNS(svgNamespace,'circle');
+        airRange.classList.add('anti-air-range');
+        airRange.setAttribute('cx',String(unit.x));airRange.setAttribute('cy',String(unit.y));
+        airRange.setAttribute('r',String(definitions[unit.type].airRange));
+        rangeLayer.appendChild(airRange);
+      }
+    });
+  });
+  if(!isMapPreview){
+    const shownRanges=new Set();
+    troopsByRegion.forEach((troops,regionId)=>{
+      if(owner[regionId]!==me)return;
+      troops.forEach(troop=>{
+        const range=GROUND_UNITS[troop.type]?.airRange;
+        if(!range||!selectedTroopIds.has(troop.id))return;
+        const currentRegionId=troop.movement?.currentRegionId||regionId;
+        const key=`${currentRegionId}|${range}`;
+        if(shownRanges.has(key))return;
+        shownRanges.add(key);
+        const [x,y]=R[currentRegionId].lp;
+        const circle=document.createElementNS(svgNamespace,'circle');
+        circle.classList.add('anti-air-range');
+        circle.setAttribute('cx',String(x));circle.setAttribute('cy',String(y));
+        circle.setAttribute('r',String(range));
+        $('aircraft-range').appendChild(circle);
+      });
+    });
+  }
+  const missileLayer=$('missile-layer');
+  missileLayer.replaceChildren();
+  if(!isMapPreview)supportMissiles.forEach((missile,index)=>{
+    if(!supportTarget(missile.attack))return;
+    const marker=document.createElementNS(svgNamespace,'g');
+    marker.classList.add('support-missile');
+    marker.dataset.index=String(index);
+    const image=document.createElementNS(svgNamespace,'image');
+    image.setAttribute('href','/troops/unit_sprite/missile.png');
+    image.setAttribute('x','-16');image.setAttribute('y','-16');
+    image.setAttribute('width','32');image.setAttribute('height','32');
+    marker.appendChild(image);
+    missileLayer.appendChild(marker);
   });
   updateSupportMarkerSizes();
 }
@@ -257,12 +371,38 @@ function updateSupportMarkerSizes(){
   const matrix=svg.getScreenCTM();
   if(!matrix||!matrix.a)return;
   const scale=Math.min(1,28/(18*Math.abs(matrix.a)));
+  $('ship-destinations').querySelectorAll('g').forEach(marker=>{
+    marker.setAttribute('transform',`translate(${marker.dataset.x} ${marker.dataset.y}) scale(${1/Math.abs(matrix.a)})`);
+  });
   [$('aircraft-layer'),$('ships-layer')].forEach(layer=>{
     layer.querySelectorAll('g').forEach(marker=>{
       const x=Number(marker.dataset.x)+Number(marker.dataset.offset)*scale;
       const y=Number(marker.dataset.y)+Number(marker.dataset.dy)*scale;
       marker.setAttribute('transform',`translate(${x} ${y}) scale(${scale})`);
     });
+  });
+  updateSupportMissilePositions();
+}
+
+function updateSupportMissilePositions(){
+  if(!supportMissiles.length)return;
+  const matrix=svg.getScreenCTM();
+  if(!matrix||!matrix.a)return;
+  const mapScale=Math.abs(matrix.a);
+  const missileScale=Math.max(18/(32*mapScale),Math.min(1,32/(32*mapScale)));
+  const progress=GameTime.getDayProgress();
+  $('missile-layer').querySelectorAll('.support-missile').forEach(marker=>{
+    const missile=supportMissiles[Number(marker.dataset.index)];
+    if(!missile)return;
+    const target=supportTarget(missile.attack);
+    if(!target){marker.style.display='none';return;}
+    const dx=target.x-missile.x,dy=target.y-missile.y,distance=Math.hypot(dx,dy);
+    const travel=Math.min(distance,SUPPORT_MISSILE_SPEED)*progress;
+    const x=missile.x+(distance?dx/distance*travel:0);
+    const y=missile.y+(distance?dy/distance*travel:0);
+    const angle=distance?Math.atan2(dy,dx)*180/Math.PI:missile.angle;
+    marker.style.display='';
+    marker.setAttribute('transform',`translate(${x} ${y}) rotate(${angle}) scale(${missileScale})`);
   });
 }
 
@@ -385,6 +525,13 @@ function finishConstructionPlacement(point){
   const placement=pendingConstructionPlacement;
   if(!placement)return;
   const {mode,regionId,buildingId,cityId}=placement;
+  const portId=cityId||`region:${regionId}`;
+  if(mode==='move'&&buildingId==='port'&&ships.some(ship=>
+    ship.baseCityId===portId||ship.returningPortId===portId||ship.dockedPortId===portId)){
+    reportConstructionResult(false,'Rebase ships before moving their port.');
+    cancelConstructionPlacement();
+    return;
+  }
   if(owner[regionId]!==me){
     reportConstructionResult(false,'You no longer control this territory.');
     cancelConstructionPlacement();
@@ -397,6 +544,10 @@ function finishConstructionPlacement(point){
   if(buildingId==='port'&&!cityId
     &&!getCoastalBoundaryPoints(regionId).some(coast=>Math.hypot(coast.x-point.x,coast.y-point.y)<=12)){
     $('construction-placement-message').textContent='Choose a coastal location for this port.';
+    return;
+  }
+  if(buildingId==='port'&&!supportPortLaunch(regionId,cityId?cityById.get(cityId):point)){
+    $('construction-placement-message').textContent='Choose a port location with access to navigable water.';
     return;
   }
   const position={x:point.x,y:point.y};
@@ -442,6 +593,10 @@ function sellConstructionLevel(){
   if(!purchases.length)constructionPurchases.delete(key);
   const buildings=cityId?cityBuildings.get(cityId):regionBuildings.get(regionId);
   buildings[buildingId]-=1;
+  if(!buildings[buildingId])supportBuildingDamage.delete(key);
+  if(!buildings[buildingId]&&(buildingId==='airport'||buildingId==='port')){
+    releaseSupportFacility(buildingId==='airport'?'aircraft':'ship',cityId||`region:${regionId}`,me);
+  }
   if(!buildings[buildingId]&&!getConstructionProjects(regionId,buildingId,cityId).length){
     constructionPositions.delete(key);
     constructionIncome.delete(key);

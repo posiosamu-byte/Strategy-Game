@@ -10,6 +10,7 @@ const AIR_UNITS = {
     },
     Stealth_Fighter: {
         name: "Stealth Fighter",
+        sprite: "stealth_jet (1).png",
         AirAttack: 500,
         attack: 180,
         AirDefence: 500,
@@ -27,6 +28,7 @@ const AIR_UNITS = {
     },
     GroundAttack: {
         name: "Ground Attack Aircraft",
+        sprite: "atackker (1).png",
         attack: 500,
         AirDefence: 150,
         speed: 18,

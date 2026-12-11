@@ -237,6 +237,7 @@ let nextTroopId=1;
 let troopMoveSelection=null;
 const troopMovements=new Map();
 const selectedTroopIds=new Set();
+const selectedAircraftIds=new Set(),selectedShipIds=new Set();
 const entrenchmentByRegion=new Map(ids.map(id=>[id,0]));
 const RECRUITMENT_TRAINING_DAYS=30;
 const troopRecruitmentQueue=[];

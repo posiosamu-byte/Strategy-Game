@@ -54,7 +54,7 @@ test('battle captures repaint the state and refresh both country labels', () => 
     const me='player',owner={home:'player',enemy:'enemy'};
     const regionIdsByOwner=new Map([['player',new Set(['home'])],['enemy',new Set(['enemy'])]]);
     const dirtyLabels=new Set(),entrenchmentByRegion=new Map(),constructionMarkers=new Map();
-    const citiesByRegion=new Map(),statePortId=id=>'region:'+id,releasePortShips=()=>0,renderShipMarkers=()=>{};
+    const citiesByRegion=new Map(),releaseSupportFacility=()=>{},statePortId=id=>'region:'+id,releasePortShips=()=>0,renderShipMarkers=()=>{};
     const pendingConstructionPlacement=null,window={};
     const troop={id:1,health:100},movement={
       fromRegionId:'home',destinationId:'enemy',enemyCapture:true,battling:true
@@ -149,6 +149,62 @@ test('select all and frontline choices cover the whole country and exclude forei
   assert.equal(vm.runInContext("frontlineAssignments.has(1)",ctx),false);
   assert.equal(vm.runInContext("frontlineAssignments.get(2)",ctx),'enemy');
   assert.equal(vm.runInContext("assignPlayerFrontline('not-bordering',getSelectedPlayerTroops())",ctx),false);
+});
+
+test('military and map selections include owned aircraft and ships without enabling ground orders', () => {
+  const ctx=vm.createContext({console});
+  vm.runInContext(`
+    class Element {
+      constructor(tag='div'){
+        this.tag=tag;this.children=[];this.dataset={};this.attributes={};this.listeners={};
+        this.classList={toggle:()=>{}};
+      }
+      append(...children){this.children.push(...children);}
+      appendChild(child){this.children.push(child);}
+      replaceChildren(){this.children=[];}
+      setAttribute(name,value){this.attributes[name]=value;}
+      querySelector(selector){return this.children.find(child=>child.tag===selector);}
+      addEventListener(name,fn){this.listeners[name]=fn;}
+    }
+    const document={createElement:tag=>new Element(tag),addEventListener:()=>{}};
+    const me='player',sel='a',owner={a:'player'},R={a:{name:'A'}};
+    const CITIES=[],cityBuildings=new Map(),regionBuildings=new Map([['a',{port:0}]]);
+    const troopsByRegion=new Map([['a',[]]]),regionIdsByOwner=new Map([['player',new Set(['a'])]]);
+    const neighborsByRegion=new Map([['a',new Set()]]);
+    const selectedTroopIds=new Set(),selectedAircraftIds=new Set(),selectedShipIds=new Set();
+    const aircraft=[
+      {id:1,ownerId:'player',baseCityId:'base',homeRegionId:'a',type:'fighter'},
+      {id:2,ownerId:'player',baseCityId:'base',homeRegionId:'a',type:'fighter'},
+      {id:3,ownerId:'enemy',baseCityId:'base',homeRegionId:'a',type:'fighter'}
+    ];
+    const ships=[{id:1,ownerId:'player',baseCityId:'base',homeRegionId:'a',type:'ship'}];
+    const AIR_UNITS={fighter:{name:'Fighter',AirMaxHealth:100}},NAVAL_ASSETS={ship:{name:'Ship',maxHealth:100}},GROUND_UNITS={};
+    const CONSTRUCTION_ICONS={airport:'airport.png',port:'port.png'};
+    const managementPanel=new Element(),managementPanelTitle=new Element(),managementPanelStatus=new Element();
+    const managementPanelContent=new Element(),closeButton=new Element(),$=()=>closeButton;
+    let managementMilitaryRenderKey=null,managementFrontlineOptionsOpen=false,autoAdvanceEnabled=false,supportOrdersActive=false;
+    const nationName=id=>id,getTroopCount=()=>1,closeManagementPanel=()=>{},showBattleMessage=()=>{};
+    function render(){renderManagementMilitary();}
+    ${section('function getSelectedPlayerTroops(){', 'function closeManagementPanel(){')}
+    ${section('function createManagementCard(', 'function openManagementPanel(')}
+    ${section('function renderManagementMilitary(){', 'function postEconomyState(){')}
+    function click(button){managementPanelContent.listeners.click({target:{closest:()=>button}});}
+    renderManagementMilitary();
+  `,ctx);
+  assert.equal(vm.runInContext("managementPanelContent.children[0].children[2].disabled",ctx),true);
+  vm.runInContext("click(managementPanelContent.children[2].children[1].children[0].children[2])",ctx);
+  assert.deepEqual(Array.from(vm.runInContext('[...selectedAircraftIds]',ctx)),[1]);
+  assert.equal(vm.runInContext("managementPanelContent.children[2].children[1].children[0].children[2].attributes['aria-pressed']",ctx),'true');
+  assert.equal(vm.runInContext("managementPanelContent.children[0].children[3].disabled",ctx),true);
+  vm.runInContext("toggleSupportSelection('aircraft','base','fighter')",ctx);
+  assert.deepEqual(Array.from(vm.runInContext('[...selectedAircraftIds]',ctx)),[1,2]);
+  vm.runInContext("toggleSupportSelection('aircraft','base','fighter')",ctx);
+  assert.equal(vm.runInContext('selectedAircraftIds.size',ctx),0);
+  vm.runInContext("click(managementPanelContent.children[0].children[0])",ctx);
+  assert.deepEqual(Array.from(vm.runInContext('[...selectedAircraftIds]',ctx)),[1,2]);
+  assert.deepEqual(Array.from(vm.runInContext('[...selectedShipIds]',ctx)),[1]);
+  vm.runInContext("click(managementPanelContent.children[0].children[1])",ctx);
+  assert.equal(vm.runInContext('getSelectedSupportUnits().length',ctx),0);
 });
 
 test('auto advance routes a troop to reachable owned frontline land', () => {

@@ -642,6 +642,11 @@ const col=id=>nationColor(owner[id]);
 function setRegionOwner(id,nextOwner){
   const previousOwner=owner[id];
   if(previousOwner===nextOwner)return;
+  (citiesByRegion.get(id)||[]).forEach(city=>{
+    releaseSupportFacility('aircraft',city.id,previousOwner);
+    releaseSupportFacility('ship',city.id,previousOwner);
+  });
+  releaseSupportFacility('ship',`region:${id}`,previousOwner);
   regionIdsByOwner.get(previousOwner).delete(id);
   regionIdsByOwner.get(nextOwner).add(id);
   owner[id]=nextOwner;

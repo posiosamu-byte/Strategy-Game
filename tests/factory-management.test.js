@@ -123,6 +123,23 @@ test('every ground unit has an existing unit sprite', () => {
   }
 });
 
+test('new aircraft and ship sprites are assigned to their matching unit types', () => {
+  const context=vm.createContext({window:{}});
+  for(const file of ['Air.js','navy.js']){
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8'),context);
+  }
+  const units=vm.runInContext('({...AIR_UNITS,...NAVAL_ASSETS})',context);
+  const sprites={
+    Stealth_Fighter:'stealth_jet (1).png',GroundAttack:'atackker (1).png',
+    Destroyer:'destrpyer (1).png',Frigate:'frigate (1).png',Cruiser:'cruiser (1).png',
+    aircraftCarrier:'carrier (1).png',Submarine:'submarine (1).png',NuclearSubmarine:'nuclear_submarine (1).png'
+  };
+  for(const [unitId,sprite] of Object.entries(sprites)){
+    assert.equal(units[unitId].sprite,sprite);
+    assert.ok(fs.existsSync(path.join(__dirname,'..','src','troops','unit_sprite',sprite)),sprite);
+  }
+});
+
 test('construction markers stay hidden for non-player nations outside war', () => {
   const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','rendering.js'),'utf8');
   assert.ok(rendering.includes('const visibleOwner=owner[regionId]===me'));
