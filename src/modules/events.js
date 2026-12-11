@@ -1003,7 +1003,8 @@ forceDemands.addEventListener('click',()=>{
   if(window.AI_MILITARY&&typeof window.AI_MILITARY.endWar==='function'){
     window.AI_MILITARY.endWar(me,enemyId);
   }
-  claimedRegions.forEach(regionId=>setRegionOwner(regionId,me));
+  const transferredRegions=new Set(claimedRegions);
+  claimedRegions.forEach(regionId=>setRegionOwner(regionId,me,transferredRegions));
   window.POPULATION_DATA.updateControlledPopulations(owner);
   activeWars.delete(enemyId);
   justifiedWarGoals.delete(enemyId);

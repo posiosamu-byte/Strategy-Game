@@ -326,11 +326,15 @@ function getHospitalDeathReductions(){
 function hasCityBuilding(regionId,buildingId){
   return citiesByRegion.get(regionId).some(city=>cityBuildings.get(city.id)[buildingId]>0);
 }
-function hasTransportLink(sourceId,destinationId){
-  if(sourceId===destinationId)return false;
+function getTransportLinkType(sourceId,destinationId){
+  if(sourceId===destinationId)return null;
   const hasPort=id=>regionBuildings.get(id).port>0||hasCityBuilding(id,'port');
-  return (hasCityBuilding(sourceId,'airport')&&hasCityBuilding(destinationId,'airport'))
-    ||(hasPort(sourceId)&&hasPort(destinationId));
+  if(hasCityBuilding(sourceId,'airport')&&hasCityBuilding(destinationId,'airport'))return 'air';
+  if(hasPort(sourceId)&&hasPort(destinationId))return 'sea';
+  return null;
+}
+function hasTransportLink(sourceId,destinationId){
+  return getTransportLinkType(sourceId,destinationId)!==null;
 }
 function getConstructionOption(regionId,buildingId,cityId=null){
   const definition=CONSTRUCTION_TYPES[buildingId];

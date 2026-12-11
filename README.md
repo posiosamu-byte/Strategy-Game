@@ -64,6 +64,13 @@ individually in Military or select a group by clicking its map marker. Aircraft
 and ship markers show a health bar; grouped markers show their combined health.
 Aircraft and ships use their own movement and attack orders; merge and frontline
 orders apply only to ground units.
+Defending ground troops retreat to friendly territory rather than joining the
+capturing nation. If surrounded, they fight until destroyed. Peace-deal
+territory transfers move surviving troops to remaining friendly states; troops
+with no territory left after full annexation are removed.
+Ground marches and land attacks take three times their former travel time.
+Port-to-port ground transfers take two days; airport transfers still take one.
+Ships travel at half their former speed.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
 State income is shared between its cities in proportion to their base and city
