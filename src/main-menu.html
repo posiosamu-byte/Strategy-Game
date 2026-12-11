@@ -9,8 +9,8 @@
       color-scheme: dark;
       --rust: #a84e2d;
       --line: rgba(214, 220, 226, .16);
-      --text: #f7f3e8;
-      --muted: #abb2bf;
+      --text: #ffffff;
+      --muted: #ffffff;
     }
 
     * { box-sizing: border-box; }
@@ -22,9 +22,27 @@
       overflow: hidden;
       font-family: Georgia, "Times New Roman", serif;
       color: var(--text);
-      background:
-        linear-gradient(rgba(8, 12, 10, .48), rgba(8, 12, 10, .48)),
-        url("Menu_kuvat/map.jpg") center / cover no-repeat;
+      background: #101411;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      z-index: 0;
+      inset: -12px;
+      background: url("Menu_kuvat/Flag_Map_of_Europe.jpg") center / cover no-repeat;
+      filter: blur(3px);
+      transform: scale(1.02);
+      pointer-events: none;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      z-index: 1;
+      inset: 0;
+      background: rgba(8, 12, 10, .38);
+      pointer-events: none;
     }
 
     .menu {
@@ -50,7 +68,7 @@
 
     .brand {
       margin: 0 0 10px;
-      color: var(--rust);
+      color: #ffffff;
       font-family: Georgia, "Times New Roman", serif;
       font-size: clamp(48px, 7vw, 82px);
       font-weight: 500;
@@ -76,10 +94,10 @@
       min-height: 58px;
       align-items: center;
       justify-content: center;
-      border: 1px solid #c36d43;
+      border: 1px solid #ffffff;
       border-radius: 8px;
-      background: #8f4429;
-      color: #fff7e9;
+      background: #ffffff;
+      color: #101411;
       cursor: pointer;
       font-family: Inter, ui-sans-serif, system-ui, sans-serif;
       font-size: 13px;
@@ -93,8 +111,8 @@
     .country-button:hover,
     .country-button:focus-visible {
       transform: translateY(-2px);
-      background: #a65332;
-      outline: 2px solid #f7f3e8;
+      background: #e8e8e8;
+      outline: 2px solid #ffffff;
       outline-offset: 3px;
     }
 

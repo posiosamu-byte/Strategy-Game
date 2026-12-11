@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101713">
-  <title>Choose your nation | Europe</title>
+  <title>Europe</title>
   <style>
     :root {
       color-scheme: dark;
@@ -27,17 +27,8 @@
       min-height: 100vh;
       margin: 0;
       background:
-        radial-gradient(ellipse at 8% 18%, rgba(117, 56, 31, .78) 0 2%, transparent 7%),
-        radial-gradient(ellipse at 18% 46%, rgba(55, 61, 43, .92) 0 4%, transparent 11%),
-        radial-gradient(ellipse at 31% 9%, rgba(91, 96, 63, .68) 0 5%, transparent 13%),
-        radial-gradient(ellipse at 42% 72%, rgba(109, 54, 30, .72) 0 3%, transparent 9%),
-        radial-gradient(ellipse at 57% 26%, rgba(38, 43, 32, .88) 0 6%, transparent 14%),
-        radial-gradient(ellipse at 72% 58%, rgba(128, 62, 34, .62) 0 4%, transparent 11%),
-        radial-gradient(ellipse at 87% 16%, rgba(70, 75, 52, .78) 0 5%, transparent 12%),
-        radial-gradient(ellipse at 94% 82%, rgba(146, 72, 37, .62) 0 3%, transparent 9%),
-        repeating-linear-gradient(137deg, transparent 0 22px, rgba(180, 91, 44, .055) 23px 25px, transparent 26px 48px),
-        repeating-linear-gradient(35deg, transparent 0 34px, rgba(135, 132, 92, .035) 35px 37px, transparent 38px 72px),
-        linear-gradient(135deg, #151a16 0%, #1d211a 42%, #101411 100%);
+        linear-gradient(rgba(8, 12, 9, .42), rgba(8, 12, 9, .68)),
+        url("Menu_kuvat/post-war-forest.webp") center / cover no-repeat fixed;
     }
 
     button, input { font: inherit; }
@@ -402,42 +393,14 @@
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
-      transition: opacity 1.8s cubic-bezier(.4, 0, .2, 1), visibility 0s linear 1.8s;
+      transition: opacity 1s ease-in-out, visibility 0s linear 1s;
     }
 
     .transition-screen.active {
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
-      transition: opacity 1.8s cubic-bezier(.4, 0, .2, 1), visibility 0s;
-    }
-
-    .menu-tank,
-    .menu-helmet {
-      position: fixed;
-      z-index: 1;
-      max-height: 38vh;
-      object-fit: contain;
-      pointer-events: none;
-      user-select: none;
-      border: 0;
-      outline: 0;
-    }
-
-    .menu-tank {
-      right: 48px;
-      bottom: 34px;
-      width: min(36vw, 430px);
-      max-height: 38vh;
-      object-fit: contain;
-      object-position: right bottom;
-    }
-
-    .menu-helmet {
-      left: 48px;
-      top: 100px;
-      width: min(18vw, 250px);
-      object-position: left top;
+      transition: opacity 1s cubic-bezier(.4, 0, .2, 1) .5s, visibility 0s;
     }
 
     #game {
@@ -459,22 +422,10 @@
 
     [hidden] { display: none !important; }
 
-    @media (max-width: 1100px) {
-      .menu-tank {
-        width: 310px;
-        right: 28px;
-        bottom: 24px;
-      }
-
-      .menu-helmet {
-        width: 180px;
-        left: 28px;
-        top: 90px;
-      }
-    }
-
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+      .transition-screen { transition-duration: 1s, 0s !important; }
+      .transition-screen.active { transition-duration: 1s, 0s !important; }
     }
   </style>
 </head>
@@ -484,10 +435,7 @@
       <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> Europe</div>
     </header>
 
-    <section class="intro" aria-labelledby="page-title">
-      <div>
-        <h1 id="page-title">Choose your nation</h1>
-      </div>
+    <section class="intro">
       <p class="intro-copy">Take command of a country and shape the future of Europe. Choose your starting nation to begin.</p>
     </section>
 
@@ -527,8 +475,6 @@
     <footer class="footer"><span>Select a nation to continue</span><span>Every move shapes the map</span></footer>
   </main>
 
-  <img class="menu-helmet" src="Menu_kuvat/Helmet-transparent.png" alt="" aria-hidden="true">
-  <img class="menu-tank" src="Menu_kuvat/Tank1-transparent.png" alt="" aria-hidden="true">
   <div class="transition-screen" id="transition-screen" aria-hidden="true"></div>
 
   <iframe id="game" title="Europe strategy game"></iframe>
@@ -678,36 +624,49 @@
     });
     startButton.addEventListener('click', () => {
       startButton.disabled = true;
-      transitionScreen.classList.add('active');
       startButton.querySelector('span').textContent = 'Loading campaign…';
       status.textContent = '';
-      game.addEventListener('load', () => {
-        let mapReady;
-        try {
-          mapReady = game.contentDocument.getElementById('map')
-            && game.contentDocument.getElementById('control-panel');
-        } catch (error) {
-          console.error('Unable to access the game map from the menu.', error);
-          startButton.disabled = false;
-          startButton.querySelector('span').textContent = 'Start campaign';
-          transitionScreen.classList.remove('active');
-          status.textContent = 'Open this menu from the same web server as the map to start.';
-          return;
-        }
-        if (!mapReady) {
-          startButton.disabled = false;
-          startButton.querySelector('span').textContent = 'Start campaign';
-          transitionScreen.classList.remove('active');
-          status.textContent = 'The map could not be loaded. Please try again.';
-          return;
-        }
+      function showCampaign() {
         game.classList.add('visible');
-        window.setTimeout(() => {
-          menu.hidden = true;
-          transitionScreen.classList.remove('active');
-        }, 1100);
-      }, { once: true });
-      game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}`;
+        menu.hidden = true;
+        transitionScreen.addEventListener('transitionend', onFadeOut);
+        transitionScreen.classList.remove('active');
+      }
+      function onFadeOut(event) {
+        if (event.target !== transitionScreen || event.propertyName !== 'opacity') return;
+        transitionScreen.removeEventListener('transitionend', onFadeOut);
+        game.contentWindow.postMessage({ type: 'start-campaign-zoom' }, window.location.origin);
+      }
+      function failCampaign(message) {
+        startButton.disabled = false;
+        startButton.querySelector('span').textContent = 'Start campaign';
+        transitionScreen.classList.remove('active');
+        status.textContent = message;
+      }
+      function onFadeIn(event) {
+        if (event.target !== transitionScreen || event.propertyName !== 'opacity'
+          || !transitionScreen.classList.contains('active')) return;
+        transitionScreen.removeEventListener('transitionend', onFadeIn);
+        game.addEventListener('load', () => {
+          let mapReady;
+          try {
+            mapReady = game.contentDocument.getElementById('map')
+              && game.contentDocument.getElementById('control-panel');
+          } catch (error) {
+            console.error('Unable to access the game map from the menu.', error);
+            failCampaign('Open this menu from the same web server as the map to start.');
+            return;
+          }
+          if (!mapReady) {
+            failCampaign('The map could not be loaded. Please try again.');
+            return;
+          }
+          showCampaign();
+        }, { once: true });
+        game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}&v=construction-queue`;
+      }
+      transitionScreen.addEventListener('transitionend', onFadeIn);
+      transitionScreen.classList.add('active');
     });
 
     selectCountry(selectedCountry);
