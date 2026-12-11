@@ -1006,9 +1006,6 @@ function postControlState(){
     ownerName:nationName(owner[sel]),
     recruitmentCost:owner[sel]===me?getInfantryRecruitmentCost(sel):null,
     availableManpower:owner[sel]===me?getAvailableManpower():0,
-    canAnnex:owner[sel]!==me&&hasAdjacentTerritory(sel,me),
-    canAnnexNation:owner[sel]!==me,
-    annexNationRegionCount:regionIdsByOwner.get(owner[sel]).size,
     enemyRegions:owner[sel]!==me?getEnemyRegions(owner[sel]):[],
     enemyTreasury,
     atWar:isAtWarWith(owner[sel]),
@@ -1332,26 +1329,6 @@ window.addEventListener('message',event=>{
       window.AI_MILITARY.onAttack(id,me);
     }
     render({regionIds:[],updateBorders:false,updateLabels:false});
-  }else if(action==='annex'){
-    if(!sel||owner[sel]===me||!hasAdjacentTerritory(sel,me)){
-      console.error('Control panel requested an invalid annexation.');
-      return;
-    }
-    setRegionOwner(sel,me);
-    updateControlledPopulations();
-    postEconomyState();
-    render({regionIds:[sel]});
-  }else if(action==='annex-nation'){
-    if(!sel||owner[sel]===me){
-      console.error('Control panel requested an invalid nation annexation.');
-      return;
-    }
-    const formerOwner=owner[sel];
-    const annexedRegions=[...regionIdsByOwner.get(formerOwner)];
-    annexedRegions.forEach(id=>setRegionOwner(id,me));
-    updateControlledPopulations();
-    postEconomyState();
-    render({regionIds:annexedRegions});
   }else if(action==='recruit-aircraft'||action==='recruit-ship'){
     const category=action==='recruit-aircraft'?'aircraft':'ship';
     const result=id===sel

@@ -791,24 +791,6 @@
         return;
       }
 
-      const annexState = document.createElement('button');
-      annexState.className = 'act';
-      annexState.type = 'button';
-      annexState.dataset.action = 'annex';
-      annexState.disabled = !selected.canAnnex;
-      annexState.textContent = 'Annex State';
-      details.appendChild(annexState);
-
-      const annexNation = document.createElement('button');
-      annexNation.className = 'act';
-      annexNation.type = 'button';
-      annexNation.dataset.action = 'annex-nation';
-      annexNation.disabled = !selected.canAnnexNation;
-      annexNation.textContent = 'Annex Nation';
-      details.appendChild(annexNation);
-      addParagraph(details, `Transfers all ${selected.annexNationRegionCount} states currently controlled by ${selected.ownerName}, without requiring a land border.`, 'mute');
-      if (!selected.canAnnex) addParagraph(details, 'Annex State requires a land border with your territory.', 'mute');
-
       warGoalPanel.hidden = selected.atWar;
       warStatus.hidden = !selected.atWar;
       warGoalTarget.textContent = `Enemy: ${selected.ownerName} · Treasury: €${window.ECONOMY.formatMoney(selected.enemyTreasury)}`;

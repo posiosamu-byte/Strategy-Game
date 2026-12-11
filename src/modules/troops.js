@@ -9,10 +9,6 @@ edges.forEach(edge=>{
   neighborsByRegion.get(edge.a).add(edge.b);
   neighborsByRegion.get(edge.b).add(edge.a);
 });
-function hasAdjacentTerritory(id,nationId){
-  for(const neighbor of neighborsByRegion.get(id))if(owner[neighbor]===nationId)return true;
-  return false;
-}
 function isAtWarWith(nationId){
   return activeWars.has(nationId);
 }

@@ -320,7 +320,7 @@ test('declaring war immediately assigns an AI frontline and moves troops to the 
     const console={error:()=>{}};
     ${aiSource}
     function declareWar(){
-      ${section("if(action==='declare-war'){", "}else if(action==='annex'){")}
+      ${section("if(action==='declare-war'){", "}else if(action==='recruit-aircraft'||action==='recruit-ship'){")}
       }
     }
     declareWar();
@@ -428,6 +428,64 @@ test('control buttons open their panel on every click without staying pressed', 
     ['overview','military','construction','recruit','recruit']);
   const tabs=html.slice(html.indexOf("tabs.className = 'management-tabs'"),html.indexOf('details.appendChild(tabs);'));
   assert.doesNotMatch(tabs,/aria-pressed/);
+});
+
+test('foreign diplomacy offers war goals without instant annex buttons', () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
+  const start=html.indexOf('    function render(state) {');
+  const end=html.indexOf("    control.addEventListener('click'",start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    class Element {
+      constructor(tag=''){this.tag=tag;this.children=[];this.dataset={};this.classList={toggle:()=>{},remove:()=>{}};}
+      appendChild(child){this.children.push(child);}
+      append(...children){this.children.push(...children);}
+      replaceChildren(){this.children=[];}
+      addEventListener(){}
+    }
+    const document={createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text})};
+    const window={ECONOMY:{formatMoney:value=>String(value)}};
+    const nationControls={},germanControls={},czechControls={},yugoslavControls={},nordicControls={};
+    const playerName={},stat={},warJustification={},warJustificationTitle={},warJustificationText={},warJustificationProgress={};
+    const details=new Element(),modeTitle={},warGoalPanel={},warStatus={},warGoalTarget={},warGoalRegions=new Element(),annexFully={},declareWar={},warStatusText={};
+    const sendTroopState=()=>{},addParagraph=(parent,text)=>parent.appendChild({textContent:text});
+    let latestState=null,activeTabRegionId=null,constructionNotice='',warGoalDraft=null;
+    ${html.slice(start,end)}
+    const state={playerId:'player',playerName:'Player',heldCount:1,totalRegions:2,
+      selected:{id:'foreign',name:'Foreign',ownerId:'enemy',ownerName:'Enemy',coreName:'Enemy',
+        enemyTreasury:100,enemyRegions:[{id:'foreign',name:'Foreign'}],atWar:false}};
+    render(state);
+  `,ctx);
+  assert.equal(vm.runInContext("details.children.filter(child=>child.tag==='button').length",ctx),0);
+  assert.equal(vm.runInContext('warGoalPanel.hidden',ctx),false);
+  assert.equal(vm.runInContext('warGoalRegions.children.length',ctx),1);
+  vm.runInContext('state.selected.atWar=true; render(state)',ctx);
+  assert.equal(vm.runInContext('warGoalPanel.hidden',ctx),true);
+  assert.equal(vm.runInContext('warStatus.hidden',ctx),false);
+});
+
+test('removed annex actions cannot transfer territory', () => {
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const start=events.indexOf('  if(event.source!==controlPanel.contentWindow||!event.data)return;');
+  const end=events.indexOf('\n});',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const errors=[],console={error:message=>errors.push(message)};
+    const controlPanel={contentWindow:{}},owner={foreign:'enemy'},me='player',sel='foreign';
+    const regionIdsByOwner=new Map([['enemy',new Set(['foreign'])]]);
+    const hasAdjacentTerritory=()=>true,setRegionOwner=(id,nation)=>{owner[id]=nation;};
+    const updateControlledPopulations=()=>{},postEconomyState=()=>{},render=()=>{};
+    function receive(requestAction){
+      const event={source:controlPanel.contentWindow,data:{type:'control-action',action:requestAction,id:'foreign'}};
+      ${events.slice(start,end)}
+    }
+    receive('annex'); receive('annex-nation');
+  `,ctx);
+  assert.equal(vm.runInContext('owner.foreign',ctx),'enemy');
+  assert.equal(vm.runInContext('errors.length',ctx),2);
+  assert.ok(vm.runInContext("errors.every(message=>message.startsWith('Unknown control panel action'))",ctx));
 });
 
 test('war goal menu preserves checkbox highlights across daily rerenders', () => {
