@@ -176,6 +176,17 @@ function validateMapData(borderElements){
 const borderElements=[...document.querySelectorAll('#borders .b')];
 validateMapData(borderElements);
 
+function buildCoastline(){
+  const fragment=document.createDocumentFragment();
+  land.querySelectorAll('.r').forEach(region=>{
+    const outline=document.createElementNS(svgNamespace,'path');
+    outline.setAttribute('d',region.getAttribute('d'));
+    fragment.appendChild(outline);
+  });
+  $('coast').appendChild(fragment);
+}
+buildCoastline();
+
 CITIES.forEach(({country,city,capital,x,y})=>{
   const cityId=cityIdFor(country,city);
   const marker=document.createElementNS(svgNamespace,'circle');

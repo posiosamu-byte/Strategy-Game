@@ -522,7 +522,7 @@ select {
   paint-order: stroke fill;
 }
 
-/* Rannikko ja rajat piirretään maiden päälle; ne eivät ota klikkauksia. */
+/* Rannikko jää alueiden alle ja valtiorajat piirretään niiden päälle. */
 #coast,
 #borders {
   pointer-events: none;
@@ -537,6 +537,10 @@ select {
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
   paint-order: stroke fill;
+}
+
+#coast path {
+  stroke-width: 5.2;
 }
 
 #borders .b.off {

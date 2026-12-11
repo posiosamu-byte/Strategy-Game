@@ -130,7 +130,11 @@ function setHoveredRegion(id){
   else hoverOutline.removeAttribute('d');
 }
 svg.addEventListener('pointermove',e=>{
-  const p=P.get(e.pointerId);
+  let p=P.get(e.pointerId);
+  if(p&&e.pointerType==='mouse'&&e.buttons===0){
+    P.delete(e.pointerId);
+    p=null;
+  }
   if(!p){
     // Hiirikohdistuksen päällä oleva maa näytetään pienenä vihjeenä.
     const t=e.target.closest('.r');
@@ -194,7 +198,10 @@ const up=e=>{
   P.delete(e.pointerId);
 };
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
-svg.addEventListener('pointerleave',()=>{tip.hidden=true;setHoveredRegion(null)});
+svg.addEventListener('pointerleave',e=>{P.delete(e.pointerId);tip.hidden=true;setHoveredRegion(null)});
+svg.addEventListener('lostpointercapture',e=>{P.delete(e.pointerId)});
+svg.addEventListener('dragstart',e=>e.preventDefault());
+window.addEventListener('blur',()=>{P.clear();tip.hidden=true;setHoveredRegion(null)});
 window.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&supportOrdersActive){
     selectedAircraftIds.clear();selectedShipIds.clear();supportOrdersActive=false;
@@ -387,3 +394,4 @@ svg.addEventListener('pointerup',event=>{
 // === VÄLIAIKAISEN KOORDINAATTITYÖKALUN LOPPU ===
 
 window.addEventListener('resize',()=>{cancelCampaignZoom();resizeMapView();});
+new ResizeObserver(()=>updateTroopMarkerSizes()).observe(svg);
