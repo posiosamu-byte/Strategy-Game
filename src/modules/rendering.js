@@ -191,10 +191,22 @@ function renderTroopMarkers(){
   updateTroopMarkerSizes();
 }
 
+let troopMarkerSizeFrame=null;
 function updateTroopMarkerSizes(){
   const matrix=svg.getScreenCTM();
-  if(!matrix||!matrix.a)return;
-  const scale=Math.min(1,40/(17*Math.abs(matrix.a)));
+  const bounds=svg.getBoundingClientRect();
+  const visible=bounds.width>0&&bounds.height>0;
+  const screenScale=visible&&matrix&&Number.isFinite(matrix.a)&&matrix.a
+    ?Math.abs(matrix.a)
+    :visible?Math.min(bounds.width/vb.w,bounds.height/vb.h):0;
+  const scale=Number.isFinite(screenScale)&&screenScale>0?Math.min(1,40/(17*screenScale)):0;
+  if(!visible&&troopMarkerSizeFrame===null){
+    troopMarkerSizeFrame=requestAnimationFrame(()=>{
+      troopMarkerSizeFrame=null;
+      const currentBounds=svg.getBoundingClientRect();
+      if(currentBounds.width>0&&currentBounds.height>0)updateTroopMarkerSizes();
+    });
+  }
   troopLayer.querySelectorAll('.troop-marker').forEach(marker=>{
     const [x,y]=R[marker.dataset.renderRegion].lp;
     const offset=Number(marker.dataset.offset)*scale;

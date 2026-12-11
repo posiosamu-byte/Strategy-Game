@@ -52,6 +52,42 @@ test('default view fills wide and tall viewports while keeping every edge reacha
   assert.equal(vm.runInContext('vb.x=5000; apply(); vb.x + vb.w', ctx), 2600);
 });
 
+test('coastline outlines are built under the land without changing region paths', () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','src','map','Map.html'),'utf8');
+  const coastIndex=html.indexOf('<g id="coast">'),landIndex=html.indexOf('<g id="land">');
+  assert.ok(coastIndex>=0&&landIndex>coastIndex);
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
+  const start=core.indexOf('function buildCoastline(){');
+  const end=core.indexOf('\nCITIES.forEach',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const sourcePaths=['M0 0L10 0Z','M10 0L20 0Z'];
+    const land={querySelectorAll:()=>sourcePaths.map(d=>({getAttribute:()=>d}))};
+    const coast={children:[],appendChild(fragment){this.children.push(...fragment.children);}};
+    const $=()=>coast,svgNamespace='svg';
+    const document={
+      createDocumentFragment:()=>({children:[],appendChild(child){this.children.push(child);}}),
+      createElementNS:()=>({setAttribute(name,value){this[name]=value;}})
+    };
+    ${core.slice(start,end)}
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext("coast.children.map(outline=>outline.d)",ctx)),['M0 0L10 0Z','M10 0L20 0Z']);
+});
+
+test('multipart national boundaries retain their absolute positions and East Tyrol border', () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','src','map','Map.html'),'utf8');
+  const borderLayer=html.slice(html.indexOf('<g id="borders">'),html.indexOf('</g>',html.indexOf('<g id="borders">')));
+  const borders=[...borderLayer.matchAll(/<path class="b" data-a="([^"]+)" data-b="([^"]+)" d="([^"]+)"/g)];
+  assert.ok(borders.length>0);
+  for(const [,a,b,d] of borders){
+    assert.doesNotMatch(d.slice(1),/m/,`${a}/${b} has a relative subpath`);
+  }
+  const tyrol=borders.find(([,a,b])=>a==='it_trentino_alto_adige'&&b==='at_tirol');
+  assert.ok(tyrol);
+  assert.match(tyrol[3],/M796\.39 1538\.75l-1\.54 -\.5/);
+});
+
 test('zoom and resize preserve an in-bounds center and reset restores full view', () => {
   const ctx = createViewport(1600, 900);
   vm.runInContext('resetMapView(); zoom(0.5,1300,1270)', ctx);
@@ -70,15 +106,21 @@ test('zoom and resize preserve an in-bounds center and reset restores full view'
 test('troop markers stay compact at close zoom and group offsets scale with them', () => {
   const ctx = vm.createContext({});
   vm.runInContext(`
-    let matrixScale=1;
-    const svg={getScreenCTM:()=>({a:matrixScale})};
+    let matrixScale=1,visible=true;
+    const vb={w:100,h:100};
+    const svg={
+      getScreenCTM:()=>matrixScale===null?null:({a:matrixScale}),
+      getBoundingClientRect:()=>({width:visible?1000:0,height:visible?1000:0})
+    };
+    let frame=null;
+    const requestAnimationFrame=callback=>{frame=callback;return 1;};
     const R={region:{lp:[100,200]}};
     const markers=[-9.5,9.5].map(offset=>({
       dataset:{renderRegion:'region',offset:String(offset)},
       setAttribute(name,value){this[name]=value;}
     }));
     const troopLayer={querySelectorAll:()=>markers};
-    ${section('function updateTroopMarkerSizes(){', 'const constructionMarkerKey=')}
+    ${section('let troopMarkerSizeFrame=null;', 'const constructionMarkerKey=')}
   `, ctx);
   vm.runInContext('updateTroopMarkerSizes()', ctx);
   assert.equal(vm.runInContext('markers[0].transform', ctx), 'translate(90.5 200) scale(1)');
@@ -89,6 +131,12 @@ test('troop markers stay compact at close zoom and group offsets scale with them
   assert.ok(Math.abs((values[1][0] - values[0][0]) / values[0][1] - 19) < 1e-10);
   vm.runInContext('matrixScale=1; updateTroopMarkerSizes()', ctx);
   assert.equal(vm.runInContext('markers[1].transform', ctx), 'translate(109.5 200) scale(1)');
+  vm.runInContext('matrixScale=null; updateTroopMarkerSizes()', ctx);
+  assert.match(vm.runInContext('markers[0].transform',ctx),/scale\(0\.235294/);
+  vm.runInContext('visible=false; matrixScale=1; updateTroopMarkerSizes()',ctx);
+  assert.match(vm.runInContext('markers[0].transform',ctx),/scale\(0\)$/);
+  vm.runInContext('visible=true; matrixScale=10; frame()',ctx);
+  assert.match(vm.runInContext('markers[0].transform',ctx),/scale\(0\.235294/);
 });
 
 test('completed aircraft and ships render at their bases and scale with the map', () => {
@@ -185,6 +233,37 @@ test('support map markers respond to pointer and keyboard selection', () => {
   ]);
   assert.equal(vm.runInContext('prevented',ctx),true);
   assert.equal(vm.runInContext('focused',ctx),true);
+});
+
+test('interrupted map drags release the pointer without triggering a selection', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const listeners={},windowListeners={};
+    const svg={addEventListener:(name,fn)=>{listeners[name]=fn;},getScreenCTM:()=>({inverse:()=>({a:1})})};
+    const window={addEventListener:(name,fn)=>{windowListeners[name]=fn;}};
+    const outline={setAttribute:()=>{},removeAttribute:()=>{}};
+    const document={createElementNS:()=>outline,getElementById:()=>({parentNode:{appendChild:()=>{}}})};
+    const regions=new Map(),tip={hidden:false,style:{}},vb={x:100,y:100};
+    let applications=0,selections=0;
+    const cancelCampaignZoom=()=>{},apply=()=>{applications++;},select=()=>{selections++;};
+    const pendingConstructionPlacement=null,troopMoveSelection=null,supportOrdersActive=false;
+    const target={closest:()=>null};
+    ${section('const P=new Map();', "window.addEventListener('keydown'")}
+    const mouse=(type,x,buttons=1)=>({pointerId:1,pointerType:'mouse',type,clientX:x,clientY:0,buttons,target});
+  `,ctx);
+  vm.runInContext("listeners.pointerdown(mouse('pointerdown',0)); listeners.pointermove(mouse('pointermove',10)); listeners.pointerleave(mouse('pointerleave',10)); listeners.pointerup(mouse('pointerup',10,0))",ctx);
+  assert.equal(vm.runInContext('applications',ctx),1);
+  assert.equal(vm.runInContext('P.size',ctx),0);
+  assert.equal(vm.runInContext('selections',ctx),0);
+  vm.runInContext("listeners.pointerdown(mouse('pointerdown',10)); listeners.pointermove(mouse('pointermove',20,0))",ctx);
+  assert.equal(vm.runInContext('applications',ctx),1);
+  assert.equal(vm.runInContext('P.size',ctx),0);
+  vm.runInContext("listeners.pointerdown(mouse('pointerdown',20)); windowListeners.blur(); listeners.pointerup(mouse('pointerup',20,0))",ctx);
+  assert.equal(vm.runInContext('P.size',ctx),0);
+  assert.equal(vm.runInContext('selections',ctx),0);
+  vm.runInContext("listeners.pointerdown(mouse('pointerdown',20)); listeners.lostpointercapture(mouse('lostpointercapture',20))",ctx);
+  assert.equal(vm.runInContext('P.size',ctx),0);
+  assert.equal(vm.runInContext('let prevented=false; listeners.dragstart({preventDefault:()=>{prevented=true;}}); prevented',ctx),true);
 });
 
 test('campaign camera animates even with reduced motion and stops on cancellation', () => {
