@@ -10,6 +10,7 @@
   --edge: #d9d5ca;
   --btn: #2c5fd6;
   --btnink: #fff;
+  --control-panel-width: 443.3px;
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0);
   padding-bottom: env(safe-area-inset-bottom, 0);
@@ -71,7 +72,7 @@ select {
 #app {
   /* Kartta käyttää jäljellä olevan tilan ja tiedot ovat kiinteän levyisessä paneelissa. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 443.3px;
+  grid-template-columns: minmax(0, 1fr) var(--control-panel-width);
   min-width: 1000px;
   height: 100%;
 }
@@ -235,7 +236,9 @@ select {
 
 #peace-dialog {
   position: relative;
-  width: min(680px, calc(100vw - 36px));
+  width: min(680px, 100%);
+  max-height: 100%;
+  overflow: auto;
   padding: 22px;
   border: 1px solid var(--edge);
   border-radius: 14px;
@@ -401,7 +404,7 @@ select {
 }
 #construction-placement-cancel { cursor: pointer; }
 #map.placing-construction, #map.placing-construction * {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 2v20M2 12h20' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") 12 12, crosshair;
+  cursor: url("kuvake/construction-crosshair.svg") 16 16, crosshair !important;
 }
 
 .troop-marker:focus rect {
@@ -657,9 +660,9 @@ select {
 #combat-toast {
   position: fixed;
   z-index: 14;
-  left: 50%;
+  left: calc((100% - var(--control-panel-width)) / 2);
   top: 18px;
-  max-width: min(520px, calc(100vw - 32px));
+  max-width: min(520px, calc(100vw - var(--control-panel-width) - 32px));
   padding: 10px 15px;
   transform: translateX(-50%);
   border: 1px solid rgba(255, 255, 255, .3);
@@ -696,7 +699,7 @@ select {
 
 #construction-interface-card {
   width: min(460px, 100%);
-  max-height: calc(100vh - 36px);
+  max-height: 100%;
   overflow: auto;
   padding: 20px;
   border: 1px solid var(--edge);
@@ -771,7 +774,7 @@ select {
 #laws-card {
   position: relative;
   width: min(680px, 100%);
-  height: min(620px, calc(100vh - 40px));
+  height: min(620px, 100%);
   overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: 12px;
@@ -812,7 +815,7 @@ select {
 #troop-interface-card {
   position: relative;
   width: min(460px, 100%);
-  max-height: min(620px, calc(100vh - 36px));
+  height: min(582px, 100%);
   overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: 12px;
@@ -837,7 +840,7 @@ select {
 #troop-interface-frame {
   display: block;
   width: 100%;
-  height: min(580px, calc(100vh - 36px));
+  height: 100%;
   border: 0;
   background: var(--panel);
 }
@@ -858,8 +861,8 @@ select {
 
 #management-panel-card {
   position: relative;
-  width: min(760px, calc(100vw - 36px));
-  max-height: calc(100vh - 36px);
+  width: min(760px, 100%);
+  max-height: 100%;
   overflow: auto;
   padding: 20px;
   border: 1px solid var(--edge);
@@ -1015,8 +1018,8 @@ select {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: 12px;
-  width: min(800px, 78vw, 78vh);
-  max-height: calc(100vh - 28px);
+  width: min(800px, 78vw, 78vh, 100%);
+  max-height: 100%;
   aspect-ratio: 1;
   overflow: auto;
   padding: clamp(18px, 3vw, 30px);
@@ -1129,8 +1132,7 @@ select {
 
 @media (max-width: 700px) {
   #super-event-card {
-    width: min(calc(100vw - 24px), calc(100vh - 24px));
-    max-height: calc(100vh - 24px);
+    width: min(100%, calc(100vh - 24px));
     padding: 16px;
   }
 
@@ -1140,8 +1142,16 @@ select {
   }
 }
 
+:is(#peace-options, #construction-interface, #troop-interface, #management-panel) {
+  padding-right: calc(18px + var(--control-panel-width));
+}
+#laws-overlay { padding-right: calc(20px + var(--control-panel-width)); }
+#super-event { padding-right: calc(14px + var(--control-panel-width)); }
+
 @media (max-width: 700px) {
   /* Pienillä näytöillä paneeli siirtyy kartan alle vaakasarakkeiden sijaan. */
+  :root { --control-panel-width: 0px; }
+  body, #app { min-width: 0; }
   #app {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr auto;
@@ -1156,4 +1166,10 @@ select {
   #top-hud {
     flex-wrap: wrap;
   }
+
+  :is(#peace-options, #construction-interface, #troop-interface, #management-panel) {
+    padding-bottom: calc(18px + 42vh);
+  }
+  #laws-overlay { padding-bottom: calc(20px + 42vh); }
+  #super-event { padding-bottom: calc(14px + 42vh); }
 }

@@ -56,7 +56,7 @@ test('campaign loads after fading to black and zooms only after fading out', () 
   assert.equal(vm.runInContext("transitionScreen.classList.contains('active')", ctx), true);
 
   vm.runInContext("transitionScreen.dispatch('transitionend', {propertyName:'opacity'})", ctx);
-  assert.equal(vm.runInContext('game.src', ctx), 'map/Map.html?country=fi&v=coastal-ports');
+  assert.equal(vm.runInContext('game.src', ctx), 'map/Map.html?country=fi&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map');
   assert.equal(vm.runInContext('messages.length', ctx), 0);
 
   vm.runInContext("game.dispatch('load')", ctx);
@@ -89,4 +89,45 @@ test('map load failure returns to the menu and allows a retry', () => {
     transitionScreen.dispatch('transitionend', {propertyName:'opacity'});
   `, ctx);
   assert.equal(vm.runInContext('messages.length', ctx), 1);
+});
+
+test('country overview updates from starting game data when the selection changes', () => {
+  const ctx = vm.createContext({ window: {}, console });
+  for (const file of [path.join('map', 'country.js'), path.join('map', 'cities.js'),
+    path.join('Populaatio', 'population.js')]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8'), ctx);
+  }
+  const selectStart = source.indexOf('    function selectCountry(id) {');
+  const selectEnd = source.indexOf("\n\n    countryGrid.addEventListener('click'", selectStart);
+  assert.ok(selectStart >= 0 && selectEnd > selectStart);
+  vm.runInContext(`
+    const countries = window.NATIONS;
+    const startingStates = Object.values(window.REGIONS).reduce((counts, region) => {
+      counts[region.owner] = (counts[region.owner] || 0) + 1;
+      return counts;
+    }, {});
+    const numberFormatter = new Intl.NumberFormat('en-US');
+    let selectedCountry;
+    const selectedName = {replaceChildren() {}}, selectedCode = {}, selectedColor = {style: {}};
+    const countryPopulation = {}, countryCapital = {}, countryStates = {}, countryNeighbours = {};
+    const status = {}, document = {createTextNode: value => value};
+    function createCountryFlag() { return {}; }
+    function renderCountries() {}
+    ${source.slice(selectStart, selectEnd)}
+  `, ctx);
+  vm.runInContext("selectCountry('de')", ctx);
+  assert.equal(vm.runInContext('countryPopulation.textContent', ctx), '83,177,813');
+  assert.equal(vm.runInContext('countryCapital.textContent', ctx), 'Berlin');
+  assert.equal(vm.runInContext('countryStates.textContent', ctx), '16');
+  vm.runInContext("selectCountry('gb')", ctx);
+  assert.equal(vm.runInContext('countryPopulation.textContent', ctx), '67,636,000');
+  assert.equal(vm.runInContext('countryCapital.textContent', ctx), 'London');
+  vm.runInContext("selectCountry('nc')", ctx);
+  assert.equal(vm.runInContext('countryNeighbours.textContent', ctx), '1');
+  for (const id of Object.keys(ctx.window.NATIONS)) {
+    vm.runInContext(`selectCountry(${JSON.stringify(id)})`, ctx);
+    assert.notEqual(vm.runInContext('countryCapital.textContent', ctx), 'Unavailable', id);
+    assert.notEqual(vm.runInContext('countryPopulation.textContent', ctx), 'Unavailable', id);
+    assert.notEqual(vm.runInContext('countryStates.textContent', ctx), 'Unavailable', id);
+  }
 });

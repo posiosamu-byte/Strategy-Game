@@ -1,0 +1,261 @@
+@import url("cursor.css?v=7");
+@import url("scroll-theme.css?v=1");
+
+:root {
+  --ui-background: #151d17;
+  --ui-panel: #202a22;
+  --ui-text: #f0ead9;
+  --ui-muted: #c1bba8;
+  --ui-border: #857552;
+  --ui-gold: #d7bc7c;
+  --ui-panel-fill: repeating-linear-gradient(135deg, rgba(222, 201, 143, .025) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #353d2b, #121913);
+  --ui-button-fill: linear-gradient(#e0cea0, #b69d63 48%, #927b48 51%, #bba56e);
+  --ui-inset: inset 0 0 0 3px #1b241c, inset 0 0 0 4px #8e80554d, 0 12px 30px #0009;
+}
+
+:root.game-map {
+  --bg: var(--ui-background);
+  --panel: var(--ui-panel);
+  --ink: var(--ui-text);
+  --mute: var(--ui-muted);
+  --edge: var(--ui-border);
+  --btn: var(--ui-gold);
+  --btnink: #1d2016;
+}
+
+.game-map .map-label {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  font-variant: normal;
+}
+
+.game-map :is(#peace-dialog, #construction-interface-card, #laws-card,
+  #troop-interface-card, #management-panel-card, #super-event-card) {
+  border: 1px solid var(--ui-border);
+  border-radius: 5px;
+  background: var(--ui-panel-fill);
+  color: var(--ui-text);
+  box-shadow: var(--ui-inset);
+}
+
+.game-map :is(#construction-placement, #combat-toast, #tip, #war-widget, #zoom button) {
+  border: 1px solid var(--ui-border);
+  border-radius: 4px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+}
+
+.game-map :is(#construction-title, #management-panel-title, #peace-war-name,
+  .management-construction-section h3) {
+  font-family: Georgia, "Times New Roman", serif;
+  color: #eee3c5;
+}
+
+.game-map :is(#construction-close, #construction-upgrade, #construction-sell,
+  #construction-move, #construction-manage-ships, #construction-manage-aircraft,
+  #construction-placement-cancel, #laws-close, #troop-interface-close,
+  #management-panel-close, #peace-options button, .ship-management-row button,
+  .aircraft-management-row button, .management-panel-card button,
+  .management-panel-actions button, .super-event-button) {
+  border: 1px solid #ead8a8;
+  border-radius: 3px;
+  background: var(--ui-button-fill);
+  color: #1d2016;
+  box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0006;
+  font-weight: 700;
+}
+
+.game-map #super-event-continue {
+  background: var(--ui-button-fill);
+}
+.game-map :is(#super-event-continue, #super-event-music):hover:not(:disabled) {
+  background: var(--ui-button-fill);
+  filter: brightness(1.08);
+}
+
+.game-map #management-panel .management-panel-actions button[aria-pressed="true"] {
+  border-color: #f4e3b2;
+  background: #677052;
+  color: #fff;
+}
+
+.game-map :is(.management-panel-card, #peace-progress-grid div) {
+  border: 1px solid #746a4d;
+  border-radius: 3px;
+  background: #202b22;
+}
+.game-map #management-panel .management-panel-card.selected {
+  border-color: #e5cc91;
+  background: #4a5038;
+}
+.game-map :is(#construction-sell, #surrender) {
+  border-color: #cb8c78;
+  background: #733f32;
+  color: #fff;
+}
+
+.game-map :is(.management-panel-card p, #management-panel-status,
+  .management-construction-hint, #peace-war-label) { color: var(--ui-muted); }
+
+.game-control {
+  --bg: var(--ui-background);
+  --panel: var(--ui-panel);
+  --ink: var(--ui-text);
+  --mute: var(--ui-muted);
+  --edge: var(--ui-border);
+  --btn: var(--ui-gold);
+  --btnink: #1d2016;
+}
+
+.game-control #control {
+  border-color: var(--ui-border);
+  background: var(--ui-panel-fill);
+}
+
+.game-control :is(h1, h2, h3) {
+  font-family: Georgia, "Times New Roman", serif;
+  color: #eee3c5;
+}
+
+.game-control :is(#stat, .construction-group, #recruit-panel, #war-goal-panel,
+  #war-status, #war-justification) {
+  border-color: #746a4d;
+  border-radius: 4px;
+  background: #18221b;
+}
+
+.game-control #control .act {
+  border: 1px solid #ead8a8;
+  border-radius: 3px;
+  background: var(--ui-button-fill);
+  color: #1d2016;
+  box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0006;
+}
+
+.game-control #control :is(.management-tabs, .city-list) .act {
+  border-color: #746a4d;
+  background: linear-gradient(#384132, #242e25);
+  color: var(--ui-text);
+}
+
+.game-control #control :is(.management-tabs, .city-list) .act[aria-pressed="true"] {
+  border-color: #e8d39e;
+  background: #5c5b3e;
+  color: #fff;
+}
+.game-control #control #reset {
+  border-color: #b67f70;
+  background: #59382e;
+  color: #fff1e9;
+}
+
+.game-control #war-goal-panel input[type="checkbox"] {
+  appearance: none;
+  display: inline-grid;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  place-content: center;
+  margin: 0 4px 0 0;
+  border: 1px solid #aa9564;
+  border-radius: 3px;
+  background: #18221b;
+  vertical-align: middle;
+}
+.game-control #war-goal-panel input[type="checkbox"]::before {
+  content: "";
+  width: 4px;
+  height: 8px;
+  border: solid #1d2016;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+}
+.game-control #war-goal-panel input[type="checkbox"]:checked {
+  border-color: #ead8a8;
+  background: var(--ui-button-fill);
+}
+.game-control #war-goal-panel input[type="checkbox"]:checked::before {
+  transform: rotate(45deg) scale(1);
+}
+.game-control #war-goal-panel input[type="checkbox"]:focus-visible {
+  outline: 2px solid #fff2ca;
+  outline-offset: 2px;
+}
+.game-control #war-goal-panel input[type="checkbox"]:disabled { opacity: .5; }
+
+@media (forced-colors: active) {
+  .game-control #war-goal-panel input[type="checkbox"] { appearance: auto; }
+  .game-control #war-goal-panel input[type="checkbox"]::before { content: none; }
+}
+
+.game-hud #time-panel {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-panel-fill);
+  box-shadow: var(--ui-inset);
+  color: var(--ui-text);
+}
+.game-hud :is(#money-panel, #population-panel) { border-color: #746a4d; }
+.game-hud :is(#money-label, #population-label, #monthly-economy, #population-change) { color: var(--ui-muted); }
+.game-hud #controls button {
+  border-color: #a69263;
+  background: #303b2e;
+  color: var(--ui-text);
+}
+.game-hud #controls button.active {
+  background: var(--ui-button-fill);
+  color: #1d2016;
+}
+
+.game-flag #flag-frame {
+  border-color: var(--ui-border);
+  background: var(--ui-panel);
+}
+
+.game-dialog { color-scheme: dark; color: var(--ui-text); background: var(--ui-background); }
+.game-units, .game-decisions { color-scheme: dark; color: var(--ui-text); background: transparent; }
+.game-dialog :is(h1, h2), .game-units :is(h1, h2), .game-decisions h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  color: #eee3c5;
+}
+.game-dialog :is(.hint, #summary, #status, .stats span),
+.game-decisions :is(.eyebrow, .mute) { color: var(--ui-muted); }
+.game-dialog .stats div, .game-units .unit {
+  border: 1px solid #746a4d;
+  border-radius: 4px;
+  background: #202b22;
+}
+.game-units .unit.selected { border-color: #e5cc91; background: #4a5038; }
+.game-units .portrait { background: #e4dcc6; }
+
+.game-dialog button,
+.game-units :is(button, .unit button, #command-actions button, #frontline-options button),
+.game-decisions #reform {
+  border: 1px solid #ead8a8;
+  border-radius: 3px;
+  background: var(--ui-button-fill);
+  color: #1d2016;
+  box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0006;
+}
+.game-dialog button.active, .game-units #frontline-options button.active {
+  border-color: #f4e3b2;
+  background: #677052;
+  color: #fff;
+}
+.game-units #units button[data-action="disband-unit"] {
+  border-color: #cb8c78;
+  background: #733f32;
+  color: #fff;
+}
+.game-units #units button[aria-pressed="true"] {
+  border-color: #f4e3b2;
+  background: #677052;
+  color: #fff;
+}
+.game-decisions li.complete { color: #9cdb9f; }
+
+:is(.game-map, .game-control, .game-hud, .game-flag, .game-dialog,
+  .game-units, .game-decisions) :is(button, [role="button"], summary):focus-visible {
+  outline: 2px solid #fff2ca;
+  outline-offset: 2px;
+}
