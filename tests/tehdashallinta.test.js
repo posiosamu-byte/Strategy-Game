@@ -36,7 +36,7 @@ function createGame() {
     const $=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
     const document={createElementNS:(_,tag)=>Object.assign(new Element(),{tag})};
     const svg={getScreenCTM:()=>({a:2}),classList:{add:()=>{},remove:()=>{}}};
-    const vb={w:2600},getMaxViewWidth=()=>2600;
+    const vb={w:2600},getMaxViewWidth=()=>2600,isMapPointInView=()=>true;
     const svgNamespace='svg',constructionLayer=new Element(),constructionOverlay=new Element();
     const constructionMarkers=new Map(),regionBuildings=new Map([
       ['a',{factory:0,farm:0,development:0,port:0}],['b',{factory:0,farm:0,development:0,port:0}]
@@ -54,7 +54,9 @@ function createGame() {
     const regions=new Map(['a','b'].map(id=>[id,{isPointInFill:point=>point.x>=0&&point.x<=200&&point.y>=0&&point.y<=200}]));
     const constructionQueue=[],constructionDamage=new Map(),AIR_STRIKE_BUILDING_HEALTH=2000,R={a:{lp:[100,200],name:'State'},b:{lp:[100,200],name:'Other State'}};
     ${section(core, 'const CONSTRUCTION_TYPES=', 'const isMapPreview=')}
-    const owner={a:'player',b:'player'},me='player',laws={conscription:3};
+    const owner={a:'player',b:'player'},me='player',laws={conscription:3,corporateTax:0};
+    const CORPORATE_TAX_LEVELS=[0,10,15,20,25,30,40];
+    ${section(economy, 'function getPurchaseCost(', 'function getControlledPopulation()')}
     const wars=new Set(),isAtWarWith=id=>wars.has(id);
     const CONSCRIPTION_LEVELS=new Map([[3,0],[10,10]]);
     const treasury={balance:2000000,total:()=>treasury.balance,spend:(_,cost)=>{
@@ -99,7 +101,7 @@ test('a coastal state without cities can build and manage its own port', () => {
   assert.equal(vm.runInContext("activeConstruction.buildingId", ctx), 'port');
   vm.runInContext("ships.push({baseCityId:'region:b'}); closeConstructionInterface(); beginConstructionPlacement({mode:'move',regionId:'b',buildingId:'port',cityId:null}); finishConstructionPlacement({x:11,y:10})", ctx);
   assert.equal(vm.runInContext("constructionPositions.get(constructionMarkerKey('b','port',null)).x", ctx), 10);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 1500000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 1000000);
   vm.runInContext("cancelConstructionPlacement(); openConstructionInterface('b','port'); sellConstructionLevel()", ctx);
   assert.equal(vm.runInContext("releasedPorts[0].id", ctx), 'region:b');
   assert.equal(vm.runInContext("regionBuildings.get('b').port", ctx), 0);
@@ -149,14 +151,14 @@ test('construction markers stay hidden for non-player nations outside war', () =
   assert.ok(rendering.includes('refreshConstructionMarkers'));
 });
 
-test('unit portraits use absolute sprite paths with cache busting', () => {
+test('unit portraits use deployment-relative sprite paths with cache busting', () => {
   for(const file of ['joukko_kayttoliittyma.html','joukko.html','rekrytointi.html']){
     const source=fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8');
-    assert.match(source,/\/troops\/unit_sprite\/\$\{[^}]+\}\?v=unit-sprites/);
+    assert.match(source,/\.\.\/troops\/unit_sprite\/\$\{[^}]+\}\?v=unit-sprites/);
     assert.match(source,/image\.onerror\s*=/);
   }
   const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','piirto.js'),'utf8');
-  assert.ok(rendering.includes('/troops/unit_sprite/${sprite}?v=unit-sprites'));
+  assert.ok(rendering.includes('../troops/unit_sprite/${sprite}?v=unit-sprites'));
 });
 
 test('management tabs open a centered panel with unit and building cards', () => {
@@ -168,8 +170,8 @@ test('management tabs open a centered panel with unit and building cards', () =>
   assert.match(eventsSource,/renderManagementRecruitment/);
   assert.match(eventsSource,/renderManagementConstruction/);
   assert.match(eventsSource,/renderManagementMilitary/);
-  assert.ok(eventsSource.includes('/troops/unit_sprite/${definition.sprite'));
-  assert.ok(eventsSource.includes('/construction icons/${encodeURIComponent(icon)}'));
+  assert.ok(eventsSource.includes('../troops/unit_sprite/${definition.sprite'));
+  assert.ok(eventsSource.includes('../construction icons/${encodeURIComponent(icon)}'));
 });
 
 test('construction management panel separates state and city buildings', () => {
@@ -271,6 +273,10 @@ function createAiEconomy() {
     ${section(core, 'const CONSTRUCTION_TYPES=', 'const isMapPreview=')}
     ${ledgerSource}
     const treasury=window.ECONOMY.createLedger(CITIES,ids,owner);
+    treasury.credit(new Map([['ai:capital',1500000]]));
+    const laws={corporateTax:0};
+    const CORPORATE_TAX_LEVELS=[0,10,15,20,25,30,40];
+    ${section(economy, 'function getPurchaseCost(', 'function getControlledPopulation()')}
     ${section(economy, 'function getConstructionOption(', 'function getConstructionData(')}
     ${section(economy, 'function advanceConstruction(){', 'function resetConstruction(){')}
     ${aiSource}
@@ -283,8 +289,8 @@ test('AI construction pays the actual upgrade price and follows the construction
   assert.equal(vm.runInContext("regionBuildings.get('capital').factory",context),1);
   vm.runInContext('randomValues=[0.6,0.1,0]',context);
   vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,3,1)))",context);
-  assert.equal(vm.runInContext("treasury.total('ai')",context),600000);
-  assert.equal(vm.runInContext("constructionQueue[0].cost",context),900000);
+  assert.equal(vm.runInContext("treasury.total('ai')",context),1200000);
+  assert.equal(vm.runInContext("constructionQueue[0].cost",context),1800000);
   assert.equal(vm.runInContext("constructionQueue[0].nationId",context),'ai');
   assert.equal(vm.runInContext("regionBuildings.get('capital').factory",context),1);
   vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,3,1)))",context);
@@ -293,14 +299,14 @@ test('AI construction pays the actual upgrade price and follows the construction
   assert.equal(vm.runInContext("regionBuildings.get('capital').factory",context),1);
   vm.runInContext('advanceConstruction()',context);
   assert.equal(vm.runInContext("regionBuildings.get('capital').factory",context),2);
-  assert.equal(vm.runInContext("constructionPurchases.get(constructionMarkerKey('capital','factory',null))[0].cost",context),900000);
+  assert.equal(vm.runInContext("constructionPurchases.get(constructionMarkerKey('capital','factory',null))[0].cost",context),1800000);
   assert.equal(vm.runInContext('constructionReports.length',context),0);
   assert.equal(vm.runInContext("treasury.total('player')",context),1500000);
 });
 
 test('AI only queues affordable buildings and can build after receiving funds', () => {
   const context=createAiEconomy();
-  vm.runInContext("treasury.spend('ai',1600000,true); randomValues=[0.6,0.1]",context);
+  vm.runInContext("treasury.spend('ai',3100000,true); randomValues=[0.6,0.1]",context);
   vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,3,1)))",context);
   assert.equal(vm.runInContext('constructionQueue.length',context),0);
   assert.equal(vm.runInContext("treasury.total('ai')",context),-100000);
@@ -308,10 +314,10 @@ test('AI only queues affordable buildings and can build after receiving funds', 
   vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,6,1)))",context);
   assert.equal(vm.runInContext('constructionQueue.length',context),0);
   assert.equal(vm.runInContext("treasury.total('ai')",context),100000);
-  vm.runInContext("treasury.credit(new Map([['ai:capital',200000]])); randomValues=[0.6,0.9,0]",context);
+  vm.runInContext("treasury.credit(new Map([['ai:capital',400000]])); randomValues=[0.6,0.9,0]",context);
   vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,9,1)))",context);
   assert.equal(vm.runInContext('constructionQueue[0].buildingId',context),'farm');
-  assert.equal(vm.runInContext('constructionQueue[0].cost',context),200000);
+  assert.equal(vm.runInContext('constructionQueue[0].cost',context),400000);
   assert.equal(vm.runInContext("treasury.total('ai')",context),100000);
 });
 
@@ -320,7 +326,7 @@ test('AI city buildings are paid for and cancelled if their state changes owner'
   vm.runInContext("randomValues=[0.6,0.9,0]; window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,3,1)))",context);
   assert.equal(vm.runInContext('constructionQueue[0].buildingId',context),'commercial');
   assert.equal(vm.runInContext('constructionQueue[0].cityId',context),'ai:capital');
-  assert.equal(vm.runInContext("treasury.total('ai')",context),1100000);
+  assert.equal(vm.runInContext("treasury.total('ai')",context),2200000);
   vm.runInContext("owner.capital='player'; advanceConstruction()",context);
   assert.equal(vm.runInContext('constructionQueue.length',context),0);
   assert.equal(vm.runInContext("cityBuildings.get('ai:capital').commercial",context),0);
@@ -386,6 +392,7 @@ test('state and city markers appear on completion, stay distinct and reset', () 
 test('one project per state progresses in order, while other states build independently', () => {
   const ctx = createGame();
   vm.runInContext(`
+    treasury.balance=4000000;
     startConstruction('a','farm',null,{x:20,y:30});
     startConstruction('a','hospital','one',{x:40,y:50});
     startConstruction('a','farm',null);
@@ -462,18 +469,18 @@ test('city management keeps city-specific queues and identifies non-income effec
   assert.doesNotMatch(vm.runInContext("$('construction-projects').textContent", ctx), /8 days left/);
 });
 
-test('solar construction and queued upgrades each cost 300k', () => {
+test('solar construction and queued upgrades each cost 600k', () => {
   const ctx=createGame();
   vm.runInContext("regionBuildings.get('a').solar=0; startConstruction('a','solar',null); finishConstructionPlacement({x:20,y:30})",ctx);
-  assert.equal(vm.runInContext('treasury.balance',ctx),1700000);
-  assert.equal(vm.runInContext("getConstructionOption('a','solar').cost",ctx),300000);
-  vm.runInContext("startConstruction('a','solar',null)",ctx);
   assert.equal(vm.runInContext('treasury.balance',ctx),1400000);
-  assert.deepEqual(Array.from(vm.runInContext('constructionQueue.map(project=>project.cost)',ctx)),[300000,300000]);
+  assert.equal(vm.runInContext("getConstructionOption('a','solar').cost",ctx),600000);
+  vm.runInContext("startConstruction('a','solar',null)",ctx);
+  assert.equal(vm.runInContext('treasury.balance',ctx),800000);
+  assert.deepEqual(Array.from(vm.runInContext('constructionQueue.map(project=>project.cost)',ctx)),[600000,600000]);
   vm.runInContext("for(let i=0;i<40;i++)advanceConstruction()",ctx);
   assert.equal(vm.runInContext("regionBuildings.get('a').solar",ctx),2);
-  assert.equal(vm.runInContext("getConstructionOption('a','solar').cost",ctx),300000);
-  assert.equal(vm.runInContext("getConstructionOption('a','farm').cost",ctx),200000);
+  assert.equal(vm.runInContext("getConstructionOption('a','solar').cost",ctx),600000);
+  assert.equal(vm.runInContext("getConstructionOption('a','farm').cost",ctx),400000);
 });
 
 test('placement charges only after a valid click and shows construction progress', () => {
@@ -487,7 +494,7 @@ test('placement charges only after a valid click and shows construction progress
   vm.runInContext('cancelConstructionPlacement()', ctx);
   assert.equal(vm.runInContext('constructionMarkers.size', ctx), 0);
   vm.runInContext("startConstruction('a','farm',null); finishConstructionPlacement({x:20,y:30})", ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 1800000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 1600000);
   assert.equal(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','farm',null)).querySelector('.construction-progress').textContent", ctx), '0%');
   vm.runInContext('for(let i=0;i<5;i++)advanceConstruction()', ctx);
   assert.equal(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','farm',null)).querySelector('.construction-progress').textContent", ctx), '33%');
@@ -499,6 +506,7 @@ test('placement charges only after a valid click and shows construction progress
 test('selling refunds 40% of each completed level price and keeps queued work', () => {
   const ctx = createGame();
   vm.runInContext(`
+    treasury.balance=4000000;
     startConstruction('a','farm',null);
     finishConstructionPlacement({x:20,y:30});
     for(let i=0;i<15;i++)advanceConstruction();
@@ -508,26 +516,26 @@ test('selling refunds 40% of each completed level price and keeps queued work', 
     openConstructionInterface('a','farm');
     constructionIncome.set(constructionMarkerKey('a','farm',null),50000);
   `, ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 800000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 1600000);
   vm.runInContext('sellConstructionLevel()', ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 960000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 1920000);
   assert.equal(vm.runInContext("regionBuildings.get('a').farm", ctx), 1);
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','farm',null))", ctx), 50000);
   vm.runInContext('sellConstructionLevel()', ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 1040000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 2080000);
   assert.equal(vm.runInContext('constructionMarkers.size', ctx), 1);
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','farm',null))", ctx), 50000);
   assert.equal(vm.runInContext("$('construction-sell').disabled", ctx), true);
   vm.runInContext('sellConstructionLevel()', ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 1040000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 2080000);
   vm.runInContext('for(let i=0;i<15;i++)advanceConstruction(); sellConstructionLevel()', ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 1280000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 2560000);
   assert.equal(vm.runInContext('constructionMarkers.size', ctx), 0);
   assert.equal(vm.runInContext('constructionPositions.size', ctx), 0);
   assert.equal(vm.runInContext('constructionIncome.size', ctx), 0);
 });
 
-test('moving stays in the original state and costs 500k only after a valid click', () => {
+test('moving uses the current corporate tax and charges only after a valid click', () => {
   const ctx = createGame();
   vm.runInContext(`
     startConstruction('a','farm',null);
@@ -535,22 +543,23 @@ test('moving stays in the original state and costs 500k only after a valid click
     beginConstructionPlacement({mode:'move',regionId:'a',buildingId:'farm',cityId:null});
     finishConstructionPlacement({x:300,y:30});
   `, ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 1800000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 1600000);
   assert.equal(vm.runInContext("constructionPositions.get(constructionMarkerKey('a','farm',null)).x", ctx), 20);
   vm.runInContext('cancelConstructionPlacement()', ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 1800000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 1600000);
   vm.runInContext(`
+    laws.corporateTax=20;
     beginConstructionPlacement({mode:'move',regionId:'a',buildingId:'farm',cityId:null});
     finishConstructionPlacement({x:60,y:70});
   `, ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 1300000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 450000);
   assert.match(vm.runInContext("constructionMarkers.get(constructionMarkerKey('a','farm',null)).attributes.transform", ctx), /^translate\(60 70\)/);
   vm.runInContext(`
     beginConstructionPlacement({mode:'move',regionId:'a',buildingId:'farm',cityId:null});
     owner.a='enemy';
     finishConstructionPlacement({x:80,y:90});
   `, ctx);
-  assert.equal(vm.runInContext('treasury.balance', ctx), 1300000);
+  assert.equal(vm.runInContext('treasury.balance', ctx), 450000);
   assert.equal(vm.runInContext("constructionPositions.get(constructionMarkerKey('a','farm',null)).x", ctx), 60);
   assert.equal(vm.runInContext('pendingConstructionPlacement', ctx), null);
 });

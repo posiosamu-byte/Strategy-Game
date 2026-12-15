@@ -9,6 +9,14 @@ const start = source.indexOf("    startButton.addEventListener('click', () => {"
 const end = source.indexOf('\n\n    selectCountry(selectedCountry);', start);
 assert.ok(start >= 0 && end > start);
 
+test('the published site root opens the menu under a repository subdirectory', () => {
+  const index = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
+  const target = index.match(/<a href="([^"]+)"/);
+  assert.ok(target);
+  assert.equal(new URL(target[1], 'https://example.test/Strategy-Game/').pathname, '/Strategy-Game/valikko.html');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'src', target[1])));
+});
+
 function createMenu(origin = 'http://localhost') {
   const context = vm.createContext({});
   vm.runInContext(`

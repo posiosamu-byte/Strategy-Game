@@ -356,16 +356,17 @@ function processSupportAI(){
     if(!airport&&!constructionQueue.some(project=>project.buildingId==='airport'&&owner[project.regionId]===enemyId)){
       const city=cities.find(item=>item.capital)||cities[0];
       const definition=CONSTRUCTION_TYPES.airport;
-      if(city&&treasury.total(enemyId)>=definition.cost&&treasury.spend(enemyId,definition.cost)){
+      const cost=getPurchaseCost(definition.cost,enemyId);
+      if(city&&treasury.total(enemyId)>=cost&&treasury.spend(enemyId,cost)){
         const key=constructionMarkerKey(city.regionId,'airport',city.id);
         if(!constructionPositions.has(key))constructionPositions.set(key,{x:city.x,y:city.y});
         constructionQueue.push({id:nextConstructionId++,regionId:city.regionId,nationId:enemyId,buildingId:'airport',
-          cityId:city.id,cost:definition.cost,remainingDays:definition.days,totalDays:definition.days});
+          cityId:city.id,cost,remainingDays:definition.days,totalDays:definition.days});
         syncConstructionMarker(city.regionId,'airport',city.id);
       }
     }
-    if(!owned.length&&!queued&&airport&&treasury.total(enemyId)>=AIR_UNITS.Fighter.money){
-      const cost=AIR_UNITS.Fighter.money;
+    if(!owned.length&&!queued&&airport){
+      const cost=getPurchaseCost(AIR_UNITS.Fighter.money,enemyId);
       if(treasury.spend(enemyId,cost)
         &&!startTroopRecruitment(airport.regionId,'Fighter',cost,'aircraft',airport.id))
         throw new Error(`Failed to queue an AI fighter for ${enemyId}.`);
@@ -374,25 +375,26 @@ function processSupportAI(){
     const queuedShip=troopRecruitmentQueue.some(project=>
       project.nationId===enemyId&&project.category==='ship');
     let port=cities.find(city=>cityBuildings.get(city.id).port>0);
-    if(!port&&!constructionQueue.some(project=>
+    const coastalCity=cities.find(city=>city.coastal);
+    if(!port&&coastalCity&&!constructionQueue.some(project=>
       project.buildingId==='port'&&owner[project.regionId]===enemyId)){
-      const coastalCity=cities.find(city=>city.coastal);
       const definition=CONSTRUCTION_TYPES.port;
-      if(coastalCity&&treasury.total(enemyId)>=definition.cost
-        &&treasury.spend(enemyId,definition.cost)){
+      const cost=getPurchaseCost(definition.cost,enemyId);
+      if(treasury.total(enemyId)>=cost
+        &&treasury.spend(enemyId,cost)){
         const key=constructionMarkerKey(coastalCity.regionId,'port',coastalCity.id);
         if(!constructionPositions.has(key)){
           constructionPositions.set(key,{x:coastalCity.x,y:coastalCity.y});
         }
         constructionQueue.push({id:nextConstructionId++,regionId:coastalCity.regionId,nationId:enemyId,
-          buildingId:'port',cityId:coastalCity.id,cost:definition.cost,
+          buildingId:'port',cityId:coastalCity.id,cost,
           remainingDays:definition.days,totalDays:definition.days});
         syncConstructionMarker(coastalCity.regionId,'port',coastalCity.id);
       }
     }
     if(!port)port=cities.find(city=>cityBuildings.get(city.id).port>0);
-    if(!ownedShips.length&&!queuedShip&&port&&treasury.total(enemyId)>=NAVAL_ASSETS.Frigate.money){
-      const cost=NAVAL_ASSETS.Frigate.money;
+    if(!ownedShips.length&&!queuedShip&&port){
+      const cost=getPurchaseCost(NAVAL_ASSETS.Frigate.money,enemyId);
       if(treasury.spend(enemyId,cost)
         &&!startTroopRecruitment(port.regionId,'Frigate',cost,'ship',port.id))
         throw new Error(`Failed to queue an AI frigate for ${enemyId}.`);

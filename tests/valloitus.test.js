@@ -888,6 +888,7 @@ test('move highlighting computes reachable regions once per render', () => {
     const getWarMoveTargets=()=>{warCalls++;return ['enemy'];};
     const renderTroopMarkers=()=>{},renderSupportMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
     const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
+    const refreshManagementPanel=()=>{};
     const activeManagementTab=null;
     ${section('function render({regionIds=ids', '// Nosta valittu maa')}
     render({regionIds:[],updateBorders:false,updateLabels:false});
@@ -937,6 +938,7 @@ test('labels follow remaining territory and region colors use the actual owner',
     const regions=new Map(ids.map(id=>[id,{style:{},classList:{toggle:()=>{}}}]));
     const renderTroopMarkers=()=>{},renderSupportMarkers=()=>{},renderShipMarkers=()=>{},renderAircraftMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
     const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
+    const refreshManagementPanel=()=>{};
     const activeManagementTab=null;
     ${section('function render({regionIds=ids', '// Nosta valittu maa')}
     render({regionIds:ids,updateBorders:false,updateLabels:false});

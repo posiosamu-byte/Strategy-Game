@@ -66,6 +66,8 @@ function createGame(){
     const getConstructionProjects=()=>[],syncConstructionMarker=()=>{},ensureEnemyDefenders=id=>troopsByRegion.get(id);
     const CONSTRUCTION_TYPES={airport:{cost:600,days:30}},treasury={balance:2000,total(){return this.balance;},
       spend(id,cost){if(this.balance<cost)return false;this.balance-=cost;return true;}};
+    let purchaseMultiplier=1;
+    const getPurchaseCost=cost=>cost*purchaseMultiplier;
     let nextConstructionId=1;
     const startTroopRecruitment=(regionId,unitId,cost,category,baseId)=>{
       troopRecruitmentQueue.push({regionId,nationId:owner[regionId],unitId,cost,category,baseId});return true;

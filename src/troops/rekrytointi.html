@@ -67,13 +67,14 @@
 
     const unitDefinitions = window.GROUND_UNITS;
     let infantryCost = unitDefinitions && unitDefinitions.infantry.money;
+    let infantryOriginal = infantryCost;
     const pendingButtons = new Set();
 
     function setRecruitmentPrice(button, unitId, cost) {
       button.textContent = 'Recruit · ';
-      if (unitId === 'infantry' && cost < unitDefinitions.infantry.money) {
+      if (unitId === 'infantry' && cost < infantryOriginal) {
         const original = document.createElement('s');
-        original.textContent = `€${window.ECONOMY.formatMoney(unitDefinitions.infantry.money)}`;
+        original.textContent = `€${window.ECONOMY.formatMoney(infantryOriginal)}`;
         original.title = 'Original price';
         button.appendChild(original);
         button.appendChild(document.createTextNode(' '));
@@ -91,12 +92,12 @@
         const portrait = document.createElement('div');
         portrait.className = 'portrait';
         const image = document.createElement('img');
-        image.src = `/troops/unit_sprite/${definition.sprite}?v=unit-sprites`;
+        image.src = `../troops/unit_sprite/${definition.sprite}?v=unit-sprites`;
         image.alt = '';
         image.onerror = () => {
           if (image.dataset.fallback !== 'infantry') {
             image.dataset.fallback = 'infantry';
-            image.src = '/troops/unit_sprite/infantry.png?v=unit-sprites';
+            image.src = '../troops/unit_sprite/infantry.png?v=unit-sprites';
           }
         };
         portrait.appendChild(image);
@@ -114,7 +115,8 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.dataset.unitId = unitId;
-        setRecruitmentPrice(button, unitId, unitId === 'infantry' ? infantryCost : definition.money);
+        button.textContent = 'Loading price…';
+        button.disabled = true;
         button.addEventListener('click', () => {
           button.disabled = true;
           pendingButtons.add(button);
@@ -127,12 +129,19 @@
       window.addEventListener('message', event => {
         if (event.source === window.parent && event.data
           && event.data.type === 'recruitment-state' && event.data.stateId === stateId) {
-          if (!Number.isFinite(event.data.cost) || event.data.cost < 0) {
+          const prices = event.data.prices;
+          if (!prices || !prices.ground || !Number.isSafeInteger(prices.infantryOriginal)
+            || Object.keys(unitDefinitions).some(id => !Number.isSafeInteger(prices.ground[id]) || prices.ground[id] < 0)) {
             console.error('Recruitment page received an invalid recruitment cost.');
             return;
           }
-          infantryCost = event.data.cost;
-          setRecruitmentPrice(units.querySelector('[data-unit-id="infantry"]'), 'infantry', infantryCost);
+          infantryCost = prices.ground.infantry;
+          infantryOriginal = prices.infantryOriginal;
+          Object.keys(unitDefinitions).forEach(id => {
+            const button = units.querySelector(`[data-unit-id="${id}"]`);
+            setRecruitmentPrice(button, id, prices.ground[id]);
+            button.disabled = pendingButtons.has(button);
+          });
           const queue=Array.isArray(event.data.recruitment)?event.data.recruitment:[];
           status.textContent=queue.length
             ?`Recruitment queue: ${queue.map(project=>`${project.name} · ${project.remainingDays}/${project.totalDays} days${project.queuePosition>1?` · Queue #${project.queuePosition}`:''}`).join(' | ')}`

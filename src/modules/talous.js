@@ -1,9 +1,19 @@
 // Talousmoduuli: miesvoima, ylläpito, verot, tuotot ja rakennusprojekti.
+function getTaxManpowerPenalty(){
+  const levels=[...TAXATION_REVENUE_PER_100K.keys()];
+  return Math.max(0,levels.indexOf(laws.taxation)-levels.indexOf(15));
+}
+function getPurchaseCost(baseCost,nationId=me){
+  const corporateTax=nationId===me?laws.corporateTax:0;
+  const level=CORPORATE_TAX_LEVELS.indexOf(corporateTax);
+  if(level<0)throw new Error(`Invalid corporate tax level "${corporateTax}".`);
+  return Math.round(baseCost*2*(100+level*5)/100);
+}
 function getControlledPopulation(){
   return Math.max(0,Math.floor(N[me].population||0));
 }
 function getManpowerCapacity(){
-  return Math.floor(getControlledPopulation()*laws.conscription/100);
+  return Math.floor(getControlledPopulation()*Math.max(0,laws.conscription-getTaxManpowerPenalty())/100);
 }
 function calculateManpowerUsed(){
   let used=0;
@@ -143,16 +153,17 @@ function recruitSupportUnit(regionId,unitId,category,baseId=null){
   if(!city&&!statePort){
     return {success:false,message:`A completed ${buildingId} is required in this state.`};
   }
-  if(treasury.total(me)<definition.money){
+  const cost=getPurchaseCost(definition.money);
+  if(treasury.total(me)<cost){
     return {success:false,message:`Not enough money for ${definition.name}.`};
   }
   if(getAvailableManpower()<definition.manpower){
     return {success:false,message:`Not enough manpower for ${definition.name}.`};
   }
-  if(!treasury.spend(me,definition.money)){
+  if(!treasury.spend(me,cost)){
     return {success:false,message:`Unable to pay for ${definition.name}.`};
   }
-  const project=startTroopRecruitment(regionId,unitId,definition.money,category,city?city.id:`region:${regionId}`);
+  const project=startTroopRecruitment(regionId,unitId,cost,category,city?city.id:`region:${regionId}`);
   if(!project)throw new Error(`Failed to queue ${definition.name} after payment.`);
   return {success:true,message:`${definition.name} queued in ${R[regionId].name} (position ${project.queuePosition}).`};
 }
@@ -251,6 +262,7 @@ function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false,inclu
   const ownedCities=[];
   const incomeParts=[];
   const sourceParts=[];
+  const corporateTax=nationId===me?laws.corporateTax:0;
   for(const regionId of regionIdsByOwner.get(nationId)){
     const cities=citiesByRegion.get(regionId);
     const baseIncome=cities.reduce((sum,city)=>sum+(city.capital?2000:1000),0);
@@ -277,6 +289,8 @@ function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false,inclu
         if(sourceShares[index])sourceParts.push({...source,amount:sourceShares[index]});
       });
     }
+    const corporateRevenue=Math.round(getRegionMonthlyIncome(regionId,0)*corporateTax/100);
+    if(includeBreakdown&&corporateRevenue)sourceParts.push({key:'corporateTax',label:'Corporate tax',amount:corporateRevenue});
     if(trackConstructionIncome){
       const parts=[{key:null,amount:baseIncome}];
       const addBuildings=(buildings,cityId)=>{
@@ -289,23 +303,24 @@ function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false,inclu
       cities.forEach(city=>addBuildings(cityBuildings.get(city.id),city.id));
       const shares=window.ECONOMY.allocate(regionIncome,parts.map(part=>part.amount));
       parts.forEach((part,index)=>incomeParts.push({key:part.key,amount:shares[index]}));
+      incomeParts.push({key:null,amount:corporateRevenue});
     }
     if(cities.length){
       const weights=cities.map(city=>(city.capital?2000:1000)
         +getBuildingIncome(cityBuildings.get(city.id)));
-      const shares=window.ECONOMY.allocate(regionIncome,weights);
+      const shares=window.ECONOMY.allocate(regionIncome+corporateRevenue,weights);
       cities.forEach((city,index)=>{
         credits.set(city.id,shares[index]);
         ownedCities.push(city);
       });
     }else{
-      credits.set(`region:${regionId}`,regionIncome);
+      credits.set(`region:${regionId}`,regionIncome+corporateRevenue);
     }
   }
   const population=ownedCities.reduce((sum,city)=>sum+city.population,0);
   const taxation=nationId===me?laws.taxation:20;
   const conscription=nationId===me?laws.conscription:3;
-  const tax=Math.floor(population/100000)*TAXATION_REVENUE_PER_100K.get(taxation);
+  const tax=Math.floor(population/100000)*11*TAXATION_REVENUE_PER_100K.get(taxation);
   if(includeBreakdown&&tax)sourceParts.push({key:'tax',label:'Taxes',amount:tax});
   if(trackConstructionIncome)incomeParts.push({key:null,amount:tax});
   if(tax){
@@ -347,15 +362,20 @@ function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false,inclu
 function postLawsState(){
   if(!lawsFrame.contentWindow)return;
   const {netIncome}=calculateMonthlyEconomy();
+  const manpowerCapacity=getManpowerCapacity();
   lawsFrame.contentWindow.postMessage({
     type:'laws-state',
     nationName:nationName(me),
     population:getControlledPopulation(),
-    manpower:getAvailableManpower(),
-    manpowerCapacity:getManpowerCapacity(),
+    manpower:Math.floor(getAvailableManpower()),
+    manpowerCapacity,
     conscription:laws.conscription,
     conscriptionPenalty:CONSCRIPTION_LEVELS.get(laws.conscription),
     taxation:laws.taxation,
+    taxManpowerPenalty:getTaxManpowerPenalty(),
+    taxManpowerLoss:Math.floor(getControlledPopulation()*laws.conscription/100)-manpowerCapacity,
+    corporateTax:laws.corporateTax,
+    corporateCostIncrease:CORPORATE_TAX_LEVELS.indexOf(laws.corporateTax)*5,
     netIncome
   },'*');
 }
@@ -380,7 +400,7 @@ function getRegionMonthlyIncome(regionId,baseIncome){
 }
 function getInfantryRecruitmentCost(regionId,baseCost=GROUND_UNITS.infantry.money){
   const discount=Math.min(0.5,regionBuildings.get(regionId).barracks*0.05);
-  return Math.round(baseCost*(1-discount));
+  return Math.round(getPurchaseCost(baseCost,owner[regionId])*(1-discount));
 }
 function getFarmGrowthBonuses(){
   return Object.fromEntries(ids.map(id=>[id,regionBuildings.get(id).farm*0.05]));
@@ -465,7 +485,7 @@ function getConstructionOption(regionId,buildingId,cityId=null){
     id:buildingId,
     name:definition.name,
     scope:buildingId==='port'&&!cityId?'state':definition.scope,
-    cost:definition.flatCost?definition.cost:definition.cost*(level+queued+1),
+    cost:getPurchaseCost(definition.flatCost?definition.cost:definition.cost*(level+queued+1),owner[regionId]),
     days:definition.days,
     effect:definition.effect,
     monthlyIncome:definition.monthlyIncome||0,

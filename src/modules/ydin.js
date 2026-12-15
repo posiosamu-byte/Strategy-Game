@@ -258,12 +258,13 @@ const frontlineAssignments=new Map();
 let frontlineEnabledEnemyId=null;
 let autoAdvanceEnabled=false;
 const CONSCRIPTION_LEVELS=new Map([
-  [1,0],[3,0],[5,5],[10,12],[20,25],[40,45]
+  [1,0],[2,0],[3,0],[5,15],[10,36],[15,57]
 ]);
 const TAXATION_REVENUE_PER_100K=new Map([
   [10,4],[15,7],[20,10],[25,14],[30,18],[40,26]
 ]);
-const laws={conscription:3,taxation:20};
+const CORPORATE_TAX_LEVELS=Object.freeze([0,...TAXATION_REVENUE_PER_100K.keys()]);
+const laws={conscription:3,taxation:20,corporateTax:0};
 // Käytetty miesvoima parannettaessa täyttyy uudelleen vain asevelvollisuuslain muuttuessa.
 let manpowerSpent=0;
 const REGEN_HEALTH_PER_DAY=0.03;

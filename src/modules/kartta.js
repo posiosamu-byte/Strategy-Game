@@ -269,8 +269,9 @@ $('construction-sell').addEventListener('click',sellConstructionLevel);
 $('construction-move').addEventListener('click',()=>{
   if(!activeConstruction)return;
   const {regionId,buildingId,cityId}=activeConstruction;
-  if(owner[regionId]!==me||treasury.total(me)<CONSTRUCTION_MOVE_COST){
-    $('construction-notice').textContent='You must control this building and have €500k to move it.';
+  const cost=getPurchaseCost(CONSTRUCTION_MOVE_COST);
+  if(owner[regionId]!==me||treasury.total(me)<cost){
+    $('construction-notice').textContent=`You must control this building and have €${window.ECONOMY.formatMoney(cost)} to move it.`;
     console.error('Cannot move construction: ownership or available money changed.');
     updateConstructionInterface();
     return;

@@ -275,6 +275,16 @@ test('AI builds an airport and queues an affordable fighter through normal recru
   assert.equal(vm.runInContext('treasury.balance',ctx),600);
 });
 
+test('AI construction and support recruitment charge adjusted purchase prices',()=>{
+  const ctx=createGame();
+  vm.runInContext("purchaseMultiplier=2; treasury.balance=5000; aircraft.splice(1,1); processSupportAI()",ctx);
+  assert.equal(vm.runInContext('constructionQueue[0].cost',ctx),1200);
+  assert.equal(vm.runInContext('treasury.balance',ctx),3800);
+  vm.runInContext("cityBuildings.get('enemy-base').airport=1; processSupportAI()",ctx);
+  assert.equal(vm.runInContext('troopRecruitmentQueue[0].cost',ctx),1600);
+  assert.equal(vm.runInContext('treasury.balance',ctx),2200);
+});
+
 test('AI fighters acquire and damage player aircraft during war',()=>{
   const ctx=createGame();
   vm.runInContext("cityBuildings.get('enemy-base').airport=1; processSupportAI(); processSupportUnits(); processSupportUnits()",ctx);

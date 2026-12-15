@@ -508,6 +508,7 @@
         type: 'recruitment-state',
         stateId: selected.id,
         cost: selected.recruitmentCost,
+        prices: selected.recruitmentPrices,
         balance:latestState.moneyBalance,
         recruitment:selected.recruitment || []
       }, '*');
@@ -633,16 +634,16 @@
       heading.textContent = 'Recruit units';
       section.appendChild(heading);
       Object.entries(window.GROUND_UNITS || {}).forEach(([unitId, definition]) => {
-        const cost = unitId === 'infantry' ? selected.recruitmentCost : definition.money;
+        const cost = selected.recruitmentPrices.ground[unitId];
         const row = document.createElement('div');
         row.className = 'recruit-option';
         const description = document.createElement('div');
         const title = document.createElement('strong');
         title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`;
-        if (unitId === 'infantry' && cost < definition.money) {
+        if (unitId === 'infantry' && cost < selected.recruitmentPrices.infantryOriginal) {
           title.textContent = `${definition.name} · `;
           const original = document.createElement('s');
-          original.textContent = `€${window.ECONOMY.formatMoney(definition.money)}`;
+          original.textContent = `€${window.ECONOMY.formatMoney(selected.recruitmentPrices.infantryOriginal)}`;
           original.title = 'Original price';
           title.append(original, document.createTextNode(` €${window.ECONOMY.formatMoney(cost)}`));
         }
@@ -682,7 +683,8 @@
           row.className = 'recruit-option';
           const description = document.createElement('div');
           const title = document.createElement('strong');
-          title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`;
+          const cost = selected.recruitmentPrices.ship[unitId];
+          title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`;
           description.appendChild(title);
           addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${new Intl.NumberFormat().format(definition.manpower)}`);
           const button = document.createElement('button');
@@ -692,7 +694,7 @@
           button.dataset.unitId = unitId;
           button.dataset.cityId = city.id;
           button.textContent = 'Recruit';
-          button.disabled = latestState.moneyBalance < definition.money || selected.availableManpower < definition.manpower;
+          button.disabled = latestState.moneyBalance < cost || selected.availableManpower < definition.manpower;
           row.append(description, button);
           navalSection.appendChild(row);
         });
@@ -713,7 +715,8 @@
           row.className = 'recruit-option';
           const description = document.createElement('div');
           const title = document.createElement('strong');
-          title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`;
+          const cost = selected.recruitmentPrices.aircraft[unitId];
+          title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`;
           description.appendChild(title);
           addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${definition.manpower}`);
           const button = document.createElement('button');
@@ -723,7 +726,7 @@
           button.dataset.unitId = unitId;
           button.dataset.cityId = city.id;
           button.textContent = 'Recruit';
-          button.disabled = latestState.moneyBalance < definition.money || selected.availableManpower < definition.manpower;
+          button.disabled = latestState.moneyBalance < cost || selected.availableManpower < definition.manpower;
           row.append(description, button);
           airSection.appendChild(row);
         });
