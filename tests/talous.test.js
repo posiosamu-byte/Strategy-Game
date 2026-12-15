@@ -195,6 +195,35 @@ test('monthly finance breakdown separates base, buildings, development, taxes an
   assert.equal(Array.from(boosted.incomeSources).reduce((sum,source)=>sum+source.amount,0),boosted.income);
 });
 
+test('monthly economy results are cached by nation and request shape until invalidated', () => {
+  const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8')
+    .replace(/\r\n/g,'\n');
+  const start=economy.indexOf('function calculateMonthlyEconomy(');
+  const end=economy.indexOf('\nfunction calculateMonthlyEconomyUncached(',start);
+  const invalidationStart=economy.indexOf('function invalidateEconomyCache(');
+  const invalidationEnd=economy.indexOf('\n}',invalidationStart)+2;
+  assert.ok(start>=0&&end>start&&invalidationStart>=0&&invalidationEnd>invalidationStart);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const monthlyEconomyCache=new Map();
+    let calculations=0;
+    function calculateMonthlyEconomyUncached(nation,track,breakdown){
+      return {calculation:++calculations,nation,track,breakdown};
+    }
+    ${economy.slice(invalidationStart,invalidationEnd)}
+    ${economy.slice(start,end)}
+  `,ctx);
+
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('player')===calculateMonthlyEconomy('player')",ctx),true);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('player',true).calculation",ctx),2);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('enemy').calculation",ctx),3);
+  vm.runInContext("invalidateEconomyCache('player')",ctx);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('player').calculation",ctx),4);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('enemy').calculation",ctx),3);
+  vm.runInContext('invalidateEconomyCache()',ctx);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('enemy').calculation",ctx),5);
+});
+
 test('city funds follow territorial ownership and spending uses the whole treasury', () => {
   const cities = [
     { id: 'a', regionId: 'r1', population: 8000000 },

@@ -246,6 +246,17 @@ function updateCityLabelSizes(){
 const owner={},initialOwner={},initialCount={};
 const regionIdsByOwner=new Map(nationIds.map(id=>[id,new Set()]));
 const troopsByRegion=new Map(ids.map(id=>[id,[]]));
+const troopRegionById=new Map();
+function registerTroopRegion(troop,regionId){
+  if(troop?.id!==undefined)troopRegionById.set(troop.id,regionId);
+}
+function unregisterTroopRegion(troop){
+  if(troop?.id!==undefined)troopRegionById.delete(troop.id);
+}
+function rebuildTroopRegionIndex(){
+  troopRegionById.clear();
+  troopsByRegion.forEach((troops,regionId)=>troops.forEach(troop=>registerTroopRegion(troop,regionId)));
+}
 let nextTroopId=1;
 let troopMoveSelection=null;
 const troopMovements=new Map();

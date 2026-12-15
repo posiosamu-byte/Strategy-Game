@@ -11,8 +11,8 @@ function scheduleViewportMarkerRender(){
   if(viewportMarkerFrame!==null)return;
   viewportMarkerFrame=requestAnimationFrame(()=>{
     viewportMarkerFrame=null;
-    renderTroopMarkers();
-    renderSupportMarkers();
+    updateTroopMarkerSizes();
+    updateSupportMarkerSizes();
     refreshConstructionMarkers();
   });
 }
@@ -217,7 +217,6 @@ function renderTroopMarkers(){
       :null;
     const markerX=frontlinePosition?.x??x;
     const markerY=frontlinePosition?.y??y;
-    if(!isMapPointInView(markerX,markerY))return;
     const sameRegionGroups=groupsByRegion.get(renderRegionId);
     const index=sameRegionGroups.indexOf(group);
     const offset=(index-(sameRegionGroups.length-1)/2)*19;
@@ -359,7 +358,6 @@ function renderSupportMarkers(){
   [...aircraft.filter(unit=>unit.ownerId===me&&unit.target).map(unit=>unit.target),
     ...ships.filter(unit=>unit.ownerId===me&&unit.route.length).map(unit=>unit.route[unit.route.length-1])]
     .forEach(point=>{
-      if(!isMapPointInView(point.x,point.y))return;
       const marker=document.createElementNS(svgNamespace,'g');
       marker.dataset.x=String(point.x);marker.dataset.y=String(point.y);
       marker.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${destinationScale})`);
@@ -395,7 +393,6 @@ function renderSupportMarkers(){
     groups.forEach(({unit})=>baseCounts.set(unit.baseCityId,(baseCounts.get(unit.baseCityId)||0)+1));
     const baseIndexes=new Map();
     groups.forEach(({unit,count,selected,health,unitIds})=>{
-      if(!isMapPointInView(unit.x,unit.y))return;
       const index=baseIndexes.get(unit.baseCityId)||0;
       baseIndexes.set(unit.baseCityId,index+1);
       const marker=document.createElementNS(svgNamespace,'g');
@@ -459,7 +456,6 @@ function renderSupportMarkers(){
       const base=supportBase(unit);
       if(!base)return;
       const maxRange=Math.max(definitions[unit.type].range,definitions[unit.type].airRange||0);
-      if(!isMapPointInView(unit.x,unit.y,maxRange)&&!isMapPointInView(base.x,base.y,maxRange))return;
       const circle=document.createElementNS(svgNamespace,'circle');
       circle.classList.add(kind==='aircraft'?'aircraft-range-circle':'ship-range-circle');
       circle.setAttribute('cx',String(base.x));circle.setAttribute('cy',String(base.y));
@@ -500,7 +496,6 @@ function renderSupportMarkers(){
         if(shownRanges.has(key))return;
         shownRanges.add(key);
         const [x,y]=R[currentRegionId].lp;
-        if(!isMapPointInView(x,y,range))return;
         const circle=document.createElementNS(svgNamespace,'circle');
         circle.classList.add('anti-air-range');
         circle.setAttribute('cx',String(x));circle.setAttribute('cy',String(y));
@@ -769,9 +764,11 @@ function sellConstructionLevel(){
   if(!purchases.length)constructionPurchases.delete(key);
   const buildings=cityId?cityBuildings.get(cityId):regionBuildings.get(regionId);
   buildings[buildingId]-=1;
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   if(!buildings[buildingId])supportBuildingDamage.delete(key);
   if(!buildings[buildingId]&&(buildingId==='airport'||buildingId==='port')){
     releaseSupportFacility(buildingId==='airport'?'aircraft':'ship',cityId||`region:${regionId}`,me);
+    if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   }
   if(!buildings[buildingId]&&!getConstructionProjects(regionId,buildingId,cityId).length){
     constructionPositions.delete(key);
@@ -854,6 +851,7 @@ function closeConstructionInterface(){
 
 function postTroopInterfaceState(){
   if(!activeTroopRegion)return;
+  if(!troopInterfaceFrame.contentWindow)return;
   const troops=troopsByRegion.get(activeTroopRegion);
   if(!troops)return;
   const selected=getSelectedPlayerTroops();
@@ -863,7 +861,7 @@ function postTroopInterfaceState(){
     :borderingNationIds[0]||[...activeWars.keys()][0]||null;
   const frontlineReady=frontlineEnabledEnemyId===frontlineTargetId
     &&[...frontlineAssignments.values()].includes(frontlineTargetId);
-  troopInterfaceFrame.contentWindow.postMessage({
+  const payload={
     type:'troop-interface-state',
     regionId:activeTroopRegion,
     name:R[activeTroopRegion].name,
@@ -886,7 +884,9 @@ function postTroopInterfaceState(){
     frontlineTargetId,
     frontlineTargetName:frontlineTargetId?nationName(frontlineTargetId):null,
     frontlineReady
-  },'*');
+  };
+  if(typeof postFrameState==='function')postFrameState(troopInterfaceFrame,payload);
+  else troopInterfaceFrame.contentWindow.postMessage(payload,'*');
 }
 
 function openTroopInterface(regionId){

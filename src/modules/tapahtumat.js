@@ -20,6 +20,26 @@ let managementRecruitmentRenderKey=null;
 let managementConstructionRenderKey=null;
 let currentFinanceLoan=null;
 let currentFinanceCityId=null;
+const iframeStateCache=new WeakMap();
+
+function isIframeVisible(frame){
+  for(let element=frame;element;element=element.parentElement){
+    if(element.hidden)return false;
+  }
+  if(typeof frame.getClientRects!=='function')return true;
+  return frame.getClientRects().length>0;
+}
+
+function postFrameState(frame,payload,targetOrigin='*'){
+  if(!frame.contentWindow)return;
+  const documentRef=frame.contentDocument;
+  const serialized=JSON.stringify(payload);
+  const previous=iframeStateCache.get(frame);
+  const changed=!previous||previous.documentRef!==documentRef||previous.serialized!==serialized;
+  if(!changed&&!isIframeVisible(frame))return;
+  frame.contentWindow.postMessage(payload,targetOrigin);
+  iframeStateCache.set(frame,{documentRef,serialized});
+}
 
 function getSelectedPlayerTroops(){
   const selected=[];
@@ -51,6 +71,7 @@ function selectAllPlayerTroops(){
   troopsByRegion.forEach((troops,regionId)=>{
     if(owner[regionId]===me)troops.forEach(troop=>selectedTroopIds.add(troop.id));
   });
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
 }
 
 function getSelectedSupportUnits(){
@@ -65,6 +86,8 @@ function clearSelectedUnits(){
   selectedAircraftIds.clear();
   selectedShipIds.clear();
   supportOrdersActive=false;
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
 }
 
 function toggleSupportSelection(kind,baseId,type,ids=null){
@@ -82,6 +105,7 @@ function toggleSupportSelection(kind,baseId,type,ids=null){
   }
   const deselect=group.every(unit=>selectedIds.has(unit.id));
   group.forEach(unit=>deselect?selectedIds.delete(unit.id):selectedIds.add(unit.id));
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   supportOrdersActive=getSelectedSupportUnits().length>0;
   if(supportOrdersActive)showBattleMessage(null,'Click a destination or enemy target. Press Esc to cancel orders.');
   render({regionIds:[],updateBorders:false,updateLabels:false});
@@ -116,11 +140,14 @@ function assignPlayerFrontline(enemyId,entries){
     if(index>=0)troops.splice(index,1);
   });
   entries.forEach(({troop},index)=>{
-    troopsByRegion.get(borderRegions[index%borderRegions.length]).push(troop);
+    const regionId=borderRegions[index%borderRegions.length];
+    troopsByRegion.get(regionId).push(troop);
+    if(typeof registerTroopRegion==='function')registerTroopRegion(troop,regionId);
     frontlineAssignments.set(troop.id,enemyId);
   });
   frontlineEnabledEnemyId=enemyId;
   autoAdvanceEnabled=false;
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
   return true;
 }
 
@@ -643,6 +670,7 @@ managementPanelContent.addEventListener('click',event=>{
       return;
     }
     selectedTroopIds.has(troopId)?selectedTroopIds.delete(troopId):selectedTroopIds.add(troopId);
+    if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='management-select-support'){
     const category=button.dataset.category;
@@ -654,6 +682,7 @@ managementPanelContent.addEventListener('click',event=>{
       return;
     }
     selectedIds.has(unit.id)?selectedIds.delete(unit.id):selectedIds.add(unit.id);
+    if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
     supportOrdersActive=getSelectedSupportUnits().length>0;
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='management-support-base'||action==='management-support-cargo'){
@@ -678,6 +707,7 @@ managementPanelContent.addEventListener('click',event=>{
     selectAllPlayerTroops();
     aircraft.filter(unit=>unit.ownerId===me).forEach(unit=>selectedAircraftIds.add(unit.id));
     ships.filter(unit=>unit.ownerId===me).forEach(unit=>selectedShipIds.add(unit.id));
+    if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
     supportOrdersActive=getSelectedSupportUnits().length>0;
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='management-clear-selected-units'){
@@ -697,6 +727,7 @@ managementPanelContent.addEventListener('click',event=>{
     const first=[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).find(Boolean);
     if(!first)return;
     troopMoveSelection={unitId:first.troop.id,fromRegionId:first.regionId,selectedIds:[...selectedTroopIds]};
+    if(typeof markMoveTargetsDirty==='function')markMoveTargetsDirty();
     closeManagementPanel();
     select(first.regionId);
   }else if(action==='management-merge-selected-units'){
@@ -717,12 +748,16 @@ managementPanelContent.addEventListener('click',event=>{
       primary.troop.count=entries.reduce((sum,entry)=>sum+getTroopCount(entry.troop),0);
       primary.troop.health=entries.reduce((sum,entry)=>sum+getTroopHealth(entry.troop),0);
       primary.troop.maxHealth=definition.maxHealth*primary.troop.count;
+      if(typeof registerTroopRegion==='function')registerTroopRegion(primary.troop,primary.regionId);
       entries.slice(1).forEach(entry=>{
         const index=entry.troops.indexOf(entry.troop);
         if(index>=0)entry.troops.splice(index,1);
+        if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(entry.troop);
         selectedTroopIds.delete(entry.troop.id);
       });
     });
+    if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
+    if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }
 });
@@ -886,7 +921,7 @@ window.addEventListener('message',event=>{
 });
 
 function updateNationFlag(){
-  nationGui.contentWindow.postMessage({
+  const payload={
     type:'controlled-nation',
     flagTag:me==='ru'&&sovietUnionFormed?SOVIET_UNION.flagTag
       :me==='de'&&germanReichFormed?GERMAN_REICH.flagTag
@@ -894,7 +929,9 @@ function updateNationFlag(){
       :me===yugoslaviaPlayerId&&yugoslaviaFormed?YUGOSLAVIA.flagTag
       :me===nordicUnionPlayerId&&nordicUnionFormed?NORDIC.flagTag:N[me].flagTag||me,
     name:nationName(me)
-  },'*');
+  };
+  if(typeof postFrameState==='function')postFrameState(nationGui,payload);
+  else nationGui.contentWindow.postMessage(payload,'*');
   postTimeState();
 }
 nationGui.addEventListener('load',updateNationFlag);
@@ -912,7 +949,7 @@ function postTimeState(){
     ||!Number.isSafeInteger(availableManpower)||availableManpower<0){
     throw new Error(`Population, treasury or manpower data is unavailable for controlled nation "${me}".`);
   }
-  timeGui.contentWindow.postMessage({
+  const payload={
     type:'time-state',
     ...GameTime.state,
     money:moneyBalance,
@@ -920,7 +957,9 @@ function postTimeState(){
     population:nation.population,
     populationChangePercent:nation.populationChangePercent,
     availableManpower
-  },'*');
+  };
+  if(typeof postFrameState==='function')postFrameState(timeGui,payload);
+  else timeGui.contentWindow.postMessage(payload,'*');
   if(!economyOverlay.hidden)renderEconomyDetails(economy);
 }
 timeGui.addEventListener('load',postTimeState);
@@ -965,6 +1004,7 @@ window.addEventListener('message',event=>{
     console.error(`Laws screen requested unknown category "${event.data.category}".`);
     return;
   }
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   postLawsState();
   postTimeState();
   updateConstructionInterface();
@@ -981,6 +1021,7 @@ if(typeof advanceTroopRecruitment==='function'&&advanceTroopRecruitment())render
     window.POPULATION_DATA.updateDaily(date,owner,getFarmGrowthBonuses(),getHospitalDeathReductions());
   }
   if(isMonthlyIncomeDay){
+    if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
     accrueBankLoanInterest();
     nationIds.forEach(nationId=>{
       const {credits,upkeep,constructionCredits}=calculateMonthlyEconomy(nationId,true);
@@ -1005,7 +1046,7 @@ GameTime.onDay(processWorldDiplomacy);
 GameTime.onDay(processRandomEvents);
 setInterval(()=>{
   const menuOpen=!$('game-menu').hidden;
-  if(GameTime.tick(menuOpen))postTimeState();
+  if(GameTime.tick(menuOpen||document.hidden))postTimeState();
   if(!menuOpen)updateSupportMissilePositions();
 },100);
 
@@ -1160,7 +1201,7 @@ function postControlState(){
     construction:getConstructionData(sel),
     recruitment:getRegionRecruitmentQueue(sel)
   }:null;
-  controlPanel.contentWindow.postMessage({
+  const payload={
     type:'control-state',
     playerId:me,
     playerName:nationName(me),
@@ -1203,7 +1244,9 @@ function postControlState(){
       complete:justification.complete
     })),
     selected
-  },'*');
+  };
+  if(typeof postFrameState==='function')postFrameState(controlPanel,payload);
+  else controlPanel.contentWindow.postMessage(payload,'*');
 }
 controlPanel.addEventListener('load',postControlState);
 window.addEventListener('message',event=>{
@@ -1237,6 +1280,9 @@ window.addEventListener('message',event=>{
       divided.maxHealth=definition.maxHealth;
       if(troop.missileCooldown>0)divided.missileCooldown=troop.missileCooldown;
       troops.push(divided);
+      if(typeof registerTroopRegion==='function')registerTroopRegion(divided,regionId);
+      if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
+      if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
       render({regionIds:[],updateBorders:false,updateLabels:false});
       return;
     }
@@ -1257,6 +1303,7 @@ window.addEventListener('message',event=>{
         return;
       }
       selectedTroopIds.has(unitId)?selectedTroopIds.delete(unitId):selectedTroopIds.add(unitId);
+      if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
       render({regionIds:[],updateBorders:false,updateLabels:false});
       return;
     }
@@ -1299,6 +1346,9 @@ window.addEventListener('message',event=>{
     }
     if(action==='disband-unit'){
       troops.splice(troops.indexOf(troop),1);
+      if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(troop);
+      if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
+      if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
       if(!troops.length)closeTroopInterface();
       render({regionIds:[],updateBorders:false,updateLabels:false});
     }else if(action==='cancel-troop-movement'){
@@ -1323,8 +1373,13 @@ window.addEventListener('message',event=>{
       preserveMergedMissileCooldown(troop,sameType);
       const mergedUnits=new Set(sameType.filter(unit=>unit!==troop));
       for(let index=troops.length-1;index>=0;index--){
-        if(mergedUnits.has(troops[index]))troops.splice(index,1);
+        if(mergedUnits.has(troops[index])){
+          if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(troops[index]);
+          troops.splice(index,1);
+        }
       }
+      if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
+      if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
       render({regionIds:[],updateBorders:false,updateLabels:false});
     }else if(action==='begin-troop-move'){
       if(troop.movement){
@@ -1391,11 +1446,13 @@ window.addEventListener('message',event=>{
       entries.slice(1).forEach(entry=>{
         const index=entry.troops.indexOf(entry.troop);
         if(index>=0)entry.troops.splice(index,1);
+        if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(entry.troop);
         selectedTroopIds.delete(entry.troop.id);
       });
       merged++;
     });
     if(!merged)console.error('No selected matching troops could be merged.');
+    if(merged&&typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='move-selected-units'){
     if(selectedTroopIds.size===0){

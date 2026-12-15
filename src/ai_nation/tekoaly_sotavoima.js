@@ -31,6 +31,7 @@
         const base=Math.floor(count/parts);
         let remainder=count-base*parts;
         troops.splice(index,1);
+        if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(troop);
         for(let part=0;part<parts;part++){
           const destinationId=destinations[destinationIndex%destinations.length];
           destinationIndex++;
@@ -40,6 +41,7 @@
           const split=createTroop(troop.type,splitCount);
           split.health=Math.max(0,healthPerUnit*splitCount);
           split.maxHealth=GROUND_UNITS[troop.type].maxHealth*splitCount;
+          if(typeof registerTroopRegion==='function')registerTroopRegion(split,destinationId);
           troopsToMove.push({destinationId,troop:split});
         }
       }
@@ -47,6 +49,8 @@
         troopsByRegion.get(destinationId).push(troop);
       });
     });
+    if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+    if(typeof invalidateEconomyCache==='function')invalidateEconomyCache(nationId);
   }
 
   function findNearestBorder(nationId,attackerId,sourceId){
@@ -192,6 +196,7 @@
         let remainder=count-base*parts;
         const healthPerUnit=getTroopHealth(troop)/count;
         troopsByRegion.get(regionId).splice(troopsByRegion.get(regionId).indexOf(troop),1);
+        if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(troop);
         for(let part=0;part<parts;part++){
           const splitCount=base+(remainder>0?1:0);
           remainder=Math.max(0,remainder-1);
@@ -218,10 +223,13 @@
           split.movement=movement;
           troopMovements.set(split.id,movement);
           troopsByRegion.get(regionId).push(split);
+          if(typeof registerTroopRegion==='function')registerTroopRegion(split,regionId);
           started++;
         }
       });
     });
+    if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+    if(typeof invalidateEconomyCache==='function')invalidateEconomyCache(nationId);
     return started>0;
   }
 

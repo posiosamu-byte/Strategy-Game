@@ -116,6 +116,7 @@ function notifyRandomEvent(){
 }
 function resetRandomEvents(){
   randomEventState={version:2,daysUntil:randomEventDelay(),pending:null,active:[],lastEvent:null};
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   hideEventNotification();
   eventOverlay.hidden=true;
   renderRandomEvents();
@@ -162,6 +163,7 @@ function restoreRandomEvents(state){
   if(state===undefined){resetRandomEvents();return;}
   validateRandomEvents(state);
   randomEventState=JSON.parse(JSON.stringify(state));
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   if(state.version===undefined){
     randomEventState.version=2;
     randomEventState.active.forEach(active=>{active.legacy=true;});
@@ -194,6 +196,7 @@ function processRandomEvents(){
   randomEventState.active.forEach(effect=>effect.daysLeft--);
   randomEventState.active=randomEventState.active.filter(effect=>effect.daysLeft>0);
   if(randomEventState.active.length!==previousEffects){
+    if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
     postControlState();
     postLawsState();
     refreshManagementPanel();
@@ -223,6 +226,7 @@ function chooseRandomEvent(index){
   }
   const event=randomEventById.get(pending.id),option=event.options[index];
   randomEventState.active.push({id:event.id,option:index,daysLeft:option.days});
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   finishRandomEvent(event.id);
 }
 function skipRandomEvent(){

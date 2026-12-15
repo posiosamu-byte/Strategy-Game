@@ -110,6 +110,8 @@ function removeAircraft(plane){
   aircraft.splice(index,1);
   selectedAircraftIds.delete(plane.id);
   if(!selectedAircraftIds.size&&!selectedShipIds.size)supportOrdersActive=false;
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache(plane.ownerId);
 }
 
 // Nearest usable airport for an emergency return. Prefers the home base when fuel allows it.
@@ -311,6 +313,7 @@ function orderSupportAttack(plane,attack){
   plane.attack=order;
   plane.target=approach;
   plane.returnCityId=null;
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   return {success:true,message:approach
     ?`${definition.name} is closing in on the target.`
     :`${definition.name} is firing missiles at the target.`};
@@ -330,6 +333,7 @@ function orderSupportShipAttack(ship,attack){
   }
   ship.shipAttack=order;ship.chaseDays=4;
   ship.route=route;ship.returningPortId=null;ship.attackRegionId=null;ship.attackOwnerId=null;ship.landingRegionId=null;
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   return {success:true,message:route.length
     ?`${definition.name} is moving to engage the enemy ship.`
     :`${definition.name} is engaging the enemy ship.`};
@@ -351,6 +355,7 @@ function orderSupportBombardment(ship,regionId){
     if(!route)continue;
     ship.route=route;ship.returningPortId=null;ship.landingRegionId=null;ship.shipAttack=null;
     ship.attackRegionId=regionId;ship.attackOwnerId=owner[regionId];
+    if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
     return {success:true,message:`${NAVAL_ASSETS[ship.type].name} is moving to bombard ${R[regionId].name}.`};
   }
   return {success:false,message:'No coastal water route within the ship base range was found.'};
@@ -361,6 +366,7 @@ function orderSupportMove(unit,kind,point){
     if(unit.grounded)return {success:false,message:'Deploy the aircraft before moving.'};
     if(!supportInRange(unit,point,AIR_UNITS))return {success:false,message:'Destination is outside aircraft base range.'};
     unit.target={x:point.x,y:point.y};unit.attack=null;unit.returnCityId=null;
+    if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
     return {success:true,message:`${AIR_UNITS[unit.type].name} is flying.`};
   }
   if(unit.dockedPortId)return {success:false,message:'Deploy the ship before moving.'};
@@ -368,6 +374,7 @@ function orderSupportMove(unit,kind,point){
   const route=supportShipRoute(unit,point);
   if(!route)return {success:false,message:'No navigable water route within ship range was found.'};
   unit.route=route;unit.returningPortId=null;unit.attackRegionId=null;unit.attackOwnerId=null;unit.landingRegionId=null;unit.shipAttack=null;
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   return {success:true,message:`${NAVAL_ASSETS[unit.type].name} is moving.`};
 }
 
@@ -385,6 +392,7 @@ function orderSupportLanding(ship,regionId){
     if(!route)continue;
     ship.route=route;ship.returningPortId=null;ship.attackRegionId=null;ship.attackOwnerId=null;ship.shipAttack=null;
     ship.landingRegionId=regionId;
+    if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
     return {success:true,message:`Transport ship is sailing to land troops in ${R[regionId].name}.`};
   }
   return {success:false,message:'No coastal water route within the ship base range was found.'};
@@ -445,6 +453,7 @@ function manageSupportBase(unit,kind,baseId,action){
       if(unit.dockedPortId!==baseId)return {success:false,message:'Ship is not docked here.'};
       unit.dockedPortId=null;
     }
+    if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
     return {success:true,message:'Unit deployed.'};
   }
   if(action!=='recall')return {success:false,message:'Unknown base action.'};
@@ -460,6 +469,7 @@ function manageSupportBase(unit,kind,baseId,action){
     if(!route)return {success:false,message:'No navigable water route within ship range was found.'};
     unit.route=route;unit.returningPortId=baseId;unit.attackRegionId=null;unit.attackOwnerId=null;unit.landingRegionId=null;unit.shipAttack=null;
   }
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   return {success:true,message:`${kind==='aircraft'?'Aircraft':'Ship'} returning to base.`};
 }
 
@@ -509,10 +519,14 @@ function loadSupportCargo(unit,troopId,amount,kind='aircraft'){
     troop.count-=amount;troop.health-=loaded.health;troop.maxHealth-=loaded.maxHealth;
   }else{
     located.troops.splice(located.troops.indexOf(troop),1);
+    if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(troop);
     selectedTroopIds.delete(troop.id);frontlineAssignments.delete(troop.id);
   }
   if(!unit.cargo)unit.cargo=[];
   unit.cargo.push(loaded);
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   return {success:true,message:`Loaded ${amount} unit(s).`};
 }
 
@@ -522,14 +536,22 @@ function deploySupportCargo(unit,regionId,airborne){
   const base=supportBase(unit);
   if(owner[regionId]===unit.ownerId){
     troopsByRegion.get(regionId).push(...unit.cargo);
+    unit.cargo.forEach(troop=>{
+      if(typeof registerTroopRegion==='function')registerTroopRegion(troop,regionId);
+    });
   }else{
     const sourceId=base&&owner[base.regionId]===unit.ownerId?base.regionId:
       [...regionIdsByOwner.get(unit.ownerId)||[]][0];
     if(!sourceId)return {success:false,message:'No controlled state is available for the landing force.'};
     const defenders=ensureEnemyDefenders(regionId);
-    if(!defenders.length)defenders.push(createTroop('infantry'));
+    if(!defenders.length){
+      const defender=createTroop('infantry');
+      defenders.push(defender);
+      if(typeof registerTroopRegion==='function')registerTroopRegion(defender,regionId);
+    }
     unit.cargo.forEach(troop=>{
       troopsByRegion.get(sourceId).push(troop);
+      if(typeof registerTroopRegion==='function')registerTroopRegion(troop,sourceId);
       const movement={fromRegionId:sourceId,destinationId:regionId,path:[sourceId,regionId],hopDays:[1],
         totalDays:1,elapsedDays:1,remainingDays:0,currentRegionId:sourceId,
         currentRegionName:R[sourceId].name,destinationRegionName:R[regionId].name,
@@ -538,6 +560,9 @@ function deploySupportCargo(unit,regionId,airborne){
     });
   }
   unit.cargo=[];
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   return {success:true,message:'Troops deployed.'};
 }
 
@@ -718,9 +743,12 @@ function damageSupportTroops(units,damage,nationId){
     selectedTroopIds.delete(troop.id);frontlineAssignments.delete(troop.id);
   });
   new Set(units.map(item=>item.troops)).forEach(removeDestroyedTroops);
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache(nationId);
 }
 
 function damageSupportBuilding(target,attack,damage){
+  const initialLevel=target.buildings[attack.buildingId];
   let accumulated=(supportBuildingDamage.get(target.key)||0)+damage;
   while(accumulated>=2000&&target.buildings[attack.buildingId]>0){
     accumulated-=2000;
@@ -747,6 +775,12 @@ function damageSupportBuilding(target,attack,damage){
       constructionPositions.delete(target.key);constructionIncome.delete(target.key);
     }
   }
+  if(target.buildings[attack.buildingId]!==initialLevel&&typeof invalidateEconomyCache==='function'){
+    invalidateEconomyCache();
+  }
+  if(!target.buildings[attack.buildingId]
+    &&(attack.buildingId==='airport'||attack.buildingId==='port')
+    &&typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   syncConstructionMarker(attack.regionId,attack.buildingId,attack.cityId);
 }
 
@@ -785,6 +819,8 @@ function processSupportMissiles(){
           const list=attack.kind==='aircraft'?aircraft:ships;
           list.splice(list.indexOf(target.unit),1);
           (attack.kind==='aircraft'?selectedAircraftIds:selectedShipIds).delete(target.unit.id);
+          if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
+          if(typeof invalidateEconomyCache==='function')invalidateEconomyCache(target.unit.ownerId);
           if(!selectedAircraftIds.size&&!selectedShipIds.size)supportOrdersActive=false;
         }
       }
@@ -1043,5 +1079,8 @@ function processSupportUnits(){
   }
   if(processAntiAirFire())changed=true;
   if(processCoastalDefence())changed=true;
-  if(changed)render({regionIds:[],updateBorders:false,updateLabels:false});
+  if(changed){
+    if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }
 }

@@ -52,6 +52,91 @@ test('default view fills wide and tall viewports while keeping every edge reacha
   assert.equal(vm.runInContext('vb.x=5000; apply(); vb.x + vb.w', ctx), 2600);
 });
 
+test('render requests coalesce into one animation frame with combined updates', () => {
+  const game=fs.readFileSync(path.join(__dirname,'..','src','modules','peli.js'),'utf8');
+  const start=game.indexOf('function render(options={}){');
+  const end=game.indexOf('\n// Nosta valittu maa',start);
+  assert.ok(start>=0&&end>start);
+  const callbacks=[],ctx=vm.createContext({requestAnimationFrame:callback=>callbacks.push(callback)});
+  vm.runInContext(`
+    const ids=['a','b'],rendered=[],dirty=[];
+    let renderScheduled=false,renderAllRegions=false,renderBorders=false,renderLabels=false;
+    const renderedRegionIds=new Set();
+    const markMoveTargetsDirty=()=>dirty.push('move');
+    const markTroopMarkersDirty=()=>dirty.push('troops');
+    const markSupportMarkersDirty=()=>dirty.push('support');
+    const renderFrame=options=>rendered.push(options);
+    ${game.slice(start,end)}
+  `,ctx);
+
+  vm.runInContext("render({regionIds:['a'],updateBorders:false,updateLabels:false}); render({regionIds:['b'],updateBorders:true,updateLabels:false})",ctx);
+  assert.equal(callbacks.length,1);
+  assert.equal(vm.runInContext('rendered.length',ctx),0);
+  callbacks.shift()();
+  assert.deepEqual(Array.from(vm.runInContext('rendered[0].regionIds',ctx)),['a','b']);
+  assert.equal(vm.runInContext('rendered[0].updateBorders',ctx),true);
+  assert.equal(vm.runInContext('rendered[0].updateLabels',ctx),false);
+  assert.equal(vm.runInContext("dirty.join(',')",ctx),'move');
+});
+
+test('troop and support marker layers rebuild only when marked dirty',()=>{
+  const game=fs.readFileSync(path.join(__dirname,'..','src','modules','peli.js'),'utf8');
+  const start=game.indexOf('function renderFrame({regionIds,updateBorders,updateLabels})');
+  const end=game.indexOf('\nfunction render(options={})',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const ids=[],regions=new Map(),owner={},sel=null,me='player';
+    let troopMarkersDirty=false,supportMarkersDirty=false,moveTargetsDirty=false;
+    let lastMoveSelectionSignature='';
+    const troopMoveSelection=null;
+    let troopRenders=0,supportRenders=0;
+    const renderTroopMarkers=()=>troopRenders++,renderSupportMarkers=()=>supportRenders++;
+    const postLawsState=()=>{},postEconomyState=()=>{},updateWarWidget=()=>{};
+    const postControlState=()=>{},postTroopInterfaceState=()=>{},refreshManagementPanel=()=>{};
+    const getOwnedMoveTargets=()=>[],getWarMoveTargets=()=>[];
+    ${game.slice(start,end)}
+    renderFrame({regionIds:[],updateBorders:false,updateLabels:false});
+  `,ctx);
+  assert.equal(vm.runInContext('troopRenders+supportRenders',ctx),0);
+  vm.runInContext('troopMarkersDirty=true; supportMarkersDirty=true; renderFrame({regionIds:[],updateBorders:false,updateLabels:false})',ctx);
+  assert.equal(vm.runInContext('troopRenders',ctx),1);
+  assert.equal(vm.runInContext('supportRenders',ctx),1);
+});
+
+test('hidden iframes receive only changed state while visible frames stay current',()=>{
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
+  const start=events.indexOf('const iframeStateCache=new WeakMap();');
+  const end=events.indexOf('\nfunction getSelectedPlayerTroops()',start);
+  assert.ok(start>=0&&end>start);
+  const hiddenPosts=[];
+  const hiddenFrame={
+    contentWindow:{postMessage:payload=>hiddenPosts.push(payload)},
+    contentDocument:{},
+    getClientRects:()=>[]
+  };
+  const hiddenContext=vm.createContext({frame:hiddenFrame});
+  vm.runInContext(`
+    const iframeStateCache=new WeakMap();
+    ${events.slice(start+events.slice(start).indexOf('\n')+1,end)}
+    postFrameState(frame,{value:1}); postFrameState(frame,{value:1}); postFrameState(frame,{value:2});
+  `,hiddenContext);
+  assert.equal(hiddenPosts.length,2);
+  const visiblePosts=[];
+  const visibleFrame={
+    contentWindow:{postMessage:payload=>visiblePosts.push(payload)},
+    contentDocument:{},
+    getClientRects:()=>[{}]
+  };
+  const visibleContext=vm.createContext({frame:visibleFrame});
+  vm.runInContext(`
+    const iframeStateCache=new WeakMap();
+    ${events.slice(start+events.slice(start).indexOf('\n')+1,end)}
+    postFrameState(frame,{value:1}); postFrameState(frame,{value:1});
+  `,visibleContext);
+  assert.equal(visiblePosts.length,2);
+});
+
 test('coastline outlines are built under the land without changing region paths', () => {
   const html=fs.readFileSync(path.join(__dirname,'..','src','map','kartta.html'),'utf8');
   const coastIndex=html.indexOf('<g id="coast">'),landIndex=html.indexOf('<g id="land">');

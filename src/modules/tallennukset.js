@@ -212,10 +212,14 @@ function restoreGameSave(saved){
   manpowerSpent=data.manpowerSpent;
 
   troopsByRegion.forEach(troops=>troops.length=0);
+  if(typeof troopRegionById!=='undefined')troopRegionById.clear();
   troopMovements.clear();
   data.troops.forEach(([id,troops])=>{
     troopsByRegion.get(id).push(...troops);
-    troops.forEach(troop=>{if(troop.movement)troopMovements.set(troop.id,troop.movement);});
+    troops.forEach(troop=>{
+      if(typeof registerTroopRegion==='function')registerTroopRegion(troop,id);
+      if(troop.movement)troopMovements.set(troop.id,troop.movement);
+    });
   });
   aircraft.splice(0,aircraft.length,...data.aircraft);
   ships.splice(0,ships.length,...data.ships);
@@ -223,6 +227,9 @@ function restoreGameSave(saved){
   constructionQueue.splice(0,constructionQueue.length,...data.constructionQueue);
   data.regionBuildings.forEach(([id,buildings])=>Object.assign(regionBuildings.get(id),buildings));
   data.cityBuildings.forEach(([id,buildings])=>Object.assign(cityBuildings.get(id),buildings));
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   if(data.loans===undefined){
     CITIES.filter(city=>city.capital).forEach(city=>{
       const buildings=cityBuildings.get(city.id);
