@@ -10,6 +10,8 @@
   --ui-gold: #d7bc7c;
   --ui-panel-fill: repeating-linear-gradient(135deg, rgba(222, 201, 143, .025) 0 1px, transparent 1px 8px),
     linear-gradient(155deg, #353d2b, #121913);
+  --ui-section-fill: linear-gradient(145deg, #303b2b, #18221b);
+  --ui-section-inset: inset 0 0 0 2px #131c15, 0 2px 4px #0007;
   --ui-button-fill: linear-gradient(#e0cea0, #b69d63 48%, #927b48 51%, #bba56e);
   --ui-inset: inset 0 0 0 3px #1b241c, inset 0 0 0 4px #8e80554d, 0 12px 30px #0009;
 }
@@ -31,7 +33,8 @@
 }
 
 .game-map :is(#peace-dialog, #construction-interface-card, #laws-card,
-  #troop-interface-card, #management-panel-card, #game-menu-card) {
+  #troop-interface-card, #management-panel-card, #economy-card,
+  #game-menu-card, #save-manager-card) {
   border: 1px solid var(--ui-border);
   border-radius: 5px;
   background: var(--ui-panel-fill);
@@ -47,7 +50,7 @@
 }
 
 .game-map :is(#construction-title, #management-panel-title, #peace-war-name,
-  .management-construction-section h3) {
+  #economy-title, #economy-card h3, .management-construction-section h3) {
   font-family: Georgia, "Times New Roman", serif;
   color: #eee3c5;
 }
@@ -57,7 +60,7 @@
   #construction-placement-cancel, #laws-close, #troop-interface-close,
   #management-panel-close, #peace-options button, .ship-management-row button,
   .aircraft-management-row button, .management-panel-card button,
-  .management-panel-actions button, .game-menu-actions button) {
+  .management-panel-actions button, #economy-overlay button, .game-menu-actions button) {
   border: 1px solid #ead8a8;
   border-radius: 3px;
   background: var(--ui-button-fill);
@@ -72,11 +75,28 @@
   color: #fff;
 }
 
-.game-map :is(.management-panel-card, #peace-progress-grid div) {
+.game-map :is(.management-panel-card, #peace-progress-grid div,
+  .economy-summary article, .economy-loan-summary p, .economy-loan-controls article) {
   border: 1px solid #746a4d;
   border-radius: 3px;
-  background: #202b22;
+  background: var(--ui-section-fill);
+  box-shadow: var(--ui-section-inset);
 }
+.game-map :is(.economy-summary span, .economy-loan-summary p, .economy-loan-controls label) {
+  color: #d7bc7c;
+  font: 700 10px/1.3 Georgia, "Times New Roman", serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.game-map .economy-loan-summary strong { text-transform: none; }
+.game-map .economy-amount-stepper input {
+  border: 1px solid #746a4d;
+  border-radius: 3px;
+  background: #18221b;
+  color: var(--ui-text);
+}
+.game-map :is(#laws-card, #troop-interface-card, #save-manager-card) { padding: 4px; }
+.game-map :is(#laws-frame, #troop-interface-frame) { background: transparent; }
 .game-map #management-panel .management-panel-card.selected {
   border-color: #e5cc91;
   background: #4a5038;
@@ -204,7 +224,7 @@
   background: var(--ui-panel);
 }
 
-.game-dialog { color-scheme: dark; color: var(--ui-text); background: var(--ui-background); }
+.game-dialog { color-scheme: dark; color: var(--ui-text); background: var(--ui-panel-fill); }
 .game-units, .game-decisions { color-scheme: dark; color: var(--ui-text); background: transparent; }
 .game-dialog :is(h1, h2), .game-units :is(h1, h2), .game-decisions h2 {
   font-family: Georgia, "Times New Roman", serif;
@@ -214,8 +234,9 @@
 .game-decisions :is(.eyebrow, .mute) { color: var(--ui-muted); }
 .game-dialog .stats div, .game-units .unit {
   border: 1px solid #746a4d;
-  border-radius: 4px;
-  background: #202b22;
+  border-radius: 3px;
+  background: var(--ui-section-fill);
+  box-shadow: var(--ui-section-inset);
 }
 .game-units .unit.selected { border-color: #e5cc91; background: #4a5038; }
 .game-units .portrait { background: #e4dcc6; }
@@ -246,8 +267,49 @@
 }
 .game-decisions li.complete { color: #9cdb9f; }
 
+.game-saves {
+  --line: var(--ui-border);
+  --text: var(--ui-text);
+  --muted: var(--ui-muted);
+  --copper: var(--ui-gold);
+}
+.game-saves body {
+  background: var(--ui-background);
+  color: var(--ui-text);
+}
+.game-saves .panel {
+  border: 1px solid var(--ui-border);
+  border-radius: 5px;
+  background: var(--ui-panel-fill);
+  box-shadow: var(--ui-inset);
+}
+.game-saves :is(.save-row, .notice) {
+  border-color: #746a4d;
+  border-radius: 3px;
+  background: var(--ui-section-fill);
+  box-shadow: var(--ui-section-inset);
+}
+.game-saves input {
+  border: 1px solid #746a4d;
+  border-radius: 3px;
+  background: #18221b;
+  color: var(--ui-text);
+}
+.game-saves :is(button, .back-link, button.secondary) {
+  border: 1px solid #ead8a8;
+  border-radius: 3px;
+  background: var(--ui-button-fill);
+  color: #1d2016;
+  box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0006;
+}
+.game-saves button.danger {
+  border-color: #cb8c78;
+  background: #733f32;
+  color: #fff;
+}
+
 :is(.game-map, .game-control, .game-hud, .game-flag, .game-dialog,
-  .game-units, .game-decisions) :is(button, [role="button"], summary):focus-visible {
+  .game-units, .game-decisions, .game-saves) :is(button, [role="button"], summary, .back-link):focus-visible {
   outline: 2px solid #fff2ca;
   outline-offset: 2px;
 }

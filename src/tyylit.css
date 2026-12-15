@@ -11,6 +11,7 @@
   --btn: #2c5fd6;
   --btnink: #fff;
   --control-panel-width: 443.3px;
+  --map-overlay-side: var(--control-panel-width);
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0);
   padding-bottom: env(safe-area-inset-bottom, 0);
@@ -715,9 +716,9 @@ select {
 #combat-toast {
   position: fixed;
   z-index: 14;
-  left: calc((100% - var(--control-panel-width)) / 2);
+  left: calc((100% - var(--map-overlay-side)) / 2);
   top: 18px;
-  max-width: min(520px, calc(100vw - var(--control-panel-width) - 32px));
+  max-width: min(520px, calc(100vw - var(--map-overlay-side) - 32px));
   padding: 10px 15px;
   transform: translateX(-50%);
   border: 1px solid rgba(255, 255, 255, .3);
@@ -1016,7 +1017,7 @@ select {
   z-index: 31;
   display: grid;
   place-items: center;
-  padding: 18px calc(18px + var(--control-panel-width));
+  padding: 18px;
   background: rgba(5, 8, 12, .82);
 }
 
@@ -1157,7 +1158,7 @@ select {
   z-index: 19;
   display: grid;
   place-items: center;
-  padding: 18px calc(18px + var(--control-panel-width));
+  padding: 18px;
   background: rgba(5, 8, 12, .78);
 }
 
@@ -1335,10 +1336,14 @@ select {
   }
 }
 
-:is(#peace-options, #construction-interface, #troop-interface, #management-panel, #game-menu, #save-manager-overlay) {
-  padding-right: calc(18px + var(--control-panel-width));
+:is(#peace-options, #construction-interface, #troop-interface, #management-panel, #economy-overlay, #game-menu, #save-manager-overlay) {
+  padding-right: calc(18px + var(--map-overlay-side));
 }
-#laws-overlay, #economy-overlay { padding-right: calc(20px + var(--control-panel-width)); }
+#laws-overlay, #rankings-overlay { padding-right: calc(20px + var(--map-overlay-side)); }
+
+@media (min-width: 701px) and (max-width: 999px) {
+  :root { --map-overlay-side: calc(100vw - 1000px + var(--control-panel-width)); }
+}
 
 @media (max-width: 700px) {
   /* Pienillä näytöillä paneeli siirtyy kartan alle vaakasarakkeiden sijaan. */
@@ -1359,10 +1364,10 @@ select {
     flex-wrap: wrap;
   }
 
-  :is(#peace-options, #construction-interface, #troop-interface, #management-panel, #game-menu, #save-manager-overlay) {
+  :is(#peace-options, #construction-interface, #troop-interface, #management-panel, #economy-overlay, #game-menu, #save-manager-overlay) {
     padding-bottom: calc(18px + 42vh);
   }
-  #laws-overlay, #rankings-overlay, #economy-overlay { padding-bottom: calc(20px + 42vh); }
+  #laws-overlay, #rankings-overlay { padding-bottom: calc(20px + 42vh); }
   .economy-summary, .economy-loan-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
