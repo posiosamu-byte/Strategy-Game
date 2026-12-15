@@ -1240,6 +1240,20 @@ select {
   background: #3d4d61;
 }
 
+.debug-fps-counter {
+  position: fixed;
+  z-index: 40;
+  top: 8px;
+  left: 8px;
+  padding: 5px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 .management-construction-section {
   margin-top: 14px;
   padding-top: 12px;

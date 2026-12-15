@@ -906,6 +906,7 @@ test('control buttons open their panel on every click without staying pressed', 
     ['overview','military','construction','recruit','recruit']);
   const tabs=html.slice(html.indexOf("tabs.className = 'management-tabs'"),html.indexOf('details.appendChild(tabs);'));
   assert.doesNotMatch(tabs,/aria-pressed/);
+  assert.match(tabs,/\['debug', 'Debug'\]/);
 });
 
 test('foreign diplomacy offers war goals without instant annex buttons', () => {
@@ -927,7 +928,7 @@ test('foreign diplomacy offers war goals without instant annex buttons', () => {
     const nationControls={},germanControls={},czechControls={},yugoslavControls={},nordicControls={};
     const playerName={},stat={},warJustification={},warJustificationTitle={},warJustificationText={},warJustificationProgress={};
     const details=new Element(),modeTitle={},warGoalPanel={},warStatus={},warGoalTarget={},warGoalRegions=new Element(),annexFully={},declareWar={},warStatusText={};
-    const sendTroopState=()=>{},addParagraph=(parent,text)=>parent.appendChild({textContent:text});
+    const sendTroopState=()=>{},renderDecisions=()=>{},addParagraph=(parent,text)=>parent.appendChild({textContent:text});
     let latestState=null,activeTabRegionId=null,constructionNotice='',warGoalDraft=null;
     ${html.slice(start,end)}
     const state={playerId:'player',playerName:'Player',heldCount:1,totalRegions:2,
