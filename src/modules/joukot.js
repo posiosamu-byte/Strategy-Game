@@ -659,35 +659,27 @@ function getCoreProgress(formableNation,playerId){
     return {id,name:nationName(id),owned,total:coreRegions.length,complete:owned===coreRegions.length};
   });
 }
-function getSovietCoreProgress(){
-  return getCoreProgress(SOVIET_UNION,'ru');
+// Muodostettavan valtion päätös on määritelty sen omassa datassa (muodostuvat_valtiot.js).
+function canNationTakeDecision(key,nationId){
+  const formable=FORMABLE_NATIONS[key];
+  const allowed=formable&&formable.decision&&formable.decision.nations;
+  if(!allowed)return false;
+  return allowed==='core'?formable.coreNations.includes(nationId):allowed.includes(nationId);
 }
-function getGermanReichCoreProgress(){
-  return getCoreProgress(GERMAN_REICH,'de');
+function canFormNation(key,nationId=me){
+  return canNationTakeDecision(key,nationId)&&!formedNationByKey.has(key)
+    &&getCoreProgress(FORMABLE_NATIONS[key],nationId).every(core=>core.complete);
 }
-function getCzechoslovakiaCoreProgress(){
-  return getCoreProgress(CZECHOSLOVAKIA,'cz');
-}
-function getYugoslaviaCoreProgress(playerId=me){
-  return getCoreProgress(YUGOSLAVIA,playerId);
-}
-function getNordicCoreProgress(playerId=me){
-  return getCoreProgress(NORDIC,playerId);
-}
-function canReformSovietUnion(){
-  return me==='ru'&&!sovietUnionFormed&&getSovietCoreProgress().every(core=>core.complete);
-}
-function canReformGermanReich(){
-  return me==='de'&&!germanReichFormed&&getGermanReichCoreProgress().every(core=>core.complete);
-}
-function canReformCzechoslovakia(){
-  return me==='cz'&&!czechoslovakiaFormed&&getCzechoslovakiaCoreProgress().every(core=>core.complete);
-}
-function canReformYugoslavia(){
-  return YUGOSLAVIA.coreNations.includes(me)&&!yugoslaviaFormed&&getYugoslaviaCoreProgress(me).every(core=>core.complete);
-}
-function canFormNordicUnion(){
-  return NORDIC.coreNations.includes(me)&&!nordicUnionFormed&&getNordicCoreProgress(me).every(core=>core.complete);
+function getNationDecisions(nationId=me){
+  return Object.entries(FORMABLE_NATIONS)
+    .filter(([key])=>canNationTakeDecision(key,nationId))
+    .map(([key,formable])=>({
+      key,
+      ...formable.decision,
+      formed:formedNationByKey.get(key)===nationId,
+      canForm:canFormNation(key,nationId),
+      cores:getCoreProgress(formable,nationId)
+    }));
 }
 // Virtuaalista valtiota ei vallata itse; se säilyttää omistuksensa jäljelle jääneisiin alueisiin.
 nationIds.filter(id=>N[id].virtual).forEach(id=>{owner[id]=initialOwner[id]=id});

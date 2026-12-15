@@ -219,15 +219,9 @@ function resetGame(){
   treasury.reset();
   loanBalances.forEach((balance,nationId)=>loanBalances.set(nationId,0));
   loanInterestBalances.forEach((balance,nationId)=>loanInterestBalances.set(nationId,0));
-  sovietUnionFormed=false;
-  germanReichFormed=false;
-  czechoslovakiaFormed=false;
-  yugoslaviaFormed=false;
-  yugoslaviaPlayerId=null;
-  nordicUnionFormed=false;
-  nordicUnionPlayerId=null;
+  resetFormedNations();
   labelRecords.forEach(record=>{
-    record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id);
+    record.label.textContent=nationLabelText(record.id);
     dirtyLabels.add(record.id);
   });
   sel=null;

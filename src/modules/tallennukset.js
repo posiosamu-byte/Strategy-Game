@@ -62,10 +62,7 @@ function gameSaveState(){
       warGoalJustifications:[...warGoalJustifications.entries()].map(([id,goal])=>[id,serializeSavedWarGoal(goal)]),
       aiWarJustifications:[...aiWarJustifications.entries()].map(([id,goal])=>[id,{...goal}]),
       warCasualties:[...warCasualties.entries()],
-      formables:{
-        sovietUnionFormed,germanReichFormed,czechoslovakiaFormed,
-        yugoslaviaFormed,yugoslaviaPlayerId,nordicUnionFormed,nordicUnionPlayerId
-      },
+      formables:{formedBy:Object.fromEntries(formedNationByKey)},
       aiEconomy:window.AI_ECONOMY.getSaveState(),
       aiMilitary:window.AI_MILITARY.getSaveState(),
       supportBuildingDamage:[...supportBuildingDamage.entries()],
@@ -74,6 +71,33 @@ function gameSaveState(){
       selection:{regionId:sel,cityId:selectedCityId}
     }
   };
+}
+
+// Lukee muodostetut valtiot tallennuksesta; hyväksyy myös vanhan (kiinteät avaimet) tallennusmuodon.
+function readSavedFormedNations(formables){
+  if(!formables||typeof formables!=='object')return null;
+  const result=new Map();
+  if(formables.formedBy&&typeof formables.formedBy==='object'){
+    for(const [key,nationId] of Object.entries(formables.formedBy)){
+      if(!Object.hasOwn(FORMABLE_NATIONS,key)||!N[nationId]||!canNationTakeDecision(key,nationId))return null;
+      result.set(key,nationId);
+    }
+    return result;
+  }
+  const legacy={
+    sovietUnion:['sovietUnionFormed','ru'],
+    germanReich:['germanReichFormed','de'],
+    czechoslovakia:['czechoslovakiaFormed','cz'],
+    yugoslavia:['yugoslaviaFormed',formables.yugoslaviaPlayerId],
+    nordic:['nordicUnionFormed',formables.nordicUnionPlayerId]
+  };
+  for(const [key,[flag,nationId]] of Object.entries(legacy)){
+    if(typeof formables[flag]!=='boolean')return null;
+    if(!formables[flag])continue;
+    if(!N[nationId])return null;
+    result.set(key,nationId);
+  }
+  return result;
 }
 
 function validateGameSave(saved){
@@ -167,10 +191,7 @@ function validateGameSave(saved){
     ||data.alliances.length!==nationIds.length
     ||data.alliances.some(([id,partners])=>!nationSet.has(id)||!Array.isArray(partners)
       ||partners.some(partner=>!nationSet.has(partner)))
-    ||['sovietUnionFormed','germanReichFormed','czechoslovakiaFormed','yugoslaviaFormed','nordicUnionFormed']
-      .some(key=>typeof data.formables[key]!=='boolean')
-    ||![null,...nationIds].includes(data.formables.yugoslaviaPlayerId)
-    ||![null,...nationIds].includes(data.formables.nordicUnionPlayerId)){
+    ||!readSavedFormedNations(data.formables)){
     throw new Error('This saved game contains invalid values.');
   }
   for(const [id,balance] of data.accounts){
@@ -289,13 +310,9 @@ function restoreGameSave(saved){
   warCasualties.clear();
   data.warCasualties.forEach(([id,value])=>warCasualties.set(id,value));
 
-  sovietUnionFormed=data.formables.sovietUnionFormed;
-  germanReichFormed=data.formables.germanReichFormed;
-  czechoslovakiaFormed=data.formables.czechoslovakiaFormed;
-  yugoslaviaFormed=data.formables.yugoslaviaFormed;
-  yugoslaviaPlayerId=data.formables.yugoslaviaPlayerId;
-  nordicUnionFormed=data.formables.nordicUnionFormed;
-  nordicUnionPlayerId=data.formables.nordicUnionPlayerId;
+  formedNationByKey.clear();
+  readSavedFormedNations(data.formables).forEach((nationId,key)=>formedNationByKey.set(key,nationId));
+  rebuildFormedIndex();
   window.AI_ECONOMY.restoreSaveState(data.aiEconomy);
   window.AI_MILITARY.restoreSaveState(data.aiMilitary);
   supportBuildingDamage.clear();

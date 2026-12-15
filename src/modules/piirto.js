@@ -22,7 +22,7 @@ nationIds.forEach(id=>{
   const label=document.createElement('span');
   label.classList.add('map-label');
   label.dataset.id=id;
-  label.textContent=id==='ba'?'Bosnia':nationName(id);
+  label.textContent=nationLabelText(id);
   labels.appendChild(label);
   labelRecords.push({id,label,area:0,point:null,baseFontSize:9});
 });
