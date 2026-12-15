@@ -783,7 +783,7 @@ function updateConstructionInterface(){
   $('construction-projects').textContent=projects.length
     ?`Construction: ${projects.map(project=>{
       const position=regionProjects.indexOf(project)+1;
-      return position===1?`In progress: ${project.remainingDays} days left`
+      return position===1?`In progress: ${Math.ceil(project.remainingDays)} days left`
         :`Queued #${position}: ${project.totalDays} days to build`;
     }).join('; ')}`
     :'No construction projects.';

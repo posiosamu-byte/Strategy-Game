@@ -15,31 +15,31 @@ const GROUND_UNITS = {
     paratrooper: {
         name: "Paratrooper",
         attack: 120,
-        defence: 165,
+        defence: 130,
         speed: 5,
         maxHealth: 1400,
         money: 300000,
         upkeep: 3500,
         manpower: 10000,
         sprite: "paratrooper.png",
-        role: "Airborne infantry capable of rapid deployment behind enemy lines."
+        role: "Airborne infantry with strong attack but less defence than regular infantry."
     },
     motorized: {
         name: "Motorized Infantry",
-        attack: 125,
-        defence: 180,
+        attack: 115,
+        defence: 135,
         speed: 8,
         maxHealth: 1000,
         money: 400000,
         upkeep: 4500,
         manpower: 10000,
         sprite: "motorised.png",
-        role: "Fast infantry suited to reinforcing distant fronts."
+        role: "Fast infantry that trades some defence for mobility."
     },
     tank: {
         name: "Tank",
-        attack: 250,
-        defence: 210,
+        attack: 240,
+        defence: 240,
         speed: 8,
         maxHealth: 1600,
         money: 700000,
@@ -50,8 +50,8 @@ const GROUND_UNITS = {
     },
     artillery: {
         name: "Artillery",
-        attack: 320,
-        defence: 300,
+        attack: 280,
+        defence: 90,
         speed: 3,
         maxHealth: 700,
         money: 500000,
@@ -62,9 +62,9 @@ const GROUND_UNITS = {
     },
     spa: {
         name: "Self-Propelled Artillery",
-        attack: 280,
-        defence: 180,
-        speed: 5,
+        attack: 245,
+        defence: 150,
+        speed: 7,
         maxHealth: 1050,
         money: 650000,
         upkeep: 8000,

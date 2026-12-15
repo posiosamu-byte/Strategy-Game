@@ -16,7 +16,7 @@ function section(source,start,end){
 }
 
 function landingGame(){
-  const ctx=vm.createContext({window:{},console,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}}});
+  const ctx=vm.createContext({window:{},console,getEventModifier:()=>1,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}}});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops','joukot.js'),'utf8'),ctx);
   vm.runInContext(`
     const me='player',owner={home:'player',enemy:'enemy'};

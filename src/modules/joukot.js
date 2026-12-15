@@ -220,16 +220,16 @@ function getStackManpower(troops){
 function resolveTroopBattleRound(attackers,defenders,battleDays=0,regionEntrenchment=0,attackerNationId=null,defenderNationId=null){
   const attackerManpowerBefore=getStackManpower(attackers);
   const defenderManpowerBefore=getStackManpower(defenders);
-  const attackPower=getStackCombatPower(attackers,'attack');
+  const attackPower=getStackCombatPower(attackers,'attack')*getEventModifier(attackerNationId,'attack');
   const attackerUnits=getStackUnitCount(attackers);
   const defenderUnits=getStackUnitCount(defenders);
   const parityBonus=attackerUnits>0&&defenderUnits>0&&attackerUnits>=defenderUnits*0.8
     &&attackerUnits<=defenderUnits*1.2?1.8:1.1;
   const entrenchmentBonus=1+Math.min(1.1,regionEntrenchment)
     +Math.min(0.65,(Math.max(0,battleDays)+1)*0.05);
-  const defencePower=getStackCombatPower(defenders,'defence')*parityBonus*entrenchmentBonus;
-  const defenderAttackPower=getStackCombatPower(defenders,'attack')*1.1*entrenchmentBonus;
-  const attackerDefencePower=getStackCombatPower(attackers,'defence');
+  const defencePower=getStackCombatPower(defenders,'defence')*getEventModifier(defenderNationId,'defence')*parityBonus*entrenchmentBonus;
+  const defenderAttackPower=getStackCombatPower(defenders,'attack')*getEventModifier(defenderNationId,'attack')*1.1*entrenchmentBonus;
+  const attackerDefencePower=getStackCombatPower(attackers,'defence')*getEventModifier(attackerNationId,'defence');
   const attackDamage=attackPower*0.3*(attackPower/(attackPower+defencePower||1));
   const defenceDamage=defenderAttackPower*0.3*(defenderAttackPower/(defenderAttackPower+attackerDefencePower||1));
   applyStackDamage(defenders,attackDamage);
@@ -288,14 +288,16 @@ function getTroopTravelSchedule(troop,path){
     return 5/getTroopSpeed(troop)/(1+railwayLevel*0.15);
   });
   const originalDays=hopDays.reduce((total,days)=>total+days,0);
-  const totalDays=Math.max(1,Math.ceil(originalDays))*3;
+  const totalDays=Math.ceil(Math.max(1,Math.ceil(originalDays))*3
+    /getEventModifier(owner[path[0]],'movement'));
   return {
     hopDays:hopDays.map(days=>days*totalDays/originalDays),
     totalDays
   };
 }
-function getTroopAttackTravelDays(troop){
-  return Math.max(1,Math.ceil(5/getTroopSpeed(troop)))*3;
+function getTroopAttackTravelDays(troop,nationId){
+  return Math.ceil(Math.max(1,Math.ceil(5/getTroopSpeed(troop)))*3
+    /getEventModifier(nationId,'movement'));
 }
 function startTroopMovementToOwnedRegion(troop,fromRegionId,destinationId){
   if(!troop||owner[fromRegionId]!==me||owner[destinationId]!==me||fromRegionId===destinationId)return false;
@@ -344,7 +346,7 @@ function startTroopAdvanceAgainst(troop,fromRegionId,enemyId){
   }
   cancelTroopMovement(troop);
   const path=[fromRegionId,destinationId];
-  const totalDays=getTroopAttackTravelDays(troop);
+  const totalDays=getTroopAttackTravelDays(troop,owner[fromRegionId]);
   const movement={
     fromRegionId,
     destinationId,

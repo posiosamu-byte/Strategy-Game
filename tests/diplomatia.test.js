@@ -194,7 +194,7 @@ test('AI checks surrender after that day’s combat',()=>{
   const registrations=events.slice(events.indexOf('GameTime.onDay(processTroopMovements);'),events.indexOf('setInterval(()=>{'));
   vm.runInContext(`
     const processTroopMovements=()=>{surrenderProgress=80};
-    const processSupportAI=()=>{},processSupportUnits=()=>{},processEntrenchment=()=>{},processWarGoalJustifications=()=>{};
+    const processSupportAI=()=>{},processSupportUnits=()=>{},processEntrenchment=()=>{},processWarGoalJustifications=()=>{},processRandomEvents=()=>{};
     ${registrations}
     const war=startWorldWar('a','b',{annexFully:true,regionIds:new Set(['b'])}).war;
     GameTime.listeners.forEach(fn=>fn(new Date('2024-02-02T00:00:00Z')));

@@ -1002,6 +1002,7 @@ GameTime.onDay(processSupportUnits);
 GameTime.onDay(processEntrenchment);
 GameTime.onDay(processWarGoalJustifications);
 GameTime.onDay(processWorldDiplomacy);
+GameTime.onDay(processRandomEvents);
 setInterval(()=>{
   const menuOpen=!$('game-menu').hidden;
   if(GameTime.tick(menuOpen))postTimeState();

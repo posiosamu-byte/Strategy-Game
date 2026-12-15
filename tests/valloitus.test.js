@@ -17,7 +17,7 @@ function section(start, end) {
 }
 
 function createBattleContext() {
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
     const GROUND_UNITS={
       infantry:{attack:100,defence:150,maxHealth:1200,manpower:10000}
@@ -30,6 +30,60 @@ function createBattleContext() {
   `, ctx);
   return ctx;
 }
+
+function createGroundBalanceContext() {
+  const ctx = vm.createContext({ window: {},getEventModifier:()=>1 });
+  const definitions = fs.readFileSync(path.join(__dirname, '..', 'src', 'troops', 'joukot.js'), 'utf8');
+  vm.runInContext(`
+    ${definitions}
+    let nextTroopId=1;
+    const troopMovements=new Map(),warCasualties=new Map();
+    ${section('function createTroop(', 'function getGarrisonSize(')}
+    ${section('function getTroopSpeed(', 'let combatToastTimer')}
+    function attackWith(type) {
+      return resolveTroopBattleRound([createTroop(type)], [createTroop('infantry')]).attackDamage;
+    }
+    function incomingDamage(type) {
+      return resolveTroopBattleRound([createTroop('infantry')], [createTroop(type)]).attackDamage;
+    }
+    function damageFractionAgainst(type) {
+      const defender=createTroop(type);
+      resolveTroopBattleRound([createTroop('infantry')], [defender]);
+      return 1-defender.health/defender.maxHealth;
+    }
+  `, ctx);
+  return ctx;
+}
+
+test('artillery hits harder than tanks but takes a larger share of damage', () => {
+  const ctx = createGroundBalanceContext();
+  assert.ok(vm.runInContext("attackWith('artillery') > attackWith('tank')", ctx));
+  assert.ok(vm.runInContext("damageFractionAgainst('artillery') > damageFractionAgainst('tank')", ctx));
+  assert.ok(vm.runInContext("incomingDamage('artillery') > incomingDamage('infantry')", ctx));
+});
+
+test('self-propelled artillery trades firepower for mobility and protection', () => {
+  const ctx = createGroundBalanceContext();
+  assert.ok(vm.runInContext("attackWith('spa') < attackWith('artillery')", ctx));
+  assert.ok(vm.runInContext("getTroopSpeed(createTroop('spa')) > getTroopSpeed(createTroop('artillery'))", ctx));
+  assert.ok(vm.runInContext("damageFractionAgainst('spa') < damageFractionAgainst('artillery')", ctx));
+});
+
+test('regular infantry holds off attacks better than specialized infantry', () => {
+  const ctx = createGroundBalanceContext();
+  assert.ok(vm.runInContext("incomingDamage('infantry') < incomingDamage('paratrooper')", ctx));
+  assert.ok(vm.runInContext("incomingDamage('infantry') < incomingDamage('motorized')", ctx));
+});
+
+test('national event modifiers affect only the intended combatant', () => {
+  const ctx = createGroundBalanceContext();
+  const attack = "resolveTroopBattleRound([createTroop('infantry')],[createTroop('infantry')],0,0,'player','enemy').attackDamage";
+  const base = vm.runInContext(attack, ctx);
+  ctx.getEventModifier=(nation,key)=>nation==='player'&&key==='attack'?1.1:1;
+  assert.ok(vm.runInContext(attack, ctx)>base);
+  ctx.getEventModifier=(nation,key)=>nation==='enemy'&&key==='defence'?1.1:1;
+  assert.ok(vm.runInContext(attack, ctx)<base);
+});
 
 test('ground defence is weaker and troop markers have a smaller on-screen target', () => {
   const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'piirto.js'), 'utf8');
@@ -497,7 +551,7 @@ test('auto advance routes a troop to reachable owned frontline land', () => {
 });
 
 test('land journeys take three times their previous days', () => {
-  const ctx=vm.createContext({});
+  const ctx=vm.createContext({getEventModifier:()=>1,owner:{a:'player'}});
   vm.runInContext(`
     const regionBuildings=new Map([
       ['a',{railway:0,port:0}],['b',{railway:0,port:0}],['c',{railway:0,port:0}]
@@ -516,7 +570,7 @@ test('land journeys take three times their previous days', () => {
 });
 
 test('ground movement reaches its destination only after the slower travel time', () => {
-  const ctx=vm.createContext({});
+  const ctx=vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
     const me='player',owner={a:'player',b:'player'},R={a:{name:'A'},b:{name:'B'}};
     const regionBuildings=new Map([['a',{railway:0}],['b',{railway:0}]]);
@@ -554,7 +608,7 @@ test('ground movement targets require a connected land route', () => {
 });
 
 test('ground attack orders cannot bypass transports to reach non-adjacent enemies', () => {
-  const ctx=vm.createContext({});
+  const ctx=vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
     const me='player',owner={home:'player',land:'enemy',sea:'enemy',air:'enemy'};
     const R=Object.fromEntries(Object.keys(owner).map(id=>[id,{name:id}]));
@@ -647,7 +701,7 @@ test('unit interface displays selections and opens frontline choices on demand',
 
 test('AI moves troops toward the nation attacking its territory', () => {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
-  const ctx=vm.createContext({window:{},Math});
+  const ctx=vm.createContext({window:{},Math,getEventModifier:()=>1});
   vm.runInContext(`
     const me='player';
     const nationIds=['ai','player'];
@@ -679,7 +733,7 @@ test('AI moves troops toward the nation attacking its territory', () => {
 test('declaring war immediately assigns an AI frontline and moves troops to the border', () => {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
   const diplomacy=fs.readFileSync(path.join(__dirname,'..','src','modules','diplomatia.js'),'utf8');
-  const ctx=vm.createContext({window:{},Math});
+  const ctx=vm.createContext({window:{},Math,getEventModifier:()=>1});
   vm.runInContext(`
     const me='player',id='ai',sel='border',action='declare-war';
     const nationIds=['player','ai'],GameTime={onDay:()=>{}};
@@ -729,7 +783,7 @@ test('AI recruitment adds infantry or tanks during attacks and when monthly inco
 
 test('AI starts auto advance only with at least 20 percent troop advantage', () => {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
-  const ctx=vm.createContext({window:{},Math});
+  const ctx=vm.createContext({window:{},Math,getEventModifier:()=>1});
   vm.runInContext(`
     const nationIds=['ai','enemy'];
     const me='enemy';

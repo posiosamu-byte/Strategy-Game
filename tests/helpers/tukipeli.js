@@ -13,7 +13,7 @@ const airDefinitions=vm.runInNewContext(
 );
 
 function createGame(){
-  const ctx=vm.createContext({console,navalDefinitions,airDefinitions});
+  const ctx=vm.createContext({console,navalDefinitions,airDefinitions,getEventModifier:()=>1});
   vm.runInContext(`
     const me='player',owner={a:'player',b:'enemy'};
     const R={a:{name:'A',lp:[0,0]},b:{name:'B',lp:[30,0]}};

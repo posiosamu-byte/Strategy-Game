@@ -13,7 +13,8 @@ function getControlledPopulation(){
   return Math.max(0,Math.floor(N[me].population||0));
 }
 function getManpowerCapacity(){
-  return Math.floor(getControlledPopulation()*Math.max(0,laws.conscription-getTaxManpowerPenalty())/100);
+  return Math.floor(getControlledPopulation()*Math.max(0,laws.conscription-getTaxManpowerPenalty())/100
+    *getEventModifier(me,'manpower'));
 }
 function calculateManpowerUsed(){
   let used=0;
@@ -121,7 +122,13 @@ function calculateTroopUpkeep(nationId,upkeepSources=null){
     addUpkeep(`ship:${unit.type}`,definition.name,definition.upkeep);
     (unit.cargo||[]).forEach(addCargoUpkeep);
   });
-  return Math.max(0,upkeep);
+  const adjusted=Math.max(0,Math.round(upkeep*getEventModifier(nationId,'upkeep')));
+  if(upkeepSources&&upkeep){
+    const sources=[...upkeepSources.values()];
+    const amounts=window.ECONOMY.allocate(adjusted,sources.map(source=>source.amount));
+    sources.forEach((source,index)=>{source.amount=amounts[index];});
+  }
+  return adjusted;
 }
 
 function getRecruitmentDefinition(category,unitId){
@@ -328,7 +335,8 @@ function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false,inclu
     ownedCities.forEach((city,index)=>credits.set(city.id,credits.get(city.id)+shares[index]));
   }
   const rawIncome=[...credits.values()].reduce((sum,value)=>sum+value,0);
-  const income=Math.round(rawIncome*(1-CONSCRIPTION_LEVELS.get(conscription)/100));
+  const income=Math.round(rawIncome*(1-CONSCRIPTION_LEVELS.get(conscription)/100)
+    *getEventModifier(nationId,'income'));
   const incomeSourceTotals=new Map();
   if(includeBreakdown){
     const sourceShares=window.ECONOMY.allocate(income,sourceParts.map(source=>source.amount));
@@ -406,7 +414,8 @@ function getFarmGrowthBonuses(){
   return Object.fromEntries(ids.map(id=>[id,regionBuildings.get(id).farm*0.05]));
 }
 function getHospitalDeathReductions(){
-  return Object.fromEntries(CITIES.map(city=>[city.id,cityBuildings.get(city.id).hospital*5]));
+  return Object.fromEntries(CITIES.map(city=>[city.id,Math.min(100,cityBuildings.get(city.id).hospital*5
+    +(getEventModifier(owner[city.regionId],'health')-1)*100)]));
 }
 function hasCityBuilding(regionId,buildingId){
   return citiesByRegion.get(regionId).some(city=>cityBuildings.get(city.id)[buildingId]>0);
@@ -532,7 +541,7 @@ function getConstructionData(regionId){
         cityId:project.cityId,
         name:CONSTRUCTION_TYPES[project.buildingId].name,
         location:project.cityId?cityById.get(project.cityId).city:R[regionId].name,
-        remainingDays:project.remainingDays,
+        remainingDays:Math.ceil(project.remainingDays),
         totalDays:project.totalDays,
         queuePosition:index+1
       }))
@@ -632,7 +641,7 @@ function advanceConstruction(){
       syncConstructionMarker(project.regionId,project.buildingId,project.cityId);
       continue;
     }
-    project.remainingDays-=1;
+    project.remainingDays-=getEventModifier(owner[project.regionId],'construction');
     if(project.remainingDays>0){
       syncConstructionMarker(project.regionId,project.buildingId,project.cityId);
       continue;

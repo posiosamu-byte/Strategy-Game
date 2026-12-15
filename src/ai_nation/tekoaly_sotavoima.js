@@ -197,7 +197,7 @@
           remainder=Math.max(0,remainder-1);
           if(splitCount<=0)continue;
           const destinationId=destinationIds[part%destinationIds.length];
-          const totalDays=getTroopAttackTravelDays(troop);
+          const totalDays=getTroopAttackTravelDays(troop,nationId);
           const split=createTroop(troop.type,splitCount);
           split.health=Math.max(0,healthPerUnit*splitCount);
           split.maxHealth=GROUND_UNITS[troop.type].maxHealth*splitCount;
