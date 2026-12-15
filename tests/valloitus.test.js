@@ -32,6 +32,32 @@ function createBattleContext() {
   return ctx;
 }
 
+test('troop region lookup uses its index and repairs missing entries',()=>{
+  const troops=fs.readFileSync(path.join(__dirname,'..','src','modules','joukot.js'),'utf8');
+  const lookup=troops.slice(troops.indexOf('function findTroopRegion('),troops.indexOf('\nfunction getDefenderRetreatRegion('));
+  assert.ok(lookup.length>0);
+  const indexed=vm.createContext({});
+  vm.runInContext(`
+    const troop={id:7},troopRegionById=new Map([[7,'home']]);
+    const troopsByRegion={
+      get:regionId=>regionId==='home'?[troop]:null,
+      [Symbol.iterator](){throw new Error('unexpected full troop scan');}
+    };
+    ${lookup}
+  `,indexed);
+  assert.equal(vm.runInContext("findTroopRegion(7).regionId",indexed),'home');
+
+  const stale=vm.createContext({});
+  vm.runInContext(`
+    const troop={id:8},troopRegionById=new Map();
+    const troopsByRegion=new Map([['away',[troop]]]);
+    const registerTroopRegion=(unit,regionId)=>troopRegionById.set(unit.id,regionId);
+    ${lookup}
+  `,stale);
+  assert.equal(vm.runInContext("findTroopRegion(8).regionId",stale),'away');
+  assert.equal(vm.runInContext("troopRegionById.get(8)",stale),'away');
+});
+
 function createGroundBalanceContext() {
   const ctx = vm.createContext({ window: {},getEventModifier:()=>1 });
   const definitions = fs.readFileSync(path.join(__dirname, '..', 'src', 'troops', 'joukot.js'), 'utf8');
@@ -626,7 +652,7 @@ test('ground attack orders cannot bypass transports to reach non-adjacent enemie
     const R=Object.fromEntries(Object.keys(owner).map(id=>[id,{name:id}]));
     const neighborsByRegion=new Map([['home',new Set(['land'])]]);
     const troop={id:1},troopsByRegion=new Map([['home',[troop]]]),troopMovements=new Map();
-    const isAtWarWith=()=>true,getTroopSpeed=()=>4,render=()=>{};
+    const isAtWarWith=()=>true,getTroopSpeed=()=>4,render=()=>{},markTroopMarkersDirty=()=>{},markMoveTargetsDirty=()=>{};
     const cancelTroopMovement=unit=>{troopMovements.delete(unit.id);delete unit.movement;};
     let troopMoveSelection=null;
     ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
@@ -983,15 +1009,17 @@ test('move highlighting computes reachable regions once per render', () => {
     const renderTroopMarkers=()=>{},renderSupportMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
     const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
     const refreshManagementPanel=()=>{};
+    let moveTargetsDirty=true,lastMoveSelectionSignature=null;
+    const troopMarkersDirty=false,supportMarkersDirty=false;
     const activeManagementTab=null;
-    ${section('function render({regionIds=ids', '// Nosta valittu maa')}
-    render({regionIds:[],updateBorders:false,updateLabels:false});
+    ${section('function renderFrame({regionIds,updateBorders,updateLabels})', 'function render(options={})')}
+    renderFrame({regionIds:[],updateBorders:false,updateLabels:false});
   `,ctx);
   assert.equal(vm.runInContext('ownedCalls',ctx),1);
   assert.equal(vm.runInContext('warCalls',ctx),1);
   assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('toggles',ctx))),
     {start:false,owned:true,enemy:true,island:false});
-  vm.runInContext('troopMoveSelection=null; render({regionIds:[],updateBorders:false,updateLabels:false})',ctx);
+  vm.runInContext('troopMoveSelection=null; renderFrame({regionIds:[],updateBorders:false,updateLabels:false})',ctx);
   assert.equal(vm.runInContext('Object.values(toggles).some(Boolean)',ctx),false);
 });
 
@@ -1032,10 +1060,12 @@ test('labels follow remaining territory and region colors use the actual owner',
     const regions=new Map(ids.map(id=>[id,{style:{},classList:{toggle:()=>{}}}]));
     const renderTroopMarkers=()=>{},renderSupportMarkers=()=>{},renderShipMarkers=()=>{},renderAircraftMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
     const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
-    const refreshManagementPanel=()=>{};
+    const refreshManagementPanel=()=>{},moveTargetsDirty=false,lastMoveSelectionSignature='';
+    const troopMarkersDirty=false,supportMarkersDirty=false;
+    const getOwnedMoveTargets=()=>[],getWarMoveTargets=()=>[];
     const activeManagementTab=null;
-    ${section('function render({regionIds=ids', '// Nosta valittu maa')}
-    render({regionIds:ids,updateBorders:false,updateLabels:false});
+    ${section('function renderFrame({regionIds,updateBorders,updateLabels})', 'function render(options={})')}
+    renderFrame({regionIds:ids,updateBorders:false,updateLabels:false});
   `, ctx);
   assert.equal(vm.runInContext("regions.get('enemy').style.fill", ctx), '#123456');
   assert.equal(vm.runInContext("regions.get('other').style.fill", ctx), '#abcdef');

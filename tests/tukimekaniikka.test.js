@@ -468,3 +468,14 @@ test('missile animation progress follows the game clock and pauses with it',()=>
   vm.runInContext('now=1500; GameTime.tick(true)',ctx);
   assert.equal(vm.runInContext('GameTime.getDayProgress()',ctx),0.75);
 });
+
+test('game clock clamps elapsed time and processes no more than three days per tick',()=>{
+  const timeSource=fs.readFileSync(path.join(__dirname,'..','src','time','aika.js'),'utf8');
+  const ctx=vm.createContext({});
+  vm.runInContext(`let now=0; const performance={now:()=>now}; ${timeSource}`,ctx);
+  vm.runInContext('let days=0; GameTime.onDay(()=>days++); GameTime.setSpeed(5); now=10000; GameTime.tick()',ctx);
+  assert.equal(vm.runInContext('days',ctx),3);
+  assert.ok(vm.runInContext('GameTime.getDayProgress()>=0&&GameTime.getDayProgress()<1',ctx));
+  vm.runInContext('now=20000; GameTime.tick(true)',ctx);
+  assert.equal(vm.runInContext('days',ctx),3);
+});

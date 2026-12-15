@@ -1,4 +1,10 @@
 // Talousmoduuli: miesvoima, ylläpito, verot, tuotot ja rakennusprojekti.
+const monthlyEconomyCache=new Map();
+function invalidateEconomyCache(nationId=null){
+  if(nationId===null)monthlyEconomyCache.clear();
+  else monthlyEconomyCache.delete(nationId);
+}
+
 function getTaxManpowerPenalty(){
   const levels=[...TAXATION_REVENUE_PER_100K.keys()];
   return Math.max(0,levels.indexOf(laws.taxation)-levels.indexOf(15));
@@ -256,7 +262,10 @@ function advanceTroopRecruitment(){
     if(index>=0)troopRecruitmentQueue.splice(index,1);
     if(owner[project.regionId]===project.nationId){
       if(category==='ground'){
-        troopsByRegion.get(project.regionId).push(createTroop(project.unitId));
+        const troop=createTroop(project.unitId);
+        troopsByRegion.get(project.regionId).push(troop);
+        if(typeof registerTroopRegion==='function')registerTroopRegion(troop,project.regionId);
+        if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
       }else{
         const unit={type:project.unitId,ownerId:project.nationId,baseCityId:project.baseId,
           homeRegionId:project.regionId,baseX:base.x,baseY:base.y,
@@ -265,7 +274,9 @@ function advanceTroopRecruitment(){
           health:AIR_UNITS[project.unitId].AirMaxHealth,fuel:AIR_UNITS[project.unitId].endurance,target:null,attack:null,returnCityId:null,grounded:false,cargo:[]});
         else ships.push({id:nextShipId++,...unit,health:NAVAL_ASSETS[project.unitId].maxHealth,
           route:[],dockedPortId:null,returningPortId:null,attackRegionId:null,attackOwnerId:null,cargo:[],landingRegionId:null});
+        if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
       }
+      if(typeof invalidateEconomyCache==='function')invalidateEconomyCache(project.nationId);
       if(category==='ground'&&project.nationId!==me&&window.AI_MILITARY&&typeof window.AI_MILITARY.redistributeNation==='function'){
         window.AI_MILITARY.redistributeNation(project.nationId);
       }
@@ -275,6 +286,19 @@ function advanceTroopRecruitment(){
   return changed;
 }
 function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false,includeBreakdown=false){
+  const cache=typeof monthlyEconomyCache==='undefined'?null:monthlyEconomyCache;
+  const variant=`${trackConstructionIncome?1:0}:${includeBreakdown?1:0}`;
+  const cached=cache?.get(nationId)?.get(variant);
+  if(cached)return cached;
+  const result=calculateMonthlyEconomyUncached(nationId,trackConstructionIncome,includeBreakdown);
+  if(cache){
+    if(!cache.has(nationId))cache.set(nationId,new Map());
+    cache.get(nationId).set(variant,result);
+  }
+  return result;
+}
+
+function calculateMonthlyEconomyUncached(nationId,trackConstructionIncome,includeBreakdown){
   const TAXATION_REVENUE_MULTIPLIER=3;
   const credits=new Map();
   const ownedCities=[];
@@ -383,7 +407,7 @@ function postLawsState(){
   if(!lawsFrame.contentWindow)return;
   const {netIncome}=calculateMonthlyEconomy();
   const manpowerCapacity=getManpowerCapacity();
-  lawsFrame.contentWindow.postMessage({
+  const payload={
     type:'laws-state',
     nationName:nationName(me),
     population:getControlledPopulation(),
@@ -397,7 +421,9 @@ function postLawsState(){
     corporateTax:laws.corporateTax,
     corporateCostIncrease:CORPORATE_TAX_LEVELS.indexOf(laws.corporateTax)*5,
     netIncome
-  },'*');
+  };
+  if(typeof postFrameState==='function')postFrameState(lawsFrame,payload);
+  else lawsFrame.contentWindow.postMessage(payload,'*');
 }
 function openLaws(){
   lawsOverlay.hidden=false;
@@ -662,6 +688,7 @@ function advanceConstruction(){
       ?cityBuildings.get(project.cityId)
       :regionBuildings.get(project.regionId);
     buildings[project.buildingId]+=1;
+    if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
     const key=constructionMarkerKey(project.regionId,project.buildingId,project.cityId);
     if(!constructionPurchases.has(key))constructionPurchases.set(key,[]);
     constructionPurchases.get(key).push({id:project.id,cost:project.cost});
@@ -680,6 +707,7 @@ function advanceConstruction(){
   }
 }
 function resetConstruction(){
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   regionBuildings.forEach(buildings=>{
     Object.keys(buildings).forEach(id=>{ buildings[id]=0; });
   });

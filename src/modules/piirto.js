@@ -11,8 +11,8 @@ function scheduleViewportMarkerRender(){
   if(viewportMarkerFrame!==null)return;
   viewportMarkerFrame=requestAnimationFrame(()=>{
     viewportMarkerFrame=null;
-    renderTroopMarkers();
-    renderSupportMarkers();
+    updateTroopMarkerSizes();
+    updateSupportMarkerSizes();
     refreshConstructionMarkers();
   });
 }
@@ -22,7 +22,7 @@ nationIds.forEach(id=>{
   const label=document.createElement('span');
   label.classList.add('map-label');
   label.dataset.id=id;
-  label.textContent=id==='ba'?'Bosnia':nationName(id);
+  label.textContent=nationLabelText(id);
   labels.appendChild(label);
   labelRecords.push({id,label,area:0,point:null,baseFontSize:9});
 });
@@ -169,12 +169,14 @@ function renderTroopMarkers(){
       const frontlineBorderOwnerId=frontlineEnemyId
         ?(troopOwner===me?frontlineEnemyId:me)
         :null;
-      const groupKey=`${renderRegionId}|${id}|${unit.type}|${frontlineEnemyId||''}|${unit.movement?.destinationId||''}`;
+      const attackDestinationId=unit.movement?.enemyCapture?unit.movement.destinationId:null;
+      const groupKey=`${renderRegionId}|${id}|${unit.type}|${frontlineEnemyId||''}|${unit.movement?.destinationId||''}|${attackDestinationId||''}`;
       if(!markerGroups.has(groupKey)){
         const group={
           renderRegionId,
           sourceRegionId:id,
           destinationRegionId:unit.movement?.destinationId||null,
+          attackDestinationId,
           type:unit.type,
           count:0,
           unitIds:[],
@@ -203,7 +205,7 @@ function renderTroopMarkers(){
   markerGroups.forEach((group)=>{
     const {
       renderRegionId,sourceRegionId,destinationRegionId,type,count,marching,
-      frontlineEnemyId,frontlineBorderOwnerId
+      attackDestinationId,frontlineEnemyId,frontlineBorderOwnerId
     }=group;
     if(!GROUND_UNITS[type]){
       console.error(`Cannot render unknown troop type "${type}".`);
@@ -215,7 +217,6 @@ function renderTroopMarkers(){
       :null;
     const markerX=frontlinePosition?.x??x;
     const markerY=frontlinePosition?.y??y;
-    if(!isMapPointInView(markerX,markerY))return;
     const sameRegionGroups=groupsByRegion.get(renderRegionId);
     const index=sameRegionGroups.indexOf(group);
     const offset=(index-(sameRegionGroups.length-1)/2)*19;
@@ -238,9 +239,9 @@ function renderTroopMarkers(){
       ?` marching from ${R[sourceRegionId].name} to ${R[destinationRegionId].name}`
       :` in ${R[sourceRegionId].name}`}${frontlineEnemyId
         ?` · ${frontlineManpowerFormatter.format(group.manpower)} manpower on frontline`
-        :''}${group.battling?' · in battle':''}`);
+        :''}${attackDestinationId?` · attacking ${R[attackDestinationId].name}`:''}${group.battling?' · in battle':''}`);
     const title=document.createElementNS(svgNamespace,'title');
-    title.textContent=`${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} ${marching?'marching from':'stationed in'} ${R[sourceRegionId].name}${group.battling?' · In battle':''}`;
+    title.textContent=`${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} ${marching?'marching from':'stationed in'} ${R[sourceRegionId].name}${attackDestinationId?` · Attacking ${R[attackDestinationId].name}`:''}${group.battling?' · In battle':''}`;
     const hitArea=document.createElementNS(svgNamespace,'rect');
     hitArea.classList.add('troop-hit-area');
     hitArea.setAttribute('x','-13');
@@ -285,18 +286,24 @@ function renderTroopMarkers(){
       quantity.textContent=String(count);
       marker.appendChild(quantity);
     }
-    if(group.battling){
-      const battleBackground=document.createElementNS(svgNamespace,'circle');
-      battleBackground.classList.add('troop-battle-background');
-      battleBackground.setAttribute('cx','9');
-      battleBackground.setAttribute('cy','7');
-      battleBackground.setAttribute('r','4');
-      const battleIndicator=document.createElementNS(svgNamespace,'text');
-      battleIndicator.classList.add('troop-battle-indicator');
-      battleIndicator.setAttribute('x','9');
-      battleIndicator.setAttribute('y','7');
-      battleIndicator.textContent='⚔';
-      marker.append(battleBackground,battleIndicator);
+    if(attackDestinationId){
+      const [targetX,targetY]=R[attackDestinationId].lp;
+      const directionX=targetX-(markerX+offset),directionY=targetY-markerY;
+      const directionLength=Math.hypot(directionX,directionY)||1;
+      const unitX=directionX/directionLength,unitY=directionY/directionLength;
+      const angle=Math.atan2(unitY,unitX)*180/Math.PI;
+      const indicatorCenterX=unitX*30,indicatorCenterY=unitY*30;
+      const attackIndicator=document.createElementNS(svgNamespace,'image');
+      attackIndicator.classList.add('troop-attack-indicator');
+      attackIndicator.setAttribute('x',String(indicatorCenterX-21));
+      attackIndicator.setAttribute('y',String(indicatorCenterY-13.5));
+      attackIndicator.setAttribute('width','42');
+      attackIndicator.setAttribute('height','27');
+      attackIndicator.setAttribute('transform',`rotate(${angle} ${indicatorCenterX} ${indicatorCenterY})`);
+      attackIndicator.setAttribute('href','../kuvake/attack.png?v=attack-indicator');
+      attackIndicator.setAttribute('preserveAspectRatio','xMidYMid meet');
+      attackIndicator.setAttribute('aria-hidden','true');
+      marker.appendChild(attackIndicator);
     }
     if(frontlineEnemyId){
       const manpowerBackground=document.createElementNS(svgNamespace,'rect');
@@ -351,7 +358,6 @@ function renderSupportMarkers(){
   [...aircraft.filter(unit=>unit.ownerId===me&&unit.target).map(unit=>unit.target),
     ...ships.filter(unit=>unit.ownerId===me&&unit.route.length).map(unit=>unit.route[unit.route.length-1])]
     .forEach(point=>{
-      if(!isMapPointInView(point.x,point.y))return;
       const marker=document.createElementNS(svgNamespace,'g');
       marker.dataset.x=String(point.x);marker.dataset.y=String(point.y);
       marker.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${destinationScale})`);
@@ -374,7 +380,7 @@ function renderSupportMarkers(){
     if(isMapPreview)return;
     const groups=new Map();
     units.filter(unit=>(unit.ownerId===me||isAtWarWith(unit.ownerId)||friendlyNations(me,unit.ownerId))
-      &&!unit.grounded&&!unit.dockedPortId).forEach(unit=>{
+      &&!unit.grounded&&!unit.dockedPortId&&(kind!=='ship'||isShipVisibleTo(unit,me))).forEach(unit=>{
       const key=JSON.stringify([unit.ownerId,unit.baseCityId,unit.type,unit.x,unit.y]);
       if(!groups.has(key))groups.set(key,{unit,count:0,selected:0,health:0,unitIds:[]});
       const group=groups.get(key);
@@ -387,7 +393,6 @@ function renderSupportMarkers(){
     groups.forEach(({unit})=>baseCounts.set(unit.baseCityId,(baseCounts.get(unit.baseCityId)||0)+1));
     const baseIndexes=new Map();
     groups.forEach(({unit,count,selected,health,unitIds})=>{
-      if(!isMapPointInView(unit.x,unit.y))return;
       const index=baseIndexes.get(unit.baseCityId)||0;
       baseIndexes.set(unit.baseCityId,index+1);
       const marker=document.createElementNS(svgNamespace,'g');
@@ -451,7 +456,6 @@ function renderSupportMarkers(){
       const base=supportBase(unit);
       if(!base)return;
       const maxRange=Math.max(definitions[unit.type].range,definitions[unit.type].airRange||0);
-      if(!isMapPointInView(unit.x,unit.y,maxRange)&&!isMapPointInView(base.x,base.y,maxRange))return;
       const circle=document.createElementNS(svgNamespace,'circle');
       circle.classList.add(kind==='aircraft'?'aircraft-range-circle':'ship-range-circle');
       circle.setAttribute('cx',String(base.x));circle.setAttribute('cy',String(base.y));
@@ -463,6 +467,13 @@ function renderSupportMarkers(){
         missileRange.setAttribute('cx',String(unit.x));missileRange.setAttribute('cy',String(unit.y));
         missileRange.setAttribute('r',String(definitions[unit.type].range));
         rangeLayer.appendChild(missileRange);
+      }
+      if(kind==='ship'&&definitions[unit.type].navalRange){
+        const gunRange=document.createElementNS(svgNamespace,'circle');
+        gunRange.classList.add('support-missile-range');
+        gunRange.setAttribute('cx',String(unit.x));gunRange.setAttribute('cy',String(unit.y));
+        gunRange.setAttribute('r',String(definitions[unit.type].navalRange));
+        rangeLayer.appendChild(gunRange);
       }
       if(kind==='ship'&&definitions[unit.type].airRange){
         const airRange=document.createElementNS(svgNamespace,'circle');
@@ -485,7 +496,6 @@ function renderSupportMarkers(){
         if(shownRanges.has(key))return;
         shownRanges.add(key);
         const [x,y]=R[currentRegionId].lp;
-        if(!isMapPointInView(x,y,range))return;
         const circle=document.createElementNS(svgNamespace,'circle');
         circle.classList.add('anti-air-range');
         circle.setAttribute('cx',String(x));circle.setAttribute('cy',String(y));
@@ -754,9 +764,11 @@ function sellConstructionLevel(){
   if(!purchases.length)constructionPurchases.delete(key);
   const buildings=cityId?cityBuildings.get(cityId):regionBuildings.get(regionId);
   buildings[buildingId]-=1;
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   if(!buildings[buildingId])supportBuildingDamage.delete(key);
   if(!buildings[buildingId]&&(buildingId==='airport'||buildingId==='port')){
     releaseSupportFacility(buildingId==='airport'?'aircraft':'ship',cityId||`region:${regionId}`,me);
+    if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   }
   if(!buildings[buildingId]&&!getConstructionProjects(regionId,buildingId,cityId).length){
     constructionPositions.delete(key);
@@ -839,6 +851,7 @@ function closeConstructionInterface(){
 
 function postTroopInterfaceState(){
   if(!activeTroopRegion)return;
+  if(!troopInterfaceFrame.contentWindow)return;
   const troops=troopsByRegion.get(activeTroopRegion);
   if(!troops)return;
   const selected=getSelectedPlayerTroops();
@@ -848,7 +861,7 @@ function postTroopInterfaceState(){
     :borderingNationIds[0]||[...activeWars.keys()][0]||null;
   const frontlineReady=frontlineEnabledEnemyId===frontlineTargetId
     &&[...frontlineAssignments.values()].includes(frontlineTargetId);
-  troopInterfaceFrame.contentWindow.postMessage({
+  const payload={
     type:'troop-interface-state',
     regionId:activeTroopRegion,
     name:R[activeTroopRegion].name,
@@ -871,7 +884,9 @@ function postTroopInterfaceState(){
     frontlineTargetId,
     frontlineTargetName:frontlineTargetId?nationName(frontlineTargetId):null,
     frontlineReady
-  },'*');
+  };
+  if(typeof postFrameState==='function')postFrameState(troopInterfaceFrame,payload);
+  else troopInterfaceFrame.contentWindow.postMessage(payload,'*');
 }
 
 function openTroopInterface(regionId){
