@@ -9,12 +9,24 @@ const start = source.indexOf("    startButton.addEventListener('click', () => {"
 const end = source.indexOf('\n\n    selectCountry(selectedCountry);', start);
 assert.ok(start >= 0 && end > start);
 
-test('the published site root opens the menu under a repository subdirectory', () => {
+test('the published site root opens the main menu under a repository subdirectory', () => {
   const index = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
   const target = index.match(/<a href="([^"]+)"/);
   assert.ok(target);
-  assert.equal(new URL(target[1], 'https://example.test/Strategy-Game/').pathname, '/Strategy-Game/valikko.html');
+  assert.equal(new URL(target[1], 'https://example.test/Strategy-Game/').pathname, '/Strategy-Game/paa_valikko.html');
+  assert.match(index, /content="0; url=paa_valikko\.html"/);
+  assert.match(index, /window\.location\.replace\('paa_valikko\.html'\)/);
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'src', target[1])));
+});
+
+test('local and repository root entries open the main menu', () => {
+  const root = path.join(__dirname, '..');
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const nginx = fs.readFileSync(path.join(root, 'nginx.conf'), 'utf8');
+  assert.match(index, /content="0; url=src\/paa_valikko\.html"/);
+  assert.match(index, /window\.location\.replace\('src\/paa_valikko\.html'\)/);
+  assert.match(index, /href="src\/paa_valikko\.html"/);
+  assert.match(nginx, /^\s*index paa_valikko\.html;/m);
 });
 
 function createMenu(origin = 'http://localhost') {

@@ -38,6 +38,8 @@
     }
 
     #control {
+      display: flex;
+      flex-direction: column;
       height: 100%;
       min-height: 0;
       overflow: auto;
@@ -46,6 +48,48 @@
       background:
         linear-gradient(180deg, rgba(255, 255, 255, .02), transparent 90px),
         var(--panel);
+    }
+
+    #control > * {
+      flex-shrink: 0;
+    }
+
+    .control-brand {
+      margin-top: auto;
+      padding-top: 24px;
+    }
+
+    .control-brand svg {
+      display: block;
+      width: min(220px, 100%);
+      margin: 0 auto;
+      overflow: visible;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 172px;
+      font-weight: 700;
+      letter-spacing: 8px;
+      stroke-linejoin: round;
+      paint-order: stroke fill;
+      filter: drop-shadow(0 3px 1px #20252b) drop-shadow(0 6px 10px #000b);
+    }
+
+    .control-brand-depth {
+      fill: #41474e;
+      stroke: #181c20;
+      stroke-width: 8px;
+      transform: translateY(7px);
+    }
+
+    .control-brand-face {
+      fill: url(#control-brand-metal);
+      stroke: #e8ebee;
+      stroke-width: 1.5px;
+    }
+
+    .control-brand-ornament {
+      fill: url(#control-ornament-metal);
+      stroke: #30363c;
+      stroke-width: 2px;
     }
 
     .eyebrow {
@@ -364,6 +408,35 @@
     <section id="nordic-controls" hidden aria-label="Nordic national decisions">
       <iframe id="nordic-control-frame" class="decision-frame" src="pohjoismaat_ohjaus.html?v=military-ui" title="Nordic national decisions"></iframe>
     </section>
+    <footer class="control-brand">
+      <svg viewBox="0 0 1200 300" role="img" aria-label="Warfront">
+        <defs>
+          <path id="control-brand-curve" d="M 30 245 Q 600 125 1170 245"></path>
+          <linearGradient id="control-brand-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0" stop-color="#ffffff"></stop>
+            <stop offset=".18" stop-color="#d8dde1"></stop>
+            <stop offset=".43" stop-color="#78838c"></stop>
+            <stop offset=".49" stop-color="#f0f3f5"></stop>
+            <stop offset=".58" stop-color="#b9c1c7"></stop>
+            <stop offset=".82" stop-color="#7e8992"></stop>
+            <stop offset="1" stop-color="#dce2e6"></stop>
+          </linearGradient>
+          <linearGradient id="control-ornament-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0" stop-color="#ffffff"></stop>
+            <stop offset=".45" stop-color="#939da5"></stop>
+            <stop offset=".55" stop-color="#e4e9ec"></stop>
+            <stop offset="1" stop-color="#6e7881"></stop>
+          </linearGradient>
+        </defs>
+        <text class="control-brand-depth" text-anchor="middle" aria-hidden="true"><textPath href="#control-brand-curve" startOffset="50%" textLength="1080" lengthAdjust="spacingAndGlyphs">WARFRONT</textPath></text>
+        <text class="control-brand-face" text-anchor="middle" aria-hidden="true"><textPath href="#control-brand-curve" startOffset="50%" textLength="1080" lengthAdjust="spacingAndGlyphs">WARFRONT</textPath></text>
+        <g class="control-brand-ornament" aria-hidden="true">
+          <path d="M 370 279 H 550 L 540 283 H 380 Z M 650 279 H 830 L 820 283 H 660 Z"></path>
+          <path d="M 600 271 l 10 10 -10 10 -10 -10 Z"></path>
+          <path d="M 570 278 l 4 3 -4 3 -4 -3 Z M 630 278 l 4 3 -4 3 -4 -3 Z"></path>
+        </g>
+      </svg>
+    </footer>
   </main>
   <script src="../economy/talous.js"></script>
   <script src="../troops/joukot.js?v=air-rework"></script>
