@@ -1,0 +1,1384 @@
+// Tapahtuma- ja käyttöliittymämoduuli: aika, lait, tapahtumat, sodat ja ohjauspaneeli.
+const nationGui=$('nation-gui');
+const controlPanel=$('control-panel');
+const managementPanel=$('management-panel');
+const managementPanelTitle=$('management-panel-title');
+const managementPanelStatus=$('management-panel-status');
+const managementPanelContent=$('management-panel-content');
+let activeManagementTab=null;
+let managementFrontlineOptionsOpen=false;
+let managementMilitaryRenderKey=null;
+let managementRecruitmentRenderKey=null;
+
+function getSelectedPlayerTroops(){
+  const selected=[];
+  troopsByRegion.forEach((troops,regionId)=>{
+    if(owner[regionId]!==me)return;
+    troops.forEach(troop=>{
+      if(selectedTroopIds.has(troop.id))selected.push({regionId,troops,troop});
+    });
+  });
+  return selected;
+}
+
+function getSelectedTroopSummary(selected){
+  if(!selected.length)return 'Selected: no units.';
+  const total=selected.reduce((sum,entry)=>sum+getTroopCount(entry.troop),0);
+  const details=selected.map(({regionId,troop})=>
+    `${GROUND_UNITS[troop.type]?.name||troop.type} ×${getTroopCount(troop)} (${R[regionId].name})`
+  );
+  return `Selected: ${total} units in ${selected.length} groups · ${details.join('; ')}`;
+}
+
+function preserveMergedMissileCooldown(troop,units){
+  if(!GROUND_UNITS[troop.type]?.airRange)return;
+  troop.missileCooldown=units.reduce((longest,unit)=>Math.max(longest,unit.missileCooldown||0),0);
+}
+
+function selectAllPlayerTroops(){
+  selectedTroopIds.clear();
+  troopsByRegion.forEach((troops,regionId)=>{
+    if(owner[regionId]===me)troops.forEach(troop=>selectedTroopIds.add(troop.id));
+  });
+}
+
+function getSelectedSupportUnits(){
+  return [
+    ...aircraft.filter(unit=>unit.ownerId===me&&selectedAircraftIds.has(unit.id)),
+    ...ships.filter(unit=>unit.ownerId===me&&selectedShipIds.has(unit.id))
+  ];
+}
+
+function clearSelectedUnits(){
+  selectedTroopIds.clear();
+  selectedAircraftIds.clear();
+  selectedShipIds.clear();
+  supportOrdersActive=false;
+}
+
+function toggleSupportSelection(kind,baseId,type,ids=null){
+  const units=kind==='aircraft'?aircraft:kind==='ship'?ships:null;
+  const selectedIds=kind==='aircraft'?selectedAircraftIds:kind==='ship'?selectedShipIds:null;
+  if(!units||!selectedIds){
+    console.error('Cannot select an unknown unit category.');
+    return;
+  }
+  const group=units.filter(unit=>unit.ownerId===me&&unit.baseCityId===baseId&&unit.type===type
+    &&(!ids||ids.includes(unit.id))&&!unit.grounded&&!unit.dockedPortId);
+  if(!group.length){
+    console.error('Cannot select an unavailable aircraft or ship.');
+    return;
+  }
+  const deselect=group.every(unit=>selectedIds.has(unit.id));
+  group.forEach(unit=>deselect?selectedIds.delete(unit.id):selectedIds.add(unit.id));
+  supportOrdersActive=getSelectedSupportUnits().length>0;
+  if(supportOrdersActive)showBattleMessage(null,'Click a destination or enemy target. Press Esc to cancel orders.');
+  render({regionIds:[],updateBorders:false,updateLabels:false});
+}
+
+function getPlayerBorderingNationIds(){
+  const nations=new Set();
+  for(const regionId of regionIdsByOwner.get(me)||[]){
+    for(const neighborId of neighborsByRegion.get(regionId)){
+      if(owner[neighborId]!==me)nations.add(owner[neighborId]);
+    }
+  }
+  return [...nations];
+}
+
+function assignPlayerFrontline(enemyId,entries){
+  if(!getPlayerBorderingNationIds().includes(enemyId)){
+    console.error('Frontline requires a nation bordering player territory.');
+    return false;
+  }
+  if(!entries.length){
+    console.error('Frontline requires at least one selected unit.');
+    return false;
+  }
+  const borderRegions=[...regionIdsByOwner.get(me)].filter(regionId=>
+    [...neighborsByRegion.get(regionId)].some(neighborId=>owner[neighborId]===enemyId)
+  );
+  entries.forEach(({regionId,troop})=>{
+    cancelTroopMovement(troop);
+    const troops=troopsByRegion.get(regionId);
+    const index=troops.indexOf(troop);
+    if(index>=0)troops.splice(index,1);
+  });
+  entries.forEach(({troop},index)=>{
+    troopsByRegion.get(borderRegions[index%borderRegions.length]).push(troop);
+    frontlineAssignments.set(troop.id,enemyId);
+  });
+  frontlineEnabledEnemyId=enemyId;
+  autoAdvanceEnabled=false;
+  return true;
+}
+
+function closeManagementPanel(){
+  if(!managementPanel)return;
+  managementPanel.hidden=true;
+  activeManagementTab=null;
+  managementFrontlineOptionsOpen=false;
+  managementMilitaryRenderKey=null;
+  managementRecruitmentRenderKey=null;
+}
+
+function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=false,buttonData={},fallbackIconPath=null){
+  const card=document.createElement('article');
+  card.className='management-panel-card';
+  const image=document.createElement('img');
+  image.src=iconPath;
+  image.alt='';
+  image.onerror=()=>{
+    if((fallbackIconPath||iconPath.includes('unit_sprite'))&&!image.dataset.fallback){
+      image.dataset.fallback='true';
+      image.src=fallbackIconPath||'/troops/unit_sprite/infantry.png?v=unit-sprites';
+    }
+  };
+  const text=document.createElement('div');
+  const heading=document.createElement('strong');
+  heading.textContent=title;
+  const description=document.createElement('p');
+  description.textContent=details;
+  text.append(heading,description);
+  const button=document.createElement('button');
+  button.type='button';
+  button.disabled=buttonDisabled;
+  button.textContent=buttonLabel;
+  Object.entries(buttonData).forEach(([key,value])=>button.dataset[key]=String(value));
+  card.append(image,text,button);
+  return card;
+}
+
+function supportUnitIconPath(definition,icon){
+  return definition.sprite
+    ?`/troops/unit_sprite/${encodeURIComponent(definition.sprite)}?v=unit-sprites`
+    :`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`;
+}
+
+function openManagementPanel(tab){
+  if(!managementPanel||!sel||owner[sel]!==me)return;
+  activeManagementTab=tab;
+  managementMilitaryRenderKey=null;
+  managementRecruitmentRenderKey=null;
+  managementPanel.hidden=false;
+  managementPanelContent.replaceChildren();
+  managementPanelStatus.textContent='';
+  if(tab==='recruit')renderManagementRecruitment();
+  else if(tab==='construction')renderManagementConstruction();
+  else if(tab==='military')renderManagementMilitary();
+  else closeManagementPanel();
+}
+
+function renderManagementRecruitment(){
+  managementPanelTitle.textContent='Recruit units';
+  const queue=getRegionRecruitmentQueue(sel);
+  const renderKey=JSON.stringify([
+    sel,treasury.total(me),getAvailableManpower(),getInfantryRecruitmentCost(sel),queue,
+    hasCityBuilding(sel,'airport'),hasCityBuilding(sel,'port'),regionBuildings.get(sel).port
+  ]);
+  if(renderKey===managementRecruitmentRenderKey)return;
+  managementRecruitmentRenderKey=renderKey;
+  managementPanelContent.replaceChildren();
+  managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(treasury.total(me))} · Available manpower: ${new Intl.NumberFormat().format(getAvailableManpower())}`;
+  const queueSection=document.createElement('section');
+  queueSection.className='management-construction-section';
+  const queueHeading=document.createElement('h3');
+  queueHeading.textContent='State recruitment queue';
+  queueSection.appendChild(queueHeading);
+  if(!queue.length){
+    const empty=document.createElement('p');
+    empty.textContent='No units in training.';
+    queueSection.appendChild(empty);
+  }else queue.forEach(project=>{
+    const item=document.createElement('p');
+    const status=project.waitingForFacility?'Waiting for the original airport or port':
+      project.waitingForLaunch?'Waiting for a navigable water launch point':
+      project.queuePosition===1?`${project.remainingDays} days remaining`:
+        `Queued #${project.queuePosition} · ${project.totalDays} days`;
+    item.textContent=`${project.name} · ${status}`;
+    queueSection.appendChild(item);
+  });
+  managementPanelContent.appendChild(queueSection);
+  const grid=document.createElement('div');
+  grid.className='management-panel-grid';
+  Object.entries(GROUND_UNITS).forEach(([unitId,definition])=>{
+    const cost=unitId==='infantry'?getInfantryRecruitmentCost(sel,definition.money):definition.money;
+    const manpowerCost=Math.max(0,Math.floor(definition.manpower||0));
+    const card=createManagementCard(
+      `/troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
+      `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`,
+      `Attack ${definition.attack} · Defence ${definition.defence} · Health ${definition.maxHealth} · Manpower ${new Intl.NumberFormat().format(manpowerCost)}`,
+      'Recruit',
+      treasury.total(me)<cost||getAvailableManpower()<manpowerCost,
+      {action:'management-recruit-unit',unitId}
+    );
+    if(unitId==='infantry'&&cost<definition.money){
+      const heading=card.querySelector('strong');
+      heading.textContent=`${definition.name} · `;
+      const original=document.createElement('s');
+      original.textContent=`€${window.ECONOMY.formatMoney(definition.money)}`;
+      original.title='Original price';
+      heading.append(original,document.createTextNode(` €${window.ECONOMY.formatMoney(cost)}`));
+    }
+    grid.appendChild(card);
+  });
+  managementPanelContent.appendChild(grid);
+  [
+    {category:'aircraft',name:'Aircraft',building:'airport',definitions:AIR_UNITS,icon:CONSTRUCTION_ICONS.airport},
+    {category:'ship',name:'Ships',building:'port',definitions:NAVAL_ASSETS,icon:CONSTRUCTION_ICONS.port}
+  ].forEach(({category,name,building,definitions,icon})=>{
+    const section=document.createElement('section');
+    section.className='management-construction-section';
+    const heading=document.createElement('h3');
+    heading.textContent=name;
+    section.appendChild(heading);
+    const available=hasCityBuilding(sel,building)||(building==='port'&&regionBuildings.get(sel).port>0);
+    if(!available){
+      const hint=document.createElement('p');
+      hint.textContent=`Build ${building==='airport'?'an':'a'} ${building} in this state to recruit ${name.toLowerCase()}.`;
+      section.appendChild(hint);
+    }else{
+      const cards=document.createElement('div');
+      cards.className='management-panel-grid';
+      Object.entries(definitions).forEach(([unitId,definition])=>{
+        cards.appendChild(createManagementCard(
+          supportUnitIconPath(definition,icon),
+          `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`,
+          `Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · 30 days`,
+          'Recruit',treasury.total(me)<definition.money,
+          {action:'management-recruit-support',unitId,category},
+          definition.sprite?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:null
+        ));
+      });
+      section.appendChild(cards);
+    }
+    managementPanelContent.appendChild(section);
+  });
+}
+
+function constructionOptionDetails(option,coastalDisabled=false){
+  const availability=coastalDisabled
+    ?'Coastal city required'
+    :`Level ${option.level}/${option.maxLevel}${option.queued?` · ${option.queued} scheduled`:''}`;
+  const benefit=option.monthlyIncome>0
+    ?`Base +€${window.ECONOMY.formatMoney(option.monthlyIncome)}/month per level`
+    :`No direct income · ${option.effect}`;
+  return `${availability} · ${option.days} days · ${benefit}`;
+}
+
+function renderManagementConstruction(){
+  managementPanelTitle.textContent='Construction';
+  managementPanelContent.replaceChildren();
+  const construction=getConstructionData(sel);
+  managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(construction.treasury)}`;
+
+  const stateSection=document.createElement('section');
+  stateSection.className='management-construction-section';
+  const stateHeading=document.createElement('h3');
+  stateHeading.textContent='State buildings';
+  stateSection.appendChild(stateHeading);
+  const incomeHint=document.createElement('p');
+  incomeHint.className='management-construction-hint';
+  incomeHint.textContent='Base income per level; development and conscription affect the actual payout.';
+  stateSection.appendChild(incomeHint);
+  const stateGrid=document.createElement('div');
+  stateGrid.className='management-panel-grid';
+  construction.stateOptions.forEach(option=>{
+    const icon=CONSTRUCTION_ICONS[option.id];
+    const card=createManagementCard(
+      icon?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
+      `${option.name} · €${window.ECONOMY.formatMoney(option.cost)}`,
+      constructionOptionDetails(option),
+      option.disabled?'Max level':'Build',
+      !construction.canBuild||option.disabled||construction.treasury<option.cost,
+      {action:'management-start-construction',buildingId:option.id,cityId:''}
+    );
+    stateGrid.appendChild(card);
+  });
+  stateSection.appendChild(stateGrid);
+  managementPanelContent.appendChild(stateSection);
+
+  const citySection=document.createElement('section');
+  citySection.className='management-construction-section';
+  const cityHeading=document.createElement('h3');
+  cityHeading.textContent='City buildings';
+  citySection.appendChild(cityHeading);
+  const cityActions=document.createElement('div');
+  cityActions.className='management-panel-actions';
+  construction.cities.forEach(city=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.action='management-select-city';
+    button.dataset.cityId=city.id;
+    button.textContent=`${city.name} · ${new Intl.NumberFormat().format(city.population)}${city.coastal?' · Coastal':''}`;
+    button.setAttribute('aria-pressed',String(city.selected));
+    cityActions.appendChild(button);
+  });
+  citySection.appendChild(cityActions);
+
+  const selectedCity=construction.cities.find(city=>city.selected);
+  if(selectedCity){
+    managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(construction.treasury)} · ${selectedCity.name} funds: €${window.ECONOMY.formatMoney(selectedCity.treasury)}`;
+    const cityGrid=document.createElement('div');
+    cityGrid.className='management-panel-grid';
+    selectedCity.options.forEach(option=>{
+      const icon=CONSTRUCTION_ICONS[option.id];
+      const coastalDisabled=option.coastalRequired&&!selectedCity.coastal;
+      const card=createManagementCard(
+        icon?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
+        `${option.name} · €${window.ECONOMY.formatMoney(option.cost)} · ${selectedCity.name}`,
+        constructionOptionDetails(option,coastalDisabled),
+        coastalDisabled?'Coastal only':option.disabled?'Max level':'Build',
+        !construction.canBuild||option.disabled||coastalDisabled||construction.treasury<option.cost,
+        {action:'management-start-construction',buildingId:option.id,cityId:selectedCity.id}
+      );
+      cityGrid.appendChild(card);
+    });
+    citySection.appendChild(cityGrid);
+  }else{
+    const hint=document.createElement('p');
+    hint.className='management-construction-hint';
+    hint.textContent='Select a city to view its buildings.';
+    citySection.appendChild(hint);
+  }
+  managementPanelContent.appendChild(citySection);
+}
+
+function renderManagementMilitary(){
+  managementPanelTitle.textContent='Military';
+  const troops=[...troopsByRegion.entries()].flatMap(([regionId,regionalTroops])=>{
+    if(owner[regionId]!==me)return[];
+    return regionalTroops.map(troop=>({regionId,troops:regionalTroops,troop}));
+  });
+  const totalUnits=troops.reduce((total,entry)=>total+getTroopCount(entry.troop),0);
+  const selected=getSelectedPlayerTroops();
+  const selectedSupport=getSelectedSupportUnits();
+  const ownedAircraft=aircraft.filter(unit=>unit.ownerId===me);
+  const ownedShips=ships.filter(unit=>unit.ownerId===me);
+  const borderingNationIds=getPlayerBorderingNationIds();
+  managementPanelStatus.textContent=`${selected.length?getSelectedTroopSummary(selected):'Selected ground units: none.'} Aircraft and ships selected: ${selectedSupport.length}.`;
+  const renderKey=JSON.stringify([
+    troops.map(({regionId,troop})=>[
+      regionId,troop.id,troop.type,getTroopCount(troop),
+      Math.ceil(getTroopHealth(troop)),Math.ceil(getTroopMaxHealth(troop)),
+      selectedTroopIds.has(troop.id),Boolean(troop.movement)
+    ]),
+    sel,borderingNationIds,autoAdvanceEnabled,managementFrontlineOptionsOpen,
+    ownedAircraft,ownedShips,[...selectedAircraftIds],[...selectedShipIds]
+  ]);
+  if(renderKey===managementMilitaryRenderKey)return;
+  managementMilitaryRenderKey=renderKey;
+  managementPanelContent.replaceChildren();
+  const actions=document.createElement('div');
+  actions.className='management-panel-actions';
+  ['select-all','clear-selected','merge-selected','move-selected','assign-frontline'].forEach(action=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.action=`management-${action}-units`;
+    const labels={'select-all':'Select all units','clear-selected':'Clear selection',
+      'merge-selected':'Merge selected','move-selected':'Move selected','assign-frontline':'Assign frontline'};
+    button.textContent=labels[action];
+    button.disabled=action==='select-all'?totalUnits+ownedAircraft.length+ownedShips.length===0:
+      action==='clear-selected'?selected.length+selectedSupport.length===0:
+      selected.length===0||(action==='merge-selected'&&autoAdvanceEnabled)
+      ||(action==='assign-frontline'&&borderingNationIds.length===0);
+    if(action==='assign-frontline')button.setAttribute('aria-expanded',String(managementFrontlineOptionsOpen));
+    actions.appendChild(button);
+  });
+  managementPanelContent.append(actions);
+  if(managementFrontlineOptionsOpen&&selected.length&&borderingNationIds.length){
+    const options=document.createElement('div');
+    options.className='management-panel-actions';
+    borderingNationIds.forEach(nationId=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.action='management-frontline-nation';
+      button.dataset.enemyId=nationId;
+      button.textContent=nationName(nationId);
+      options.appendChild(button);
+    });
+    managementPanelContent.appendChild(options);
+  }
+  const grid=document.createElement('div');
+  grid.className='management-panel-grid';
+  troops.forEach(({regionId,troop})=>{
+    const definition=GROUND_UNITS[troop.type];
+    if(!definition)return;
+    const card=createManagementCard(
+      `/troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
+      `${definition.name} ×${getTroopCount(troop)}`,
+      `${R[regionId].name} · Health ${Math.ceil(getTroopHealth(troop))}/${Math.ceil(getTroopMaxHealth(troop))} · Attack ${definition.attack} · Defence ${definition.defence}${definition.airRange?` · Air attack ${definition.airAttack} · Anti-air range ${definition.airRange}`:''}`,
+      selectedTroopIds.has(troop.id)?'Selected':'Select',
+      false,
+      {action:'management-select-unit',unitId:troop.id}
+    );
+    card.classList.toggle('selected',selectedTroopIds.has(troop.id));
+    card.querySelector('button').setAttribute('aria-pressed',String(selectedTroopIds.has(troop.id)));
+    grid.appendChild(card);
+  });
+  managementPanelContent.appendChild(grid);
+  [
+    {name:'Aircraft',units:ownedAircraft,definitions:AIR_UNITS,selectedIds:selectedAircraftIds,category:'aircraft',icon:CONSTRUCTION_ICONS.airport},
+    {name:'Ships',units:ownedShips,definitions:NAVAL_ASSETS,selectedIds:selectedShipIds,category:'ship',icon:CONSTRUCTION_ICONS.port}
+  ].forEach(({name,units,definitions,selectedIds,category,icon})=>{
+    const section=document.createElement('section');
+    section.className='management-construction-section';
+    const heading=document.createElement('h3');
+    heading.textContent=name;
+    section.appendChild(heading);
+    if(!units.length){
+      const empty=document.createElement('p');
+      empty.textContent=`No ${name.toLowerCase()} recruited.`;
+      section.appendChild(empty);
+    }else{
+      const supportGrid=document.createElement('div');
+      supportGrid.className='management-panel-grid';
+      units.forEach(unit=>{
+        const isSelected=selectedIds.has(unit.id);
+        const card=createManagementCard(
+          supportUnitIconPath(definitions[unit.type],icon),
+          `${definitions[unit.type].name} #${unit.id}`,
+          `${R[unit.homeRegionId].name} · Health ${Math.ceil(unit.health)}/${category==='aircraft'?definitions[unit.type].AirMaxHealth:definitions[unit.type].maxHealth} · ${unit.grounded||unit.dockedPortId?'At base':unit.attack||unit.attackRegionId?'Attacking':unit.target||unit.route?.length?'Moving':'Ready'}${category==='ship'&&definitions[unit.type].airRange?` · Anti-air range ${definitions[unit.type].airRange}`:''}`,
+          isSelected?'Selected':'Select',false,
+          {action:'management-select-support',category,unitId:unit.id},
+          definitions[unit.type].sprite?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:null
+        );
+        card.classList.toggle('selected',isSelected);
+        card.querySelector('button').setAttribute('aria-pressed',String(isSelected));
+        const controls=document.createElement('div');
+        const bases=document.createElement('select');
+        bases.dataset.role='support-base';
+        bases.setAttribute('aria-label',`Base for ${definitions[unit.type].name} #${unit.id}`);
+        const availableCities=CITIES.filter(city=>owner[city.regionId]===me
+          &&cityBuildings.get(city.id)[category==='aircraft'?'airport':'port']>0);
+        const availableBases=availableCities.map(city=>({id:city.id,name:city.city}));
+        if(category==='ship'){
+          regionIdsByOwner.get(me).forEach(regionId=>{
+            if(regionBuildings.get(regionId).port>0)availableBases.push({id:`region:${regionId}`,name:R[regionId].name});
+          });
+        }
+        availableBases.forEach(base=>{
+          const option=document.createElement('option');
+          option.value=base.id;option.textContent=base.name;option.selected=base.id===unit.baseCityId;
+          bases.appendChild(option);
+        });
+        controls.appendChild(bases);
+        const baseButton=document.createElement('button');
+        baseButton.type='button';baseButton.dataset.action='management-support-base';
+        baseButton.dataset.category=category;baseButton.dataset.unitId=String(unit.id);
+        baseButton.dataset.operation=unit.grounded||unit.dockedPortId?'deploy':'recall';
+        baseButton.textContent=unit.grounded||unit.dockedPortId?'Deploy':'Return / rebase';
+        baseButton.disabled=!availableBases.length;
+        controls.appendChild(baseButton);
+        if(definitions[unit.type].capacity){
+          const cargo=document.createElement('p');
+          const count=(unit.cargo||[]).reduce((sum,troop)=>sum+getTroopCount(troop),0);
+          cargo.textContent=`Cargo: ${count}/${definitions[unit.type].capacity} units${category==='ship'?` · Load from ${R[sel].name}`:' · Paratroopers only'}`;
+          controls.appendChild(cargo);
+          const troopSelect=document.createElement('select');
+          troopSelect.dataset.role='support-cargo';
+          troopSelect.setAttribute('aria-label',`Troops to load into ${definitions[unit.type].name} #${unit.id}`);
+          const cargoRegion=category==='aircraft'?supportBase(unit)?.regionId:sel;
+          (troopsByRegion.get(cargoRegion)||[]).filter(troop=>
+            !troop.movement&&(category==='ship'||troop.type==='paratrooper')
+          ).forEach(troop=>{
+            const option=document.createElement('option');
+            option.value=String(troop.id);option.textContent=`${GROUND_UNITS[troop.type].name} ×${getTroopCount(troop)}`;
+            troopSelect.appendChild(option);
+          });
+          controls.appendChild(troopSelect);
+          const amount=document.createElement('input');
+          amount.type='number';amount.min='1';amount.max=String(definitions[unit.type].capacity-count);
+          amount.value='1';amount.dataset.role='support-cargo-amount';amount.setAttribute('aria-label','Number of units to load');
+          controls.appendChild(amount);
+          (category==='aircraft'?['load','drop']:['load']).forEach(operation=>{
+            const button=document.createElement('button');
+            button.type='button';button.dataset.action='management-support-cargo';
+            button.dataset.category=category;button.dataset.unitId=String(unit.id);button.dataset.operation=operation;
+            button.textContent=operation==='load'?'Load troops':'Drop troops';
+            button.disabled=operation==='load'?!troopSelect.children.length||count>=definitions[unit.type].capacity:!count;
+            controls.appendChild(button);
+          });
+        }
+        card.children[1].appendChild(controls);
+        supportGrid.appendChild(card);
+      });
+      section.appendChild(supportGrid);
+    }
+    managementPanelContent.appendChild(section);
+  });
+  const supportNotice=document.createElement('p');
+  supportNotice.textContent='Select aircraft or ships, close this panel, then click a destination or enemy target. Loaded transport ships land troops when ordered to a coast. Merge and frontline orders apply to ground units only.';
+  managementPanelContent.appendChild(supportNotice);
+}
+
+$('management-panel-close').addEventListener('click',closeManagementPanel);
+managementPanel.addEventListener('click',event=>{
+  if(event.target===managementPanel)closeManagementPanel();
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!managementPanel.hidden){
+    closeManagementPanel();
+    event.stopPropagation();
+  }
+});
+managementPanelContent.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-action]');
+  if(!button||!sel||owner[sel]!==me)return;
+  const action=button.dataset.action;
+  if(action==='management-recruit-unit'){
+    const unit=GROUND_UNITS[button.dataset.unitId];
+    if(!unit)return;
+    const cost=button.dataset.unitId==='infantry'?getInfantryRecruitmentCost(sel,unit.money):unit.money;
+    const manpowerCost=Math.max(0,Math.floor(unit.manpower||0));
+    if(treasury.total(me)<cost||getAvailableManpower()<manpowerCost){
+      managementPanelStatus.textContent='Not enough money or manpower.';
+      return;
+    }
+    if(!treasury.spend(me,cost)){
+      managementPanelStatus.textContent='Not enough money.';
+      return;
+    }
+    const project=startTroopRecruitment(sel,button.dataset.unitId,cost);
+    if(!project)throw new Error(`Failed to queue ${unit.name} after payment.`);
+    managementPanelStatus.textContent=`${unit.name} queued (position ${project.queuePosition}).`;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    renderManagementRecruitment();
+  }else if(action==='management-recruit-support'){
+    const result=recruitSupportUnit(sel,button.dataset.unitId,button.dataset.category);
+    if(result.success)render({regionIds:[],updateBorders:false,updateLabels:false});
+    renderManagementRecruitment();
+    managementPanelStatus.textContent=result.message;
+  }else if(action==='management-start-construction'){
+    closeManagementPanel();
+    startConstruction(sel,button.dataset.buildingId,button.dataset.cityId||null);
+  }else if(action==='management-select-city'){
+    select(sel,button.dataset.cityId);
+    renderManagementConstruction();
+  }else if(action==='management-select-unit'){
+    const troopId=Number(button.dataset.unitId);
+    const located=findTroopRegion(troopId);
+    if(!located||owner[located.regionId]!==me){
+      console.error('Cannot select a unit that is not controlled by the player.');
+      return;
+    }
+    selectedTroopIds.has(troopId)?selectedTroopIds.delete(troopId):selectedTroopIds.add(troopId);
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='management-select-support'){
+    const category=button.dataset.category;
+    const units=category==='aircraft'?aircraft:category==='ship'?ships:null;
+    const selectedIds=category==='aircraft'?selectedAircraftIds:category==='ship'?selectedShipIds:null;
+    const unit=units&&units.find(candidate=>candidate.id===Number(button.dataset.unitId)&&candidate.ownerId===me);
+    if(!unit||!selectedIds){
+      console.error('Cannot select an aircraft or ship not controlled by the player.');
+      return;
+    }
+    selectedIds.has(unit.id)?selectedIds.delete(unit.id):selectedIds.add(unit.id);
+    supportOrdersActive=getSelectedSupportUnits().length>0;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='management-support-base'||action==='management-support-cargo'){
+    const category=button.dataset.category;
+    const units=category==='aircraft'?aircraft:ships;
+    const unit=units.find(candidate=>candidate.id===Number(button.dataset.unitId)&&candidate.ownerId===me);
+    if(!unit){
+      managementPanelStatus.textContent='This unit is no longer available.';
+      return;
+    }
+    const card=button.closest('.management-panel-card');
+    let result;
+    if(action==='management-support-base'){
+      result=manageSupportBase(unit,category,card.querySelector('[data-role="support-base"]').value,button.dataset.operation);
+    }else if(button.dataset.operation==='load'){
+      result=loadSupportCargo(unit,Number(card.querySelector('[data-role="support-cargo"]').value),
+        Number(card.querySelector('[data-role="support-cargo-amount"]').value),category);
+    }else result=dropSupportCargo(unit);
+    if(result.success)render({regionIds:[],updateBorders:false,updateLabels:false});
+    managementPanelStatus.textContent=result.message;
+  }else if(action==='management-select-all-units'){
+    selectAllPlayerTroops();
+    aircraft.filter(unit=>unit.ownerId===me).forEach(unit=>selectedAircraftIds.add(unit.id));
+    ships.filter(unit=>unit.ownerId===me).forEach(unit=>selectedShipIds.add(unit.id));
+    supportOrdersActive=getSelectedSupportUnits().length>0;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='management-clear-selected-units'){
+    clearSelectedUnits();
+    managementFrontlineOptionsOpen=false;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='management-assign-frontline-units'){
+    managementFrontlineOptionsOpen=!managementFrontlineOptionsOpen;
+    renderManagementMilitary();
+  }else if(action==='management-frontline-nation'){
+    if(assignPlayerFrontline(button.dataset.enemyId,getSelectedPlayerTroops())){
+      managementFrontlineOptionsOpen=false;
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+    }
+  }else if(action==='management-move-selected-units'){
+    if(selectedTroopIds.size===0)return;
+    const first=[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).find(Boolean);
+    if(!first)return;
+    troopMoveSelection={unitId:first.troop.id,fromRegionId:first.regionId,selectedIds:[...selectedTroopIds]};
+    closeManagementPanel();
+    select(first.regionId);
+  }else if(action==='management-merge-selected-units'){
+    if(autoAdvanceEnabled)return;
+    const selected=[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).filter(Boolean);
+    const groups=new Map();
+    selected.forEach(entry=>{
+      if(!groups.has(entry.troop.type))groups.set(entry.troop.type,[]);
+      groups.get(entry.troop.type).push(entry);
+    });
+    groups.forEach(entries=>{
+      if(entries.length<2)return;
+      const primary=entries[0];
+      const definition=GROUND_UNITS[primary.troop.type];
+      if(!definition)return;
+      preserveMergedMissileCooldown(primary.troop,entries.map(entry=>entry.troop));
+      entries.forEach(entry=>cancelTroopMovement(entry.troop));
+      primary.troop.count=entries.reduce((sum,entry)=>sum+getTroopCount(entry.troop),0);
+      primary.troop.health=entries.reduce((sum,entry)=>sum+getTroopHealth(entry.troop),0);
+      primary.troop.maxHealth=definition.maxHealth*primary.troop.count;
+      entries.slice(1).forEach(entry=>{
+        const index=entry.troops.indexOf(entry.troop);
+        if(index>=0)entry.troops.splice(index,1);
+        selectedTroopIds.delete(entry.troop.id);
+      });
+    });
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }
+});
+
+function postEconomyState(){
+  postTimeState();
+  postLawsState();
+  updateConstructionInterface();
+}
+
+function updateNationFlag(){
+  nationGui.contentWindow.postMessage({
+    type:'controlled-nation',
+    flagTag:me==='ru'&&sovietUnionFormed?SOVIET_UNION.flagTag
+      :me==='de'&&germanReichFormed?GERMAN_REICH.flagTag
+      :me==='cz'&&czechoslovakiaFormed?CZECHOSLOVAKIA.flagTag
+      :me===yugoslaviaPlayerId&&yugoslaviaFormed?YUGOSLAVIA.flagTag
+      :me===nordicUnionPlayerId&&nordicUnionFormed?NORDIC.flagTag:N[me].flagTag||me,
+    name:nationName(me)
+  },'*');
+  postTimeState();
+}
+nationGui.addEventListener('load',updateNationFlag);
+lawsFrame.addEventListener('load',postLawsState);
+
+function postTimeState(){
+  if(!timeGui.contentWindow)return;
+  const nation=N[me];
+  const {income,upkeep,netIncome}=calculateMonthlyEconomy();
+  const moneyBalance=treasury.total(me);
+  const availableManpower=Math.floor(getAvailableManpower());
+  if(!Number.isFinite(nation.population)||!Number.isFinite(nation.populationChangePercent)
+    ||!Number.isSafeInteger(moneyBalance)||moneyBalance<0
+    ||!Number.isSafeInteger(availableManpower)||availableManpower<0){
+    throw new Error(`Population, treasury or manpower data is unavailable for controlled nation "${me}".`);
+  }
+  timeGui.contentWindow.postMessage({
+    type:'time-state',
+    ...GameTime.state,
+    money:moneyBalance,
+    income,upkeep,netIncome,
+    population:nation.population,
+    populationChangePercent:nation.populationChangePercent,
+    availableManpower
+  },'*');
+}
+timeGui.addEventListener('load',postTimeState);
+window.addEventListener('message',event=>{
+  if(event.source!==timeGui.contentWindow||!event.data||event.data.type!=='time-control')return;
+  const {action,speed}=event.data;
+  if(action==='toggle')GameTime.toggle();
+  else if(action==='speed')GameTime.setSpeed(speed);
+  postTimeState();
+});
+window.addEventListener('message',event=>{
+  if(event.source===nationGui.contentWindow&&event.data&&event.data.type==='open-laws'){
+    openLaws();
+    return;
+  }
+  if(event.source!==lawsFrame.contentWindow||!event.data||event.data.type!=='laws-action')return;
+  if(event.data.action!=='set-law'){
+    console.error(`Laws screen requested unknown action "${event.data.action}".`);
+    return;
+  }
+  const value=Number(event.data.value);
+  if(event.data.category==='conscription'){
+    if(!CONSCRIPTION_LEVELS.has(value)){
+      console.error(`Laws screen requested invalid conscription level "${event.data.value}".`);
+      return;
+    }
+    if(laws.conscription!==value)manpowerSpent=0;
+    laws.conscription=value;
+  }else if(event.data.category==='taxation'){
+    if(!TAXATION_REVENUE_PER_100K.has(value)){
+      console.error(`Laws screen requested invalid taxation level "${event.data.value}".`);
+      return;
+    }
+    laws.taxation=value;
+  }else{
+    console.error(`Laws screen requested unknown category "${event.data.category}".`);
+    return;
+  }
+  postLawsState();
+  postTimeState();
+  updateConstructionInterface();
+});
+GameTime.onDay(date=>{
+  const hasConstruction=constructionQueue.length>0;
+const hasRecruitment=typeof troopRecruitmentQueue!=='undefined'&&troopRecruitmentQueue.length>0;
+  const isMonthlyIncomeDay=date.getUTCDate()===1;
+  advanceConstruction();
+if(typeof advanceTroopRecruitment==='function'&&advanceTroopRecruitment())render({regionIds:[],updateBorders:false,updateLabels:false});
+  if(window.POPULATION_DATA&&typeof window.POPULATION_DATA.updateDaily==='function'){
+    window.POPULATION_DATA.updateDaily(date,owner,getFarmGrowthBonuses(),getHospitalDeathReductions());
+  }
+  if(isMonthlyIncomeDay){
+    nationIds.forEach(nationId=>{
+      const {credits,upkeep,constructionCredits}=calculateMonthlyEconomy(nationId,true);
+      treasury.credit(credits);
+      constructionCredits.forEach((amount,key)=>{
+        const total=(constructionIncome.get(key)||0)+amount;
+        if(!Number.isSafeInteger(total))throw new Error(`Construction income exceeds the safe integer limit: ${key}`);
+        constructionIncome.set(key,total);
+      });
+      treasury.spend(nationId,Math.min(upkeep,treasury.total(nationId)));
+    });
+  }
+  postEconomyState();
+  if(hasConstruction||hasRecruitment||isMonthlyIncomeDay)postControlState();
+});
+GameTime.onDay(processTroopMovements);
+GameTime.onDay(processSupportAI);
+GameTime.onDay(processSupportUnits);
+GameTime.onDay(processEntrenchment);
+GameTime.onDay(processWarGoalJustifications);
+setInterval(()=>{
+  const menuOpen=!$('game-menu').hidden;
+  if(GameTime.tick(menuOpen))postTimeState();
+  if(!menuOpen)updateSupportMissilePositions();
+},100);
+
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!troopInterfaceOverlay.hidden)closeTroopInterface();
+  else if(event.key==='Escape'&&!lawsOverlay.hidden)closeLaws();
+});
+
+let activeWarWidgetNation=null;
+function updateWarWidget(){
+  const activeWar=activeWars.size?[...activeWars.keys()][0]:null;
+  activeWarWidgetNation=activeWar;
+  if(!activeWar){
+    warWidget.hidden=true;
+    peaceOptions.hidden=true;
+    warSurrenderProgress.value=0;
+    return;
+  }
+  const enemyProgress=calculateSurrenderProgress(activeWar);
+  const ownProgress=calculateNationLossProgress(me);
+  warWidget.hidden=false;
+  warWidget.style.width='';
+  warSurrenderProgress.value=enemyProgress;
+  warEnemyButton.title=`${nationName(me)}–${nationName(activeWar)} War · Enemy surrender ${enemyProgress}%`;
+  warEnemyFlag.alt=`${nationName(activeWar)} flag`;
+  warEnemyFlag.onerror=()=>{
+    warEnemyFlag.hidden=true;
+  };
+  const flagTag=N[activeWar]?.flagTag||activeWar;
+  if(!/^[a-z0-9_]+$/i.test(flagTag)){
+    warEnemyFlag.hidden=true;
+  }else{
+    warEnemyFlag.hidden=false;
+    warEnemyFlag.src=getNationFlagPath(activeWar);
+  }
+  $('peace-own-name').textContent=nationName(me);
+  $('peace-enemy-name').textContent=nationName(activeWar);
+  $('peace-war-name').textContent=`${nationName(me)}–${nationName(activeWar)} War`;
+  $('peace-own-progress').value=ownProgress;
+  $('peace-own-progress-text').textContent=`${ownProgress}% lost`;
+  $('peace-enemy-progress').value=enemyProgress;
+  $('peace-enemy-progress-text').textContent=`${enemyProgress}% surrendered`;
+  $('peace-own-casualties').textContent=new Intl.NumberFormat().format(getNationCasualties(me));
+  $('peace-enemy-casualties').textContent=new Intl.NumberFormat().format(getNationCasualties(activeWar));
+  $('peace-own-flag').src=getNationFlagPath(me);
+  $('peace-enemy-flag').src=getNationFlagPath(activeWar);
+  whitePeace.disabled=false;
+  forceDemands.disabled=enemyProgress<80;
+  surrenderButton.disabled=ownProgress<50;
+  $('peace-requirements').textContent=
+    `Force demands: enemy surrender 80% (current ${enemyProgress}%). Surrender: your territory loss 50% (current ${ownProgress}%). White peace: no requirements.`;
+}
+warEnemyButton.addEventListener('click',()=>{
+  peaceOptions.hidden=false;
+  updateWarWidget();
+});
+peaceClose.addEventListener('click',()=>{peaceOptions.hidden=true;});
+peaceOptions.addEventListener('click',event=>{
+  if(event.target===peaceOptions)peaceOptions.hidden=true;
+});
+whitePeace.addEventListener('click',()=>{
+  if(!activeWarWidgetNation)return;
+  const enemyId=activeWarWidgetNation;
+  troopMovements.forEach((movement,troopId)=>{
+    const located=findTroopRegion(troopId);
+    if(located&&(owner[located.regionId]===me||owner[located.regionId]===enemyId)){
+      cancelTroopMovement(located.troop);
+    }
+  });
+  if(window.AI_MILITARY&&typeof window.AI_MILITARY.endWar==='function'){
+    window.AI_MILITARY.endWar(me,enemyId);
+  }
+  activeWars.delete(enemyId);
+  justifiedWarGoals.delete(enemyId);
+  warGoalJustifications.delete(enemyId);
+  peaceOptions.hidden=true;
+  render({regionIds:[],updateBorders:false,updateLabels:false});
+});
+surrenderButton.addEventListener('click',()=>{
+  if(!activeWarWidgetNation)return;
+  const enemyId=activeWarWidgetNation;
+  const ownProgress=calculateNationLossProgress(me);
+  if(ownProgress<50){
+    console.error('Surrender requires at least 50% territory loss.');
+    return;
+  }
+  troopMovements.forEach((movement,troopId)=>{
+    const located=findTroopRegion(troopId);
+    if(located&&(owner[located.regionId]===me||owner[located.regionId]===enemyId)){
+      cancelTroopMovement(located.troop);
+    }
+  });
+  if(window.AI_MILITARY&&typeof window.AI_MILITARY.endWar==='function'){
+    window.AI_MILITARY.endWar(me,enemyId);
+  }
+  activeWars.delete(enemyId);
+  justifiedWarGoals.delete(enemyId);
+  warGoalJustifications.delete(enemyId);
+  peaceOptions.hidden=true;
+  showBattleMessage(sel,`${nationName(me)} surrendered to ${nationName(enemyId)}.`);
+  render({regionIds:[],updateBorders:false,updateLabels:false});
+});
+forceDemands.addEventListener('click',()=>{
+  if(!activeWarWidgetNation)return;
+  const progress=calculateSurrenderProgress(activeWarWidgetNation);
+  if(progress<80){
+    console.error('Force demands requires at least 80% enemy surrender progress.');
+    return;
+  }
+  const enemyId=activeWarWidgetNation;
+  const war=activeWars.get(enemyId);
+  const goal=war?.goal||getWarGoal(enemyId);
+  const claimedRegions=goal
+    ?(goal.annexFully?[...regionIdsByOwner.get(enemyId)]:[...goal.regionIds])
+    :[];
+  troopMovements.forEach((movement,troopId)=>{
+    const located=findTroopRegion(troopId);
+    if(located&&(owner[located.regionId]===me||owner[located.regionId]===enemyId)){
+      cancelTroopMovement(located.troop);
+    }
+  });
+  if(window.AI_MILITARY&&typeof window.AI_MILITARY.endWar==='function'){
+    window.AI_MILITARY.endWar(me,enemyId);
+  }
+  const transferredRegions=new Set(claimedRegions);
+  claimedRegions.forEach(regionId=>setRegionOwner(regionId,me,transferredRegions));
+  window.POPULATION_DATA.updateControlledPopulations(owner);
+  activeWars.delete(enemyId);
+  justifiedWarGoals.delete(enemyId);
+  warGoalJustifications.delete(enemyId);
+  peaceOptions.hidden=true;
+  render({regionIds:claimedRegions,updateBorders:true,updateLabels:true});
+});
+
+function postControlState(){
+  const selectedNeighbors=sel?[...neighborsByRegion.get(sel)]:[];
+  const sovietCoreProgress=me==='ru'?getSovietCoreProgress():[];
+  const germanCoreProgress=me==='de'?getGermanReichCoreProgress():[];
+  const selectedOwner=sel?owner[sel]:null;
+  const warGoal=selectedOwner&&selectedOwner!==me?getWarGoal(selectedOwner):null;
+  const justification=selectedOwner&&selectedOwner!==me?warGoalJustifications.get(selectedOwner)||null:null;
+  const enemyTreasury=selectedOwner&&selectedOwner!==me?treasury.total(selectedOwner):0;
+  const selected=sel?{
+    id:sel,
+    name:R[sel].name,
+    cityId:selectedCityId,
+    coreName:nationName(R[sel].core),
+    ownerId:owner[sel],
+    ownerName:nationName(owner[sel]),
+    recruitmentCost:owner[sel]===me?getInfantryRecruitmentCost(sel):null,
+    availableManpower:owner[sel]===me?getAvailableManpower():0,
+    enemyRegions:owner[sel]!==me?getEnemyRegions(owner[sel]):[],
+    enemyTreasury,
+    atWar:isAtWarWith(owner[sel]),
+    warGoal:warGoal?{regionIds:[...warGoal.regionIds],annexFully:warGoal.annexFully}:null,
+    justification:justification?{
+      elapsedDays:justification.elapsedDays,
+      remainingDays:justification.remainingDays,
+      totalDays:justification.totalDays,
+      complete:justification.complete
+    }:null,
+    troops:troopsByRegion.get(sel),
+    movingTroopId:troopMoveSelection&&troopMoveSelection.fromRegionId===sel?troopMoveSelection.unitId:null,
+    moveTargets:owner[sel]===me
+      ?[...getOwnedMoveTargets(sel),...getWarMoveTargets(sel)].map(id=>({id,name:R[id].name,enemy:owner[id]!==me}))
+      :[],
+    neighbors:selectedNeighbors.map(id=>({
+      id,
+      name:R[id].name+(home(id)!==home(sel)?` (${nationName(home(id))})`:'' ),
+      ownerName:nationName(owner[id]),
+      color:col(id)
+    })),
+    construction:getConstructionData(sel),
+    recruitment:getRegionRecruitmentQueue(sel)
+  }:null;
+  controlPanel.contentWindow.postMessage({
+    type:'control-state',
+    playerId:me,
+    playerName:nationName(me),
+    autoAdvanceEnabled,
+    moneyBalance:treasury.total(me),
+    heldCount:regionIdsByOwner.get(me).size,
+    totalRegions:ids.length,
+    military:{
+      totalUnits:[...troopsByRegion.entries()].reduce((total,[regionId,troops])=>{
+        if(owner[regionId]!==me)return total;
+        return total+troops.reduce((sum,troop)=>sum+getTroopCount(troop),0);
+      },0)+aircraft.filter(unit=>unit.ownerId===me).length+ships.filter(unit=>unit.ownerId===me).length,
+      selectedUnits:[...selectedTroopIds].reduce((total,troopId)=>{
+        const located=findTroopRegion(troopId);
+        if(!located||owner[located.regionId]!==me)return total;
+        return total+getTroopCount(located.troop);
+      },0)+getSelectedSupportUnits().length
+    },
+    sovietUnionFormed,
+    canReformSovietUnion:canReformSovietUnion(),
+    sovietCoreProgress,
+    germanReichFormed,
+    canReformGermanReich:canReformGermanReich(),
+    germanCoreProgress,
+    czechoslovakiaFormed,
+    canReformCzechoslovakia:canReformCzechoslovakia(),
+    czechCoreProgress:getCzechoslovakiaCoreProgress(),
+    yugoslaviaFormed,
+    canReformYugoslavia:canReformYugoslavia(),
+    yugoslavCoreProgress:getYugoslaviaCoreProgress(me),
+    nordicUnionFormed,
+    canFormNordicUnion:canFormNordicUnion(),
+    nordicCoreProgress:getNordicCoreProgress(me),
+    warJustifications:[...warGoalJustifications.entries()].map(([nationId,justification])=>({
+      nationId,
+      nationName:nationName(nationId),
+      elapsedDays:justification.elapsedDays,
+      remainingDays:justification.remainingDays,
+      totalDays:justification.totalDays,
+      complete:justification.complete
+    })),
+    selected
+  },'*');
+}
+controlPanel.addEventListener('load',postControlState);
+window.addEventListener('message',event=>{
+  if(event.source===controlPanel.contentWindow&&event.data&&event.data.type==='management-panel-open'){
+    openManagementPanel(event.data.tab);
+    return;
+  }
+  if(event.source===troopInterfaceFrame.contentWindow&&event.data&&event.data.type==='troop-interface-action'){
+    const {action,regionId,unitId}=event.data;
+    if(regionId!==activeTroopRegion||!regions.has(regionId)||owner[regionId]!==me){
+      console.error('Troop interface requested an action for a state the player does not control.');
+      return;
+    }
+    const troops=troopsByRegion.get(regionId);
+    if(action==='divide-unit'){
+      const troop=troops.find(unit=>unit.id===unitId);
+      if(!troop||troop.movement||(troop.count||1)<2){
+        console.error('Troop interface requested a division that cannot be performed.');
+        return;
+      }
+      const count=troop.count||1;
+      const definition=GROUND_UNITS[troop.type];
+      if(!definition)return;
+      const healthPerUnit=Math.max(0,getTroopHealth(troop)/count);
+      const remainingCount=count-1;
+      troop.count=count-1;
+      troop.health=remainingCount*healthPerUnit;
+      troop.maxHealth=definition.maxHealth*remainingCount;
+      const divided=createTroop(troop.type,1);
+      divided.health=healthPerUnit;
+      divided.maxHealth=definition.maxHealth;
+      if(troop.missileCooldown>0)divided.missileCooldown=troop.missileCooldown;
+      troops.push(divided);
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+      return;
+    }
+    if(action==='select-all-units'){
+      selectAllPlayerTroops();
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+      return;
+    }
+    if(action==='clear-selected-units'){
+      clearSelectedUnits();
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+      return;
+    }
+    if(action==='select-unit'){
+      const troop=troops.find(unit=>unit.id===unitId);
+      if(!troop){
+        console.error('Troop interface requested an unavailable unit.');
+        return;
+      }
+      selectedTroopIds.has(unitId)?selectedTroopIds.delete(unitId):selectedTroopIds.add(unitId);
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+      return;
+    }
+    if(action==='set-frontline'){
+      const enemyId=typeof event.data.enemyId==='string'?event.data.enemyId:null;
+      const selected=getSelectedPlayerTroops();
+      const sourceEntries=selected.length
+        ?selected
+        :troopsByRegion.get(regionId).map(troop=>({
+          regionId,
+          troops:troopsByRegion.get(regionId),
+          troop
+        }));
+      if(assignPlayerFrontline(enemyId,sourceEntries)){
+        render({regionIds:[],updateBorders:false,updateLabels:false});
+      }
+      return;
+    }
+    if(action==='auto-advance'){
+      if(!frontlineEnabledEnemyId){
+        console.error('Auto Advance requires a frontline.');
+        return;
+      }
+      autoAdvanceEnabled=true;
+      let started=0;
+      frontlineAssignments.forEach((enemyId,troopId)=>{
+        if(enemyId!==frontlineEnabledEnemyId)return;
+        const located=findTroopRegion(troopId);
+        if(!located||located.regionId===undefined)return;
+        if(startTroopAdvanceAgainst(located.troop,located.regionId,enemyId))started++;
+      });
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+      if(started===0)console.error('No frontline troops can advance against adjacent enemy states.');
+      return;
+    }
+    const troop=troops.find(unit=>unit.id===unitId);
+    if(!troop){
+      console.error('Troop interface requested an action for a unit not stationed in this state.');
+      return;
+    }
+    if(action==='disband-unit'){
+      troops.splice(troops.indexOf(troop),1);
+      if(!troops.length)closeTroopInterface();
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+    }else if(action==='cancel-troop-movement'){
+      if(!cancelTroopMovement(troop)){
+        console.error('Troop interface requested cancellation for a troop that is not moving.');
+        return;
+      }
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+    }else if(action==='merge-units'){
+      if(autoAdvanceEnabled){
+        console.error('Troops cannot merge while Auto Advance is active.');
+        return;
+      }
+      const sameType=troops.filter(unit=>unit.type===troop.type);
+      if(sameType.length<2){
+        console.error('Troop interface requested a merge without another matching unit.');
+        return;
+      }
+      troop.count=sameType.reduce((total,unit)=>total+(unit.count||1),0);
+      troop.health=sameType.reduce((total,unit)=>total+getTroopHealth(unit),0);
+      troop.maxHealth=sameType.reduce((total,unit)=>total+getTroopMaxHealth(unit),0);
+      preserveMergedMissileCooldown(troop,sameType);
+      const mergedUnits=new Set(sameType.filter(unit=>unit!==troop));
+      for(let index=troops.length-1;index>=0;index--){
+        if(mergedUnits.has(troops[index]))troops.splice(index,1);
+      }
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+    }else if(action==='begin-troop-move'){
+      if(troop.movement){
+        console.error('Troop interface requested a move while the troop is already marching.');
+        return;
+      }
+      if(getOwnedMoveTargets(regionId).length===0&&getWarMoveTargets(regionId).length===0){
+        console.error('Troop interface requested a move with no reachable owned state.');
+        return;
+      }
+      troopMoveSelection=null;
+      select(regionId);
+      troopMoveSelection={unitId:troop.id,fromRegionId:regionId};
+      closeTroopInterface();
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+    }else{
+      console.error(`Troop interface requested unknown action "${action}".`);
+    }
+    return;
+  }
+  if(event.source!==controlPanel.contentWindow||!event.data)return;
+  if(event.data.type==='control-ready'){
+    postControlState();
+    return;
+  }
+  if(event.data.type!=='control-action')return;
+  const {action,id}=event.data;
+  if(action==='select'){
+    if(typeof id!=='string'||!regions.has(id)){
+      console.error('Control panel requested an unknown region.');
+      return;
+    }
+    select(id);
+  }else if(action==='select-all-units'){
+    selectAllPlayerTroops();
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='merge-selected-units'){
+    if(autoAdvanceEnabled){
+      console.error('Troops cannot merge while Auto Advance is active.');
+      return;
+    }
+    const selected=[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).filter(Boolean);
+    let merged=0;
+    const groups=new Map();
+    selected.forEach(entry=>{
+      if(!groups.has(entry.troop.type))groups.set(entry.troop.type,[]);
+      groups.get(entry.troop.type).push(entry);
+    });
+    groups.forEach(entries=>{
+      if(entries.length<2)return;
+      const primary=entries[0];
+      const totalCount=entries.reduce((sum,entry)=>sum+getTroopCount(entry.troop),0);
+      const totalHealth=entries.reduce((sum,entry)=>sum+getTroopHealth(entry.troop),0);
+      const definition=GROUND_UNITS[primary.troop.type];
+      if(!definition)return;
+      preserveMergedMissileCooldown(primary.troop,entries.map(entry=>entry.troop));
+      entries.forEach(entry=>cancelTroopMovement(entry.troop));
+      if(!troopsByRegion.get(primary.regionId).includes(primary.troop)){
+        troopsByRegion.get(primary.regionId).push(primary.troop);
+      }
+      primary.troop.count=totalCount;
+      primary.troop.health=totalHealth;
+      primary.troop.maxHealth=definition.maxHealth*totalCount;
+      entries.slice(1).forEach(entry=>{
+        const index=entry.troops.indexOf(entry.troop);
+        if(index>=0)entry.troops.splice(index,1);
+        selectedTroopIds.delete(entry.troop.id);
+      });
+      merged++;
+    });
+    if(!merged)console.error('No selected matching troops could be merged.');
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='move-selected-units'){
+    if(selectedTroopIds.size===0){
+      console.error('Move selected units requires at least one selected unit.');
+      return;
+    }
+    const firstId=[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).find(Boolean);
+    if(!firstId){
+      console.error('Selected units are no longer available.');
+      return;
+    }
+    troopMoveSelection=null;
+    select(firstId.regionId);
+    troopMoveSelection={unitId:firstId.troop.id,fromRegionId:firstId.regionId,selectedIds:[...selectedTroopIds]};
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='select-city'){
+    const city=cityById.get(event.data.cityId);
+    if(!sel||owner[sel]!==me||!city||city.regionId!==sel){
+      console.error('Control panel requested an invalid city selection.');
+      return;
+    }
+    select(sel,city.id);
+  }else if(action==='start-construction'){
+    startConstruction(sel,event.data.buildingId,event.data.cityId||null);
+  }else if(action==='justify-war-goal'){
+    if(!sel||owner[sel]===me||typeof id!=='string'||owner[sel]!==id
+      ||!Array.isArray(event.data.regionIds)){
+      console.error('Control panel requested an invalid war-goal justification.');
+      return;
+    }
+    const regionIds=new Set(event.data.regionIds.filter(regionId=>owner[regionId]===id));
+    if(!regionIds.size){
+      console.error('Control panel requested an empty war goal.');
+      return;
+    }
+    justifiedWarGoals.set(id,{
+      regionIds,
+      annexFully:Boolean(event.data.annexFully)
+    });
+    warGoalJustifications.set(id,{
+      regionIds,
+      annexFully:Boolean(event.data.annexFully),
+      totalDays:90,
+      elapsedDays:0,
+      remainingDays:90,
+      complete:false
+    });
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='declare-war'){
+    if(!sel||owner[sel]===me||typeof id!=='string'||owner[sel]!==id
+      ||!justifiedWarGoals.has(id)
+      ||!warGoalJustifications.get(id)?.complete){
+      console.error('Control panel requested an invalid war declaration.');
+      return;
+    }
+    activeWars.set(id,{
+      opponentId:id,
+      goal:justifiedWarGoals.get(id)
+    });
+    if(window.AI_MILITARY&&typeof window.AI_MILITARY.onAttack==='function'){
+      window.AI_MILITARY.onAttack(id,me);
+    }
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='recruit-aircraft'||action==='recruit-ship'){
+    const category=action==='recruit-aircraft'?'aircraft':'ship';
+    const result=id===sel
+      ?recruitSupportUnit(id,event.data.unitId,category,event.data.cityId)
+      :{success:false,message:'Select the state where the unit will be recruited.'};
+    if(result.success)render({regionIds:[],updateBorders:false,updateLabels:false});
+    controlPanel.contentWindow.postMessage({
+      type:category==='aircraft'?'aircraft-recruitment-result':'naval-recruitment-result',
+      ...result
+    },'*');
+  }else if(action==='recruit-unit'){
+    const unit=GROUND_UNITS[event.data.unitId];
+    if(!sel||id!==sel||owner[sel]!==me||!unit){
+      console.error('Control panel requested an invalid troop recruitment.');
+      return;
+    }
+    if(!Number.isFinite(unit.money)||unit.money<0){
+      console.error(`Troop "${event.data.unitId}" has an invalid recruitment cost.`);
+      return;
+    }
+    const recruitmentCost=event.data.unitId==='infantry'
+      ?getInfantryRecruitmentCost(sel,unit.money):unit.money;
+    if(treasury.total(me)<recruitmentCost){
+      controlPanel.contentWindow.postMessage({
+        type:'recruitment-result',
+        success:false,
+        reason:'insufficient-funds',
+        cost:recruitmentCost,
+        balance:treasury.total(me),
+        unitId:event.data.unitId
+      },'*');
+      return;
+    }
+    const manpowerCost=Math.max(0,Math.floor(unit.manpower||0));
+    if(getAvailableManpower()<manpowerCost){
+      controlPanel.contentWindow.postMessage({
+        type:'recruitment-result',
+        success:false,
+        reason:'insufficient-manpower',
+        cost:recruitmentCost,
+        balance:treasury.total(me),
+        manpower: getAvailableManpower(),
+        manpowerCost,
+        unitId:event.data.unitId
+      },'*');
+      return;
+    }
+    if(!treasury.spend(me,recruitmentCost)){
+      controlPanel.contentWindow.postMessage({
+        type:'recruitment-result',
+        success:false,
+        reason:'insufficient-funds',
+        cost:recruitmentCost,
+        balance:treasury.total(me),
+        unitId:event.data.unitId
+      },'*');
+      return;
+    }
+    const project=startTroopRecruitment(sel,event.data.unitId,recruitmentCost);
+    if(!project)throw new Error(`Failed to queue ${unit.name} after payment.`);
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    controlPanel.contentWindow.postMessage({
+      type:'recruitment-result',
+      success:true,
+      cost:recruitmentCost,
+      balance:treasury.total(me),
+      unitId:event.data.unitId,
+      remainingDays:project.remainingDays,
+      queuePosition:project.queuePosition
+    },'*');
+  }else if(action==='begin-troop-move'){
+    const troop=sel&&troopsByRegion.get(sel).find(unit=>unit.id===event.data.unitId);
+    if(!sel||id!==sel||owner[sel]!==me||!troop){
+      console.error('Control panel requested an invalid troop move.');
+      return;
+    }
+    if(troop.movement){
+      console.error('Control panel requested a move while the troop is already marching.');
+      return;
+    }
+    troopMoveSelection={unitId:troop.id,fromRegionId:sel};
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='cancel-troop-move'){
+    if(!troopMoveSelection||id!==troopMoveSelection.fromRegionId||event.data.unitId!==troopMoveSelection.unitId){
+      console.error('Control panel requested an invalid troop-move cancellation.');
+      return;
+    }
+    troopMoveSelection=null;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='cancel-troop-movement'){
+    const troop=sel&&troopsByRegion.get(sel).find(unit=>unit.id===event.data.unitId);
+    if(!troop||!cancelTroopMovement(troop)){
+      console.error('Control panel requested an invalid troop-movement cancellation.');
+      return;
+    }
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='reform-soviet-union'){
+    if(!canReformSovietUnion()){
+      console.error('Control panel requested an invalid Soviet Union reform.');
+      return;
+    }
+    sovietUnionFormed=true;
+    labelRecords.forEach(record=>{record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get('ru')]});
+  }else if(action==='reform-german-reich'){
+    if(!canReformGermanReich()){
+      console.error('Control panel requested an invalid German Reich reform.');
+      return;
+    }
+    germanReichFormed=true;
+    labelRecords.forEach(record=>{record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get('de')]});
+  }else if(action==='reform-czechoslovakia'){
+    if(!canReformCzechoslovakia()){
+      console.error('Control panel requested an invalid Czechoslovakia reform.');
+      return;
+    }
+    czechoslovakiaFormed=true;
+    labelRecords.forEach(record=>{record.label.textContent=nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get('cz')]});
+  }else if(action==='reform-yugoslavia'){
+    if(!canReformYugoslavia()){
+      console.error('Control panel requested an invalid Yugoslavia reform.');
+      return;
+    }
+    yugoslaviaFormed=true;
+    yugoslaviaPlayerId=me;
+    labelRecords.forEach(record=>{record.label.textContent=nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get(me)]});
+  }else if(action==='form-nordic-union'){
+    if(!canFormNordicUnion()){
+      console.error('Control panel requested an invalid Nordic Union formation.');
+      return;
+    }
+    nordicUnionFormed=true;
+    nordicUnionPlayerId=me;
+    labelRecords.forEach(record=>{record.label.textContent=nationName(record.id)});
+    updateNationFlag();
+    render({regionIds:[...regionIdsByOwner.get(me)]});
+  }else{
+    console.error(`Unknown control panel action "${action}".`);
+  }
+});

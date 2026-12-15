@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en" class="game-control">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #11171d;
+      --panel: #171d24;
+      --ink: #edf1f4;
+      --mute: #9aa5b0;
+      --line: #080c10;
+      --edge: #303943;
+      --btn: #4e7fdf;
+      --btnink: #fff;
+      box-sizing: border-box;
+      font: 13px/1.42 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: inherit;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      min-width: 310px;
+      margin: 0;
+    }
+
+    body {
+      background: var(--panel);
+      color: var(--ink);
+    }
+
+    #control {
+      height: 100%;
+      min-height: 0;
+      overflow: auto;
+      padding: 14px;
+      border-left: 1px solid #26313b;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, .02), transparent 90px),
+        var(--panel);
+    }
+
+    .eyebrow {
+      margin: 0 0 4px;
+      color: var(--mute);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+
+    .player-name {
+      margin: 0;
+      font-weight: 600;
+    }
+
+    #stat {
+      margin: 8px 0 0;
+      padding: 8px 10px;
+      border: 1px solid var(--edge);
+      border-radius: 7px;
+      background: var(--bg);
+      font-size: 12px;
+    }
+
+    h2 {
+      margin: 14px 0 4px;
+      font-size: 17px;
+      line-height: 1.15;
+    }
+
+    p {
+      margin: 4px 0;
+    }
+
+    .mute {
+      color: var(--mute);
+    }
+
+    .act {
+      min-height: 36px;
+      padding: 8px 12px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: var(--btn);
+      color: var(--btnink);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      letter-spacing: .01em;
+    }
+
+    .act:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    #reset {
+      margin-top: 16px;
+      width: 100%;
+      border: 1px solid var(--edge);
+      background: none;
+      color: var(--ink);
+      font-weight: 400;
+    }
+
+    #nation-controls {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--edge);
+    }
+
+    #details {
+      margin-top: 10px;
+    }
+
+    #details > p {
+      color: var(--mute);
+    }
+
+    #details > p:not(.mute) {
+      color: var(--ink);
+    }
+
+    #details > h2 {
+      margin: 0 0 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--edge);
+    }
+
+    #details > .act {
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .management-tabs,
+    .city-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin: 10px 0;
+    }
+
+    .management-tabs .act,
+    .city-list .act {
+      width: 100%;
+      margin: 0;
+      background: var(--bg);
+      border-color: var(--edge);
+      text-align: left;
+    }
+
+    .city-list .act[aria-pressed="true"] {
+      border-color: var(--btn);
+      background: #202b38;
+    }
+
+    .construction-group {
+      margin-top: 12px;
+      padding: 10px;
+      border: 1px solid var(--edge);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+
+    .construction-group h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+    }
+
+    .construction-option {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      border-top: 1px solid var(--edge);
+    }
+
+    .construction-option p { margin: 2px 0; }
+    .construction-option .act { flex: 0 0 auto; width: auto; margin: 0; }
+    .construction-notice { margin-top: 10px; color: var(--mute); }
+    .construction-notice[data-success="true"] { color: #82d69a; }
+    .construction-notice[data-success="false"] { color: #ff8585; }
+
+    .recruit-option {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 0;
+      border-top: 1px solid var(--edge);
+    }
+    .recruit-option:first-of-type { border-top: 0; }
+    .recruit-option p { margin: 2px 0; }
+    .recruit-option .act { flex: 0 0 auto; width: auto; margin: 0; }
+
+    .decision-frame {
+      display: block;
+      width: 100%;
+      height: 440px;
+      border: 0;
+      background: transparent;
+    }
+
+    .unit-frame {
+      display: block;
+      width: 100%;
+      border: 0;
+      background: transparent;
+    }
+
+    #troop-panel {
+      margin-top: 10px;
+      border-top: 1px solid var(--edge);
+    }
+
+    #troop-frame { height: 220px; }
+    #recruit-frame { height: 260px; }
+
+    #recruit-panel {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+
+    #recruit-panel header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #recruit-panel h2 { margin: 0; font-size: 15px; }
+    #close-recruit { min-height: 30px; padding: 5px 9px; }
+    #war-goal-panel,
+    #war-status {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+    #war-goal-panel[hidden],
+    #war-status[hidden] { display: none; }
+    #war-justification[hidden] { display: none; }
+    #war-justification {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 10;
+      width: min(260px, calc(100vw - 32px));
+      padding: 10px;
+      border: 1px solid var(--edge);
+      border-radius: 10px;
+      background: var(--panel);
+      box-shadow: none;
+      font-size: 12px;
+    }
+    #war-justification progress {
+      width: 100%;
+      height: 8px;
+      accent-color: var(--btn);
+    }
+    #war-goal-regions {
+      max-height: 220px;
+      overflow: auto;
+      margin: 8px 0;
+      padding: 0;
+      list-style: none;
+    }
+    #war-goal-regions label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+    }
+    .war-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 700px) {
+      #control {
+        border-top: 1px solid var(--edge);
+        border-left: 0;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="../kayttoliittyma_teema.css?v=war-checkbox">
+</head>
+<body>
+  <main id="control" aria-live="polite">
+    <header>
+      <p class="eyebrow">Nation command</p>
+      <h1 id="mode-title">Management</h1>
+      <p id="player-name" class="player-name"></p>
+      <p id="stat" class="mute"></p>
+    </header>
+    <section id="details">
+      <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
+    </section>
+    <section id="troop-panel" hidden aria-label="Troops stationed in this state">
+      <iframe id="troop-frame" class="unit-frame" src="../troops/joukko.html?v=unit-sprites&amp;ui=military" title="Troops stationed in selected state"></iframe>
+    </section>
+    <section id="recruit-panel" hidden aria-label="Recruit units">
+      <header>
+        <h2>Recruit units</h2>
+        <button id="close-recruit" class="act" type="button">Close</button>
+      </header>
+      <iframe id="recruit-frame" class="unit-frame" title="Recruit units in selected state"></iframe>
+    </section>
+    <section id="war-goal-panel" hidden aria-label="Justify war goal">
+      <h2>Justify war goal</h2>
+      <p id="war-goal-target" class="mute"></p>
+      <label>
+        <input id="annex-fully" type="checkbox">
+        Annex fully
+      </label>
+      <ul id="war-goal-regions"></ul>
+      <div class="war-actions">
+        <button id="justify-war" class="act" type="button">Justify war goal</button>
+        <button id="declare-war" class="act" type="button">Declare war</button>
+      </div>
+    </section>
+    <section id="war-status" hidden aria-label="War status">
+      <h2>War</h2>
+      <p id="war-status-text"></p>
+    </section>
+    <aside id="war-justification" hidden aria-live="polite">
+      <strong id="war-justification-title">Justifying war goal</strong>
+      <p id="war-justification-text" class="mute"></p>
+      <progress id="war-justification-progress" max="90" value="0"></progress>
+    </aside>
+    <section id="nation-controls" hidden aria-label="National decisions">
+      <iframe id="russia-control-frame" class="decision-frame" src="venaja_ohjaus.html?v=military-ui" title="Russia national decisions"></iframe>
+    </section>
+    <section id="german-controls" hidden aria-label="German national decisions">
+      <iframe id="german-control-frame" class="decision-frame" src="saksa_ohjaus.html?v=military-ui" title="German national decisions"></iframe>
+    </section>
+    <section id="czech-controls" hidden aria-label="Czech national decisions">
+      <iframe id="czech-control-frame" class="decision-frame" src="tsekki_ohjaus.html?v=military-ui" title="Czech national decisions"></iframe>
+    </section>
+    <section id="yugoslav-controls" hidden aria-label="Yugoslav national decisions">
+      <iframe id="yugoslav-control-frame" class="decision-frame" src="jugoslavia_ohjaus.html?v=military-ui" title="Yugoslav national decisions"></iframe>
+    </section>
+    <section id="nordic-controls" hidden aria-label="Nordic national decisions">
+      <iframe id="nordic-control-frame" class="decision-frame" src="pohjoismaat_ohjaus.html?v=military-ui" title="Nordic national decisions"></iframe>
+    </section>
+  </main>
+  <script src="../economy/talous.js"></script>
+  <script src="../troops/joukot.js"></script>
+  <script src="../troops/laivasto.js?v=naval-range"></script>
+  <script src="../troops/ilmavoimat.js?v=aircraft-strike"></script>
+  <script>
+    const modeTitle = document.getElementById('mode-title');
+    const playerName = document.getElementById('player-name');
+    const stat = document.getElementById('stat');
+    const details = document.getElementById('details');
+    const control = document.getElementById('control');
+    const nationControls = document.getElementById('nation-controls');
+    const russiaControlFrame = document.getElementById('russia-control-frame');
+    const germanControls = document.getElementById('german-controls');
+    const germanControlFrame = document.getElementById('german-control-frame');
+    const czechControls = document.getElementById('czech-controls');
+    const czechControlFrame = document.getElementById('czech-control-frame');
+    const yugoslavControls = document.getElementById('yugoslav-controls');
+    const yugoslavControlFrame = document.getElementById('yugoslav-control-frame');
+    const nordicControls = document.getElementById('nordic-controls');
+    const nordicControlFrame = document.getElementById('nordic-control-frame');
+    const troopPanel = document.getElementById('troop-panel');
+    const troopFrame = document.getElementById('troop-frame');
+    const recruitPanel = document.getElementById('recruit-panel');
+    const recruitFrame = document.getElementById('recruit-frame');
+    const warGoalPanel = document.getElementById('war-goal-panel');
+    const warGoalTarget = document.getElementById('war-goal-target');
+    const warGoalRegions = document.getElementById('war-goal-regions');
+    const annexFully = document.getElementById('annex-fully');
+    const justifyWar = document.getElementById('justify-war');
+    const declareWar = document.getElementById('declare-war');
+    const warStatus = document.getElementById('war-status');
+    const warStatusText = document.getElementById('war-status-text');
+    const warJustification = document.getElementById('war-justification');
+    const warJustificationTitle = document.getElementById('war-justification-title');
+    const warJustificationText = document.getElementById('war-justification-text');
+    const warJustificationProgress = document.getElementById('war-justification-progress');
+    let latestState = null;
+    let recruitingStateId = null;
+    let activeTabRegionId = null;
+    let constructionNotice = '';
+    let constructionNoticeSuccess = true;
+    let recruitmentNotice = '';
+    let recruitmentNoticeSuccess = true;
+    let warGoalDraft = null;
+    let troopFrameObserver = null;
+
+    function sendRussiaControlState() {
+      if (!latestState || latestState.playerId !== 'ru') return;
+      russiaControlFrame.contentWindow.postMessage({
+        type: 'russia-control-state',
+        formed: latestState.sovietUnionFormed,
+        canReform: latestState.canReformSovietUnion,
+        cores: latestState.sovietCoreProgress
+      }, '*');
+    }
+
+    function sendGermanControlState() {
+      if (!latestState || latestState.playerId !== 'de') return;
+      germanControlFrame.contentWindow.postMessage({
+        type: 'germany-control-state',
+        formed: latestState.germanReichFormed,
+        canReform: latestState.canReformGermanReich,
+        cores: latestState.germanCoreProgress
+      }, '*');
+    }
+
+    function sendCzechControlState() {
+      if (!latestState || latestState.playerId !== 'cz') return;
+      czechControlFrame.contentWindow.postMessage({
+        type: 'czech-control-state',
+        formed: latestState.czechoslovakiaFormed,
+        canReform: latestState.canReformCzechoslovakia,
+        cores: latestState.czechCoreProgress
+      }, '*');
+    }
+
+    function sendYugoslavControlState() {
+      if (!latestState || !['si','hr','ba','rs','me','mk','xk'].includes(latestState.playerId)) return;
+      yugoslavControlFrame.contentWindow.postMessage({
+        type: 'yug-control-state',
+        formed: latestState.yugoslaviaFormed,
+        canReform: latestState.canReformYugoslavia,
+        cores: latestState.yugoslavCoreProgress
+      }, '*');
+    }
+
+    function sendNordicControlState() {
+      if (!latestState || !['se','no','dk','fi','is'].includes(latestState.playerId)) return;
+      nordicControlFrame.contentWindow.postMessage({
+        type: 'nord-control-state',
+        formed: latestState.nordicUnionFormed,
+        canReform: latestState.canFormNordicUnion,
+        cores: latestState.nordicCoreProgress
+      }, '*');
+    }
+
+    function sendTroopState() {
+      const selected = latestState && latestState.selected;
+      const isPlayerTerritory = selected && selected.ownerId === latestState.playerId;
+      troopPanel.hidden = !isPlayerTerritory;
+      if (!isPlayerTerritory) {
+        recruitPanel.hidden = true;
+        recruitingStateId = null;
+        return;
+      }
+      troopFrame.contentWindow.postMessage({
+        type: 'troop-state',
+        regionId: selected.id,
+        name: selected.name,
+        units: selected.troops || [],
+        movingTroopId: selected.movingTroopId || null,
+        moveTargets: selected.moveTargets || []
+      }, '*');
+      if (recruitingStateId && recruitingStateId !== selected.id) {
+        recruitPanel.hidden = true;
+        recruitingStateId = null;
+      } else {
+        sendRecruitmentState();
+      }
+    }
+
+    function observeTroopFrame() {
+      if (troopFrameObserver) troopFrameObserver.disconnect();
+      sendTroopState();
+      const frameBody = troopFrame.contentDocument && troopFrame.contentDocument.body;
+      if (!frameBody) {
+        console.error('Unable to resize the troop panel: its content is unavailable.');
+        return;
+      }
+      troopFrameObserver = new ResizeObserver(() => {
+        const height = Math.ceil(frameBody.getBoundingClientRect().height);
+        if (height > 0) troopFrame.style.height = `${height}px`;
+      });
+      troopFrameObserver.observe(frameBody);
+    }
+
+    function sendRecruitmentState() {
+      const selected = latestState && latestState.selected;
+      if (!recruitingStateId || !selected || selected.id !== recruitingStateId) return;
+      recruitFrame.contentWindow.postMessage({
+        type: 'recruitment-state',
+        stateId: selected.id,
+        cost: selected.recruitmentCost,
+        balance:latestState.moneyBalance,
+        recruitment:selected.recruitment || []
+      }, '*');
+    }
+
+    function addParagraph(parent, text, className) {
+      const paragraph = document.createElement('p');
+      if (className) paragraph.className = className;
+      paragraph.textContent = text;
+      parent.appendChild(paragraph);
+      return paragraph;
+    }
+
+    function renderConstruction(parent, construction) {
+      if (!construction) {
+        addParagraph(parent, 'Construction data is unavailable.', 'mute');
+        return;
+      }
+
+      const notice = addParagraph(parent, constructionNotice, 'construction-notice');
+      notice.dataset.success = String(constructionNoticeSuccess);
+      notice.setAttribute('aria-live', 'polite');
+      notice.hidden = !constructionNotice;
+      addParagraph(parent, `Available money: €${window.ECONOMY.formatMoney(construction.treasury)}`);
+      addParagraph(parent, 'Base building income is before development and conscription modifiers.', 'mute');
+
+      function addOptions(target, group, options, cityId) {
+        const section = document.createElement('section');
+        section.className = 'construction-group';
+        const heading = document.createElement('h3');
+        heading.textContent = group;
+        section.appendChild(heading);
+        options.forEach(option => {
+          const row = document.createElement('div');
+          row.className = 'construction-option';
+          const description = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = `${option.name} · Level ${option.level}/${option.maxLevel}${option.queued ? ` (+${option.queued} scheduled)` : ''}`;
+          description.appendChild(title);
+          addParagraph(description, `${option.effect} · ${option.days} days`);
+          if (option.monthlyIncome) {
+            addParagraph(description, `Base income: €${window.ECONOMY.formatMoney(option.monthlyIncome * option.level)}/mo · +€${window.ECONOMY.formatMoney(option.monthlyIncome)}/mo per level`);
+          }
+          const button = document.createElement('button');
+          button.className = 'act';
+          button.type = 'button';
+          button.dataset.action = 'start-construction';
+          button.dataset.buildingId = option.id;
+          if (cityId) button.dataset.cityId = cityId;
+          button.textContent = option.level >= option.maxLevel ? 'Max level'
+            : option.disabled ? 'Max level queued'
+            : `Build · €${window.ECONOMY.formatMoney(option.cost)}`;
+          button.disabled = !construction.canBuild || option.disabled
+            || construction.treasury < option.cost;
+          row.append(description, button);
+          section.appendChild(row);
+        });
+        target.appendChild(section);
+      }
+
+      addOptions(parent, 'State construction', construction.stateOptions);
+      const citySection = document.createElement('section');
+      citySection.className = 'construction-group';
+      const cityHeading = document.createElement('h3');
+      cityHeading.textContent = 'Cities';
+      citySection.appendChild(cityHeading);
+      const cityList = document.createElement('div');
+      cityList.className = 'city-list';
+      construction.cities.forEach(city => {
+        const button = document.createElement('button');
+        button.className = 'act';
+        button.type = 'button';
+        button.dataset.action = 'select-city';
+        button.dataset.cityId = city.id;
+        button.setAttribute('aria-pressed', String(city.selected));
+        button.textContent = `${city.name} · ${new Intl.NumberFormat().format(city.population)}${city.coastal ? ' · Coastal' : ''}`;
+        cityList.appendChild(button);
+      });
+      citySection.appendChild(cityList);
+      const selectedCity = construction.cities.find(city => city.selected);
+      if (selectedCity) {
+        addParagraph(citySection, `City funds: €${window.ECONOMY.formatMoney(selectedCity.treasury)}`, 'mute');
+        addOptions(citySection, `${selectedCity.name} construction`, selectedCity.options, selectedCity.id);
+      } else {
+        addParagraph(citySection, 'Select a city to view its construction options.', 'mute');
+      }
+      parent.appendChild(citySection);
+
+      if (construction.projects.length) {
+        const projectsSection = document.createElement('section');
+        projectsSection.className = 'construction-group';
+        const projectsHeading = document.createElement('h3');
+        projectsHeading.textContent = 'Construction queue';
+        projectsSection.appendChild(projectsHeading);
+        construction.projects.forEach(project => {
+          addParagraph(projectsSection,
+            project.queuePosition === 1
+              ? `${project.name} · ${project.location} · ${project.remainingDays} days remaining`
+              : `Queued #${project.queuePosition} · ${project.name} · ${project.location} · ${project.totalDays} days to build`);
+        });
+        parent.appendChild(projectsSection);
+      }
+    }
+
+    function renderRecruitment(parent, selected) {
+      const notice = addParagraph(parent, recruitmentNotice, 'construction-notice');
+      notice.dataset.success = String(recruitmentNoticeSuccess);
+      notice.setAttribute('aria-live', 'polite');
+      notice.hidden = !recruitmentNotice;
+      addParagraph(parent, `Available money: €${window.ECONOMY.formatMoney(latestState.moneyBalance)}`);
+      addParagraph(parent, `Available manpower: ${new Intl.NumberFormat().format(selected.availableManpower || 0)}`, 'mute');
+      const recruitmentQueue = selected.recruitment || [];
+      if (recruitmentQueue.length) {
+        addParagraph(parent,
+          `Training queue: ${recruitmentQueue.map(project => `${project.name} · ${project.remainingDays}/${project.totalDays} days`).join(' | ')}`,
+          'mute');
+      } else {
+        addParagraph(parent, 'Recruitment slot available.', 'mute');
+      }
+      const section = document.createElement('section');
+      section.className = 'construction-group';
+      const heading = document.createElement('h3');
+      heading.textContent = 'Recruit units';
+      section.appendChild(heading);
+      Object.entries(window.GROUND_UNITS || {}).forEach(([unitId, definition]) => {
+        const cost = unitId === 'infantry' ? selected.recruitmentCost : definition.money;
+        const row = document.createElement('div');
+        row.className = 'recruit-option';
+        const description = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`;
+        if (unitId === 'infantry' && cost < definition.money) {
+          title.textContent = `${definition.name} · `;
+          const original = document.createElement('s');
+          original.textContent = `€${window.ECONOMY.formatMoney(definition.money)}`;
+          original.title = 'Original price';
+          title.append(original, document.createTextNode(` €${window.ECONOMY.formatMoney(cost)}`));
+        }
+        description.append(
+          title,
+          document.createTextNode(` · Attack ${definition.attack} · Defence ${definition.defence}`)
+        );
+        const stats = document.createElement('p');
+        stats.textContent = `Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Health ${definition.maxHealth} · Manpower ${new Intl.NumberFormat().format(definition.manpower)}`;
+        description.appendChild(stats);
+        const button = document.createElement('button');
+        button.className = 'act';
+        button.type = 'button';
+        button.dataset.action = 'recruit-unit';
+        button.dataset.unitId = unitId;
+        button.textContent = 'Recruit';
+        button.disabled = latestState.moneyBalance < cost
+          || (selected.availableManpower || 0) < (definition.manpower || 0);
+        row.append(description, button);
+        section.appendChild(row);
+      });
+      parent.appendChild(section);
+
+      const navalSection = document.createElement('section');
+      navalSection.className = 'construction-group';
+      const navalHeading = document.createElement('h3');
+      navalHeading.textContent = 'Warships';
+      navalSection.appendChild(navalHeading);
+      const ports = selected.construction.cities.filter(city =>
+        city.options.some(option => option.id === 'port' && option.level > 0));
+      if (selected.construction.statePort) ports.push(selected.construction.statePort);
+      if (!ports.length) addParagraph(navalSection, 'Build a port in a coastal state or city to recruit ships.', 'mute');
+      ports.forEach(city => {
+        addParagraph(navalSection, `Port: ${city.name}`);
+        Object.entries(window.NAVAL_ASSETS).forEach(([unitId, definition]) => {
+          const row = document.createElement('div');
+          row.className = 'recruit-option';
+          const description = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`;
+          description.appendChild(title);
+          addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${new Intl.NumberFormat().format(definition.manpower)}`);
+          const button = document.createElement('button');
+          button.className = 'act';
+          button.type = 'button';
+          button.dataset.action = 'recruit-ship';
+          button.dataset.unitId = unitId;
+          button.dataset.cityId = city.id;
+          button.textContent = 'Recruit';
+          button.disabled = latestState.moneyBalance < definition.money || selected.availableManpower < definition.manpower;
+          row.append(description, button);
+          navalSection.appendChild(row);
+        });
+      });
+      parent.appendChild(navalSection);
+
+      const airSection = document.createElement('section');
+      airSection.className = 'construction-group';
+      const airHeading = document.createElement('h3');
+      airHeading.textContent = 'Aircraft';
+      airSection.appendChild(airHeading);
+      const airports = selected.construction.cities.filter(city => city.buildings.airport > 0);
+      if (!airports.length) addParagraph(airSection, 'Build an airport to recruit aircraft.', 'mute');
+      airports.forEach(city => {
+        addParagraph(airSection, `Airport: ${city.name}`);
+        Object.entries(window.AIR_UNITS).forEach(([unitId, definition]) => {
+          const row = document.createElement('div');
+          row.className = 'recruit-option';
+          const description = document.createElement('div');
+          const title = document.createElement('strong');
+          title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`;
+          description.appendChild(title);
+          addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${definition.manpower}`);
+          const button = document.createElement('button');
+          button.className = 'act';
+          button.type = 'button';
+          button.dataset.action = 'recruit-aircraft';
+          button.dataset.unitId = unitId;
+          button.dataset.cityId = city.id;
+          button.textContent = 'Recruit';
+          button.disabled = latestState.moneyBalance < definition.money || selected.availableManpower < definition.manpower;
+          row.append(description, button);
+          airSection.appendChild(row);
+        });
+      });
+      parent.appendChild(airSection);
+    }
+
+    function render(state) {
+      latestState = state;
+      sendTroopState();
+      nationControls.hidden = state.playerId !== 'ru';
+      if (!nationControls.hidden) sendRussiaControlState();
+      germanControls.hidden = state.playerId !== 'de';
+      if (!germanControls.hidden) sendGermanControlState();
+      czechControls.hidden = state.playerId !== 'cz';
+      if (!czechControls.hidden) sendCzechControlState();
+      yugoslavControls.hidden = !['si','hr','ba','rs','me','mk','xk'].includes(state.playerId);
+      if (!yugoslavControls.hidden) sendYugoslavControlState();
+      nordicControls.hidden = !['se','no','dk','fi','is'].includes(state.playerId);
+      if (!nordicControls.hidden) sendNordicControlState();
+      playerName.textContent = state.playerName;
+      stat.textContent = `You hold ${state.heldCount} of ${state.totalRegions} regions.`;
+      const activeJustification = (state.warJustifications || []).find(item => !item.complete)
+        || (state.warJustifications || []).find(item => item.complete);
+      if (activeJustification) {
+        warJustification.hidden = false;
+        warJustificationTitle.textContent = activeJustification.complete
+          ? 'War goal justified'
+          : 'Justifying war goal';
+        warJustificationText.textContent = activeJustification.complete
+          ? `Ready against ${activeJustification.nationName}`
+          : `${activeJustification.remainingDays} days remaining against ${activeJustification.nationName}`;
+        warJustificationProgress.max = activeJustification.totalDays;
+        warJustificationProgress.value = activeJustification.elapsedDays;
+      }
+      details.replaceChildren();
+
+      if (!state.selected) {
+        activeTabRegionId = null;
+        modeTitle.textContent = 'Management';
+        warGoalPanel.hidden = true;
+        warStatus.hidden = true;
+        warJustification.hidden = true;
+        addParagraph(details, 'Select one of your territories to manage it, or a foreign territory for diplomacy.', 'mute');
+        return;
+      }
+
+      const selected = state.selected;
+      if (activeTabRegionId !== selected.id) {
+        activeTabRegionId = selected.id;
+        constructionNotice = '';
+      }
+      const isPlayerTerritory = selected.ownerId === state.playerId;
+      modeTitle.textContent = isPlayerTerritory ? 'Management' : 'Diplomacy';
+
+      const heading = document.createElement('h2');
+      heading.textContent = selected.name;
+      details.appendChild(heading);
+      if (selected.ownerName && selected.ownerName !== selected.name) addParagraph(details, `Region of ${selected.ownerName}`, 'mute');
+      addParagraph(details, `Owner: ${selected.ownerName}`);
+      addParagraph(details, `Core nation: ${selected.coreName}`, 'mute');
+
+      if (isPlayerTerritory) {
+        warGoalPanel.hidden = true;
+        warStatus.hidden = true;
+        warJustification.hidden = true;
+        const tabs = document.createElement('div');
+        tabs.className = 'management-tabs';
+        [['overview', 'Overview'], ['military', 'Military'], ['construction', 'Construction'], ['recruit', 'Recruit']].forEach(([tab, label]) => {
+          const button = document.createElement('button');
+          button.className = 'act';
+          button.type = 'button';
+          button.dataset.action = 'management-tab';
+          button.dataset.tab = tab;
+          button.textContent = label;
+          tabs.appendChild(button);
+        });
+        details.appendChild(tabs);
+        addParagraph(details, 'This territory is under your management.', 'mute');
+        return;
+      }
+
+      warGoalPanel.hidden = selected.atWar;
+      warStatus.hidden = !selected.atWar;
+      warGoalTarget.textContent = `Enemy: ${selected.ownerName} · Treasury: €${window.ECONOMY.formatMoney(selected.enemyTreasury)}`;
+      warGoalRegions.replaceChildren();
+      if (!warGoalDraft || warGoalDraft.nationId !== selected.ownerId) {
+        const existing = selected.warGoal;
+        warGoalDraft = {
+          nationId: selected.ownerId,
+          regionIds: new Set(existing && !existing.annexFully ? existing.regionIds : []),
+          annexFully: Boolean(existing && existing.annexFully)
+        };
+      }
+      (selected.enemyRegions || []).forEach(region => {
+        const item = document.createElement('li');
+        const label = document.createElement('label');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = region.id;
+        const checked = warGoalDraft.annexFully
+          || warGoalDraft.regionIds.has(region.id);
+        checkbox.checked = checked;
+        checkbox.addEventListener('change', () => {
+          if (!warGoalDraft || warGoalDraft.nationId !== selected.ownerId) return;
+          if (checkbox.checked) {
+            warGoalDraft.regionIds.add(region.id);
+            warGoalDraft.annexFully = false;
+            annexFully.checked = false;
+          } else {
+            warGoalDraft.regionIds.delete(region.id);
+            warGoalDraft.annexFully = false;
+          }
+          if (!warGoalDraft.annexFully) annexFully.checked = false;
+        });
+        label.append(checkbox, document.createTextNode(region.name));
+        item.appendChild(label);
+        warGoalRegions.appendChild(item);
+      });
+      annexFully.checked = warGoalDraft.annexFully;
+      annexFully.onchange = () => {
+        if (!warGoalDraft || warGoalDraft.nationId !== selected.ownerId) return;
+        warGoalDraft.annexFully = annexFully.checked;
+        if (annexFully.checked) {
+          warGoalDraft.regionIds.clear();
+          warGoalRegions.querySelectorAll('input[type="checkbox"]').forEach(input => {
+            input.checked = false;
+          });
+        }
+      };
+      declareWar.disabled = !selected.justification?.complete;
+      if (selected.justification) {
+        warJustification.hidden = false;
+        warJustificationTitle.textContent = selected.justification.complete
+          ? 'War goal justified'
+          : 'Justifying war goal';
+        warJustificationText.textContent = selected.justification.complete
+          ? `Ready against ${selected.ownerName}`
+          : `${selected.justification.remainingDays} days remaining against ${selected.ownerName}`;
+        warJustificationProgress.max = selected.justification.totalDays;
+        warJustificationProgress.value = selected.justification.elapsedDays;
+        declareWar.disabled = !selected.justification.complete;
+      } else {
+        warJustification.hidden = true;
+      }
+      if (selected.atWar) {
+        warStatusText.textContent = `War with ${selected.ownerName}. Enemy troops and territories can be attacked only across an enemy border.`;
+      }
+    }
+
+    control.addEventListener('click', event => {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+      if (button.dataset.action === 'management-tab') {
+        window.parent.postMessage({
+          type: 'management-panel-open',
+          tab: button.dataset.tab
+        }, '*');
+        return;
+      }
+      if (button.dataset.action === 'recruit-unit') {
+        if (!latestState || !latestState.selected
+          || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Recruitment can only be requested for a player-owned state.');
+          return;
+        }
+        window.parent.postMessage({
+          type:'control-action',
+          action:'recruit-unit',
+          id:latestState.selected.id,
+          unitId:button.dataset.unitId
+        }, '*');
+        return;
+      }
+      if (button.dataset.action === 'recruit-ship') {
+        if (!latestState || !latestState.selected || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Ships can only be recruited in a player-owned state.');
+          return;
+        }
+        window.parent.postMessage({
+          type:'control-action',
+          action:'recruit-ship',
+          id:latestState.selected.id,
+          unitId:button.dataset.unitId,
+          cityId:button.dataset.cityId
+        }, '*');
+        return;
+      }
+      if (button.dataset.action === 'recruit-aircraft') {
+        if (!latestState || !latestState.selected || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Aircraft can only be recruited in a player-owned state.');
+          return;
+        }
+        window.parent.postMessage({
+          type:'control-action', action:'recruit-aircraft', id:latestState.selected.id,
+          unitId:button.dataset.unitId, cityId:button.dataset.cityId
+        }, '*');
+        return;
+      }
+      if (button.dataset.action === 'open-recruit') {
+        if (!latestState || !latestState.selected || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Recruitment can only be opened for a player-owned state.');
+          return;
+        }
+        recruitingStateId = latestState.selected.id;
+        recruitPanel.hidden = false;
+        if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
+          recruitFrame.src = `../troops/rekrytointi.html?v=unit-sprites&ui=military&prices=discount&state=${encodeURIComponent(recruitingStateId)}`;
+        }
+        sendRecruitmentState();
+        return;
+      }
+      if (button.dataset.action === 'select-city') {
+        window.parent.postMessage({
+          type: 'control-action',
+          action: 'select-city',
+          cityId: button.dataset.cityId
+        }, '*');
+        return;
+      }
+      if (button.dataset.action === 'start-construction') {
+        window.parent.postMessage({
+          type: 'control-action',
+          action: 'start-construction',
+          buildingId: button.dataset.buildingId,
+          cityId: button.dataset.cityId || null
+        }, '*');
+        return;
+      }
+      window.parent.postMessage({
+        type: 'control-action',
+        action: button.dataset.action,
+        id: button.dataset.id
+      }, '*');
+    });
+    document.getElementById('close-recruit').addEventListener('click', () => {
+      recruitPanel.hidden = true;
+      recruitingStateId = null;
+    });
+    justifyWar.addEventListener('click', () => {
+      if (!latestState || !latestState.selected || latestState.selected.ownerId === latestState.playerId) return;
+      const regionIds = annexFully.checked
+        ? (latestState.selected.enemyRegions || []).map(region => region.id)
+        : warGoalDraft && warGoalDraft.nationId === latestState.selected.ownerId
+          ? [...warGoalDraft.regionIds]
+          : [...warGoalRegions.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
+      if (!regionIds.length) {
+        console.error('A war goal requires at least one enemy state or annex fully.');
+        return;
+      }
+      window.parent.postMessage({
+        type: 'control-action',
+        action: 'justify-war-goal',
+        id: latestState.selected.ownerId,
+        regionIds,
+        annexFully: annexFully.checked
+      }, '*');
+    });
+    declareWar.addEventListener('click', () => {
+      if (!latestState || !latestState.selected || latestState.selected.ownerId === latestState.playerId) return;
+      window.parent.postMessage({
+        type: 'control-action',
+        action: 'declare-war',
+        id: latestState.selected.ownerId
+      }, '*');
+    });
+
+    window.addEventListener('message', event => {
+      if (event.source === troopFrame.contentWindow && event.data && event.data.type === 'troop-action') {
+        const selected = latestState && latestState.selected;
+        if (!selected || selected.ownerId !== latestState.playerId
+          || selected.id !== event.data.stateId) {
+          console.error('Troop panel requested an action for a state the player does not control.');
+          return;
+        }
+        const action = event.data.action;
+        if (action !== 'begin-troop-move' && action !== 'cancel-troop-move'
+          && action !== 'cancel-troop-movement') {
+          console.error(`Troop panel requested unknown action "${action}".`);
+          return;
+        }
+        if (!selected.troops.some(unit => unit.id === event.data.unitId)) {
+          console.error('Troop panel requested a move for a unit not stationed in this state.');
+          return;
+        }
+        window.parent.postMessage({
+          type: 'control-action',
+          action,
+          id: selected.id,
+          unitId: event.data.unitId
+        }, '*');
+        return;
+      }
+      if (event.source === recruitFrame.contentWindow && event.data && event.data.type === 'recruit-unit') {
+        if (!latestState || !latestState.selected
+          || latestState.selected.ownerId !== latestState.playerId
+          || latestState.selected.id !== recruitingStateId
+          || event.data.stateId !== recruitingStateId
+          || typeof event.data.unitId !== 'string') {
+          console.error('Recruitment page requested an invalid troop recruitment.');
+          return;
+        }
+        window.parent.postMessage({
+          type: 'control-action',
+          action: 'recruit-unit',
+          id: recruitingStateId,
+          unitId: event.data.unitId
+        }, '*');
+        return;
+      }
+      if (event.source === window.parent && event.data && event.data.type === 'control-state') {
+        render(event.data);
+        return;
+      }
+      if (event.source === window.parent && event.data && event.data.type === 'construction-result') {
+        constructionNotice = event.data.message;
+        constructionNoticeSuccess = Boolean(event.data.success);
+        if (latestState) render(latestState);
+        return;
+      }
+      if (event.source === window.parent && event.data && event.data.type === 'recruitment-result') {
+        recruitmentNoticeSuccess = Boolean(event.data.success);
+        recruitmentNotice = event.data.success
+          ? `${window.GROUND_UNITS[event.data.unitId]?.name || 'Unit'} recruited for €${window.ECONOMY.formatMoney(event.data.cost)}.`
+          : event.data.reason === 'insufficient-manpower'
+            ? `Not enough manpower. This unit requires ${event.data.manpowerCost}; you have ${event.data.manpower} available.`
+            : `Not enough money. This unit costs €${window.ECONOMY.formatMoney(event.data.cost)}.`;
+        if (latestState) render(latestState);
+        return;
+      }
+      if (event.source === window.parent && event.data && event.data.type === 'naval-recruitment-result') {
+        recruitmentNoticeSuccess = Boolean(event.data.success);
+        recruitmentNotice = event.data.message;
+        if (latestState) render(latestState);
+        return;
+      }
+      if (event.source === window.parent && event.data && event.data.type === 'aircraft-recruitment-result') {
+        recruitmentNoticeSuccess = Boolean(event.data.success);
+        recruitmentNotice = event.data.message;
+        if (latestState) render(latestState);
+        return;
+      }
+      if (event.source === germanControlFrame.contentWindow && event.data && event.data.type === 'germany-control-ready') {
+        sendGermanControlState();
+        return;
+      }
+      if (event.source === germanControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || latestState.playerId !== 'de' || event.data.action !== 'reform-german-reich') {
+          console.error('German control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
+      if (event.source === czechControlFrame.contentWindow && event.data && event.data.type === 'czech-control-ready') {
+        sendCzechControlState();
+        return;
+      }
+      if (event.source === czechControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || latestState.playerId !== 'cz' || event.data.action !== 'reform-czechoslovakia') {
+          console.error('Czech control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
+      if (event.source === yugoslavControlFrame.contentWindow && event.data && event.data.type === 'yug-control-ready') {
+        sendYugoslavControlState();
+        return;
+      }
+      if (event.source === yugoslavControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || !['si','hr','ba','rs','me','mk','xk'].includes(latestState.playerId)
+          || event.data.action !== 'reform-yugoslavia') {
+          console.error('Yugoslav control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
+      if (event.source === nordicControlFrame.contentWindow && event.data && event.data.type === 'nord-control-ready') {
+        sendNordicControlState();
+        return;
+      }
+      if (event.source === nordicControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
+        if (!latestState || !['se','no','dk','fi','is'].includes(latestState.playerId)
+          || event.data.action !== 'form-nordic-union') {
+          console.error('Nordic control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+        return;
+      }
+      if (event.source !== russiaControlFrame.contentWindow || !event.data) return;
+      if (event.data.type === 'russia-control-ready') {
+        sendRussiaControlState();
+        return;
+      }
+      if (event.data.type === 'nation-control-action') {
+        if (!latestState || latestState.playerId !== 'ru' || event.data.action !== 'reform-soviet-union') {
+          console.error('Russia control panel requested an invalid action.');
+          return;
+        }
+        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
+      }
+    });
+
+    russiaControlFrame.addEventListener('load', sendRussiaControlState);
+    germanControlFrame.addEventListener('load', sendGermanControlState);
+    czechControlFrame.addEventListener('load', sendCzechControlState);
+    yugoslavControlFrame.addEventListener('load', sendYugoslavControlState);
+    nordicControlFrame.addEventListener('load', sendNordicControlState);
+    troopFrame.addEventListener('load', observeTroopFrame);
+    recruitFrame.addEventListener('load', sendRecruitmentState);
+    window.parent.postMessage({ type: 'control-ready' }, '*');
+  </script>
+</body>
+</html>
