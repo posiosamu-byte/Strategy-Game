@@ -165,6 +165,8 @@ function resetGame(){
     window.AI_ECONOMY.initialize();
   }
   treasury.reset();
+  loanBalances.forEach((balance,nationId)=>loanBalances.set(nationId,0));
+  loanInterestBalances.forEach((balance,nationId)=>loanInterestBalances.set(nationId,0));
   sovietUnionFormed=false;
   germanReichFormed=false;
   czechoslovakiaFormed=false;

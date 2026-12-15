@@ -263,6 +263,20 @@
     processedPeaceMonths.clear();
   }
 
+  function getSaveState(){
+    return {
+      frontlines:[...aiFrontlines.entries()],
+      processedPeaceMonths:[...processedPeaceMonths.entries()]
+    };
+  }
+
+  function restoreSaveState(state){
+    aiFrontlines.clear();
+    processedPeaceMonths.clear();
+    state.frontlines.forEach(([nationId,attackerId])=>aiFrontlines.set(nationId,attackerId));
+    state.processedPeaceMonths.forEach(([nationId,month])=>processedPeaceMonths.set(nationId,month));
+  }
+
   function endWar(nationId,enemyId,preserveOtherWars=false){
     aiFrontlines.forEach((attackerId,aiNationId)=>{
       if((aiNationId===nationId&&attackerId===enemyId)
@@ -296,6 +310,8 @@
   window.AI_MILITARY={
     onAttack,
     reset,
+    getSaveState,
+    restoreSaveState,
     endWar,
     redistributeNation,
     aiFrontlines,

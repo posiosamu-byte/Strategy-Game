@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage saves | Europe</title>
+  <link rel="stylesheet" href="osoitin.css?v=7">
+  <link rel="stylesheet" href="vieritysteema.css?v=1">
+  <style>
+    :root {
+      color-scheme: dark;
+      --panel: #17272b;
+      --line: #77868b;
+      --text: #f0eee3;
+      --muted: #b7c3c4;
+      --copper: #dbb484;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background: #101c20;
+      color: var(--text);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+
+    .page { width: min(760px, 100%); margin: 0 auto; padding: 28px 18px; }
+    .panel {
+      padding: clamp(22px, 5vw, 42px);
+      border: 1px solid var(--line);
+      background: linear-gradient(145deg, #2d4145, #111d21);
+      box-shadow: inset 0 0 0 4px #17272c, 0 18px 55px #0008;
+    }
+
+    .topline { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+    .eyebrow { margin: 0; color: var(--copper); font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { margin: 8px 0 4px; font: 500 clamp(30px, 6vw, 42px)/1.1 Georgia, "Times New Roman", serif; }
+    h2 { margin: 28px 0 12px; font: 500 24px Georgia, "Times New Roman", serif; }
+    p { color: var(--muted); }
+    .intro { margin: 0 0 20px; }
+    form { display: grid; gap: 12px; }
+    label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 700; }
+    input {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 11px;
+      border: 1px solid #718286;
+      background: #0f1b1e;
+      color: var(--text);
+      font: inherit;
+    }
+    button, .back-link {
+      min-height: 42px;
+      padding: 9px 14px;
+      border: 1px solid #c9ad85;
+      background: #c9ad85;
+      color: #172124;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 800;
+      text-align: center;
+      text-decoration: none;
+    }
+    button:hover, button:focus-visible, .back-link:hover, .back-link:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+      filter: brightness(1.1);
+    }
+    button.secondary { border-color: #77868b; background: #263a3e; color: var(--text); }
+    button.danger { border-color: #b76d62; background: #49302e; color: #ffe4dc; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    .auth-actions, .account-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .account-bar { justify-content: space-between; margin: 18px 0; }
+    .account-bar p { margin: 0; }
+    .status { min-height: 24px; margin: 12px 0 0; color: var(--copper); }
+    .status.error { color: #ffb4a9; }
+    .save-list { display: grid; gap: 10px; }
+    .save-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 10px;
+      align-items: center;
+      padding: 14px;
+      border: 1px solid #627277;
+      background: #132125;
+    }
+    .save-row h3 { margin: 0; font-size: 16px; }
+    .save-row p { margin: 3px 0 0; font-size: 12px; }
+    .empty { padding: 16px; border: 1px dashed #627277; }
+    .notice { padding: 12px; border-left: 3px solid var(--copper); background: #111d21; font-size: 13px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 560px) {
+      .save-row { grid-template-columns: 1fr 1fr; }
+      .save-row > div { grid-column: 1 / -1; }
+      .topline { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="panel" aria-labelledby="page-title">
+      <div class="topline">
+        <div>
+          <p class="eyebrow">Europe · Campaign archive</p>
+          <h1 id="page-title">Manage saves</h1>
+        </div>
+        <a class="back-link" id="back-link" href="paa_valikko.html">Main menu</a>
+        <button class="secondary" id="close-embedded" type="button" hidden>Close</button>
+      </div>
+      <p class="intro">Create an account or sign in to save and manage your campaigns. Saves are linked to your account.</p>
+
+      <section id="auth-section" aria-labelledby="auth-title">
+        <h2 id="auth-title">Account</h2>
+        <form id="auth-form">
+          <label>Username
+            <input id="username" name="username" minlength="3" maxlength="24" autocomplete="username" required>
+          </label>
+          <label>Password
+            <input id="password" name="password" type="password" minlength="10" maxlength="128"
+              autocomplete="current-password" required>
+          </label>
+          <div class="auth-actions">
+            <button type="submit" id="auth-submit">Sign in</button>
+            <button type="button" class="secondary" id="mode-toggle">Create account</button>
+          </div>
+        </form>
+        <p class="notice">Usernames use 3–24 letters, numbers, underscores or hyphens. Passwords must be at least 10 characters.</p>
+      </section>
+
+      <section id="saves-section" hidden aria-labelledby="saves-title">
+        <div class="account-bar">
+          <p>Signed in as <strong id="account-name"></strong></p>
+          <button type="button" class="secondary" id="logout-button">Sign out</button>
+        </div>
+        <section id="save-current-section" hidden>
+          <h2>Save current campaign</h2>
+          <form id="save-form">
+            <label>Save name
+              <input id="save-name" maxlength="48" autocomplete="off" placeholder="My campaign" required>
+            </label>
+            <button id="save-button" type="submit" disabled>Save campaign</button>
+          </form>
+        </section>
+        <h2 id="saves-title">Saved campaigns</h2>
+        <div id="save-list" class="save-list"></div>
+      </section>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script>
+    const embedded = new URLSearchParams(location.search).get('embedded') === '1';
+    const authSection = document.getElementById('auth-section');
+    const savesSection = document.getElementById('saves-section');
+    const saveCurrentSection = document.getElementById('save-current-section');
+    const saveName = document.getElementById('save-name');
+    const saveButton = document.getElementById('save-button');
+    const saveList = document.getElementById('save-list');
+    const status = document.getElementById('status');
+    let registering = false;
+    let currentUser = null;
+    let currentGameState = null;
+
+    if (embedded) {
+      document.getElementById('back-link').hidden = true;
+      document.getElementById('close-embedded').hidden = false;
+      saveCurrentSection.hidden = false;
+      document.getElementById('close-embedded').addEventListener('click', () => {
+        window.parent.postMessage({ type: 'close-save-panel' }, location.origin);
+      });
+      window.addEventListener('message', event => {
+        if (event.source !== window.parent || event.origin !== location.origin) return;
+        if (event.data?.type === 'game-save-context') {
+          currentGameState = event.data.gameState;
+          saveButton.disabled = !currentGameState;
+          if (currentGameState && !saveName.value) saveName.value = 'Campaign save';
+          if (!currentGameState) setStatus('Could not read the current campaign state.', true);
+        } else if (event.data?.type === 'game-save-error') {
+          setStatus(event.data.message || 'Could not prepare the current campaign.', true);
+        }
+      });
+      window.parent.postMessage({ type: 'save-manager-ready' }, location.origin);
+    }
+
+    function setStatus(message, isError = false) {
+      status.textContent = message;
+      status.classList.toggle('error', isError);
+    }
+
+    async function request(url, options = {}) {
+      const response = await fetch(url, {
+        credentials: 'same-origin',
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
+      return result;
+    }
+
+    function renderSaves(saves) {
+      saveList.replaceChildren();
+      if (!saves.length) {
+        const empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No saved campaigns yet.';
+        saveList.appendChild(empty);
+        return;
+      }
+      saves.forEach(save => {
+        const row = document.createElement('article');
+        row.className = 'save-row';
+        const details = document.createElement('div');
+        const title = document.createElement('h3');
+        title.textContent = save.name;
+        const meta = document.createElement('p');
+        meta.textContent = `${save.countryId.toUpperCase()} · ${new Date(save.updatedAt).toLocaleString()}`;
+        details.append(title, meta);
+        const load = document.createElement('button');
+        load.type = 'button';
+        load.textContent = 'Load';
+        load.addEventListener('click', () => loadSave(save));
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'danger';
+        remove.textContent = 'Delete';
+        remove.addEventListener('click', () => deleteSave(save));
+        row.append(details, load, remove);
+        saveList.appendChild(row);
+      });
+    }
+
+    async function refreshSaves() {
+      const result = await request('/api/saves');
+      renderSaves(result.saves);
+    }
+
+    async function loadSave(save) {
+      try {
+        const result = await request(`/api/saves/${encodeURIComponent(save.id)}`);
+        if (embedded) {
+          window.parent.postMessage({
+            type: 'restore-game',
+            gameState: result.save.gameState
+          }, location.origin);
+          setStatus(`Loading ${result.save.name}…`);
+        } else {
+          location.href = `valikko.html?loadSave=${encodeURIComponent(save.id)}`;
+        }
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    async function deleteSave(save) {
+      if (!confirm(`Delete "${save.name}"? This cannot be undone.`)) return;
+      try {
+        await request(`/api/saves/${encodeURIComponent(save.id)}`, { method: 'DELETE' });
+        await refreshSaves();
+        setStatus('Saved campaign deleted.');
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    }
+
+    function showAccount(user) {
+      currentUser = user;
+      authSection.hidden = Boolean(user);
+      savesSection.hidden = !user;
+      document.getElementById('account-name').textContent = user ? user.username : '';
+      if (user) {
+        refreshSaves().catch(error => setStatus(error.message, true));
+      }
+    }
+
+    document.getElementById('mode-toggle').addEventListener('click', event => {
+      registering = !registering;
+      document.getElementById('auth-title').textContent = registering ? 'Create account' : 'Account';
+      document.getElementById('auth-submit').textContent = registering ? 'Create account' : 'Sign in';
+      document.getElementById('mode-toggle').textContent = registering ? 'I already have an account' : 'Create account';
+      document.getElementById('password').autocomplete = registering ? 'new-password' : 'current-password';
+      event.currentTarget.blur();
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = document.getElementById('auth-submit');
+      button.disabled = true;
+      try {
+        const result = await request(`/api/auth/${registering ? 'register' : 'login'}`, {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('username').value,
+            password: document.getElementById('password').value
+          })
+        });
+        document.getElementById('password').value = '';
+        showAccount(result.user);
+        setStatus(registering ? 'Account created.' : 'Signed in.');
+      } catch (error) {
+        setStatus(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById('logout-button').addEventListener('click', async () => {
+      try {
+        await request('/api/auth/logout', { method: 'POST', body: '{}' });
+        showAccount(null);
+        setStatus('Signed out.');
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    });
+
+    document.getElementById('save-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!currentGameState || !currentUser) return;
+      saveButton.disabled = true;
+      try {
+        const result = await request('/api/saves', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: saveName.value,
+            countryId: currentGameState.playerId,
+            gameState: currentGameState
+          })
+        });
+        await refreshSaves();
+        setStatus(`Saved "${result.save.name}".`);
+      } catch (error) {
+        setStatus(error.message, true);
+      } finally {
+        saveButton.disabled = !currentGameState;
+      }
+    });
+
+    request('/api/auth/me')
+      .then(result => showAccount(result.user))
+      .catch(error => setStatus(error.message, true));
+  </script>
+</body>
+</html>

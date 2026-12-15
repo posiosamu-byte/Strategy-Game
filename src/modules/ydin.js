@@ -30,11 +30,13 @@ const CONSTRUCTION_TYPES=Object.freeze({
   railway:{name:'Railway',scope:'state',cost:600000,days:30,effect:'+15% ground movement speed per level through this state.',maxLevel:10},
   nuclear:{name:'Nuclear power plant',scope:'state',cost:900000,days:45,monthlyIncome:50000,effect:'Produces energy.',maxLevel:10},
   commercial:{name:'Commercial district',scope:'city',cost:400000,days:20,monthlyIncome:40000,effect:'Supports city businesses.',maxLevel:10},
-  bank:{name:'Bank',scope:'city',cost:450000,days:25,monthlyIncome:45000,effect:'Supports financial services.',maxLevel:10},
+  bank:{name:'Bank',scope:'city',cost:450000,days:25,monthlyIncome:45000,effect:'Adds €500k of national credit per level.',maxLevel:10},
   hospital:{name:'Hospital',scope:'city',cost:450000,days:25,effect:'Reduces expected deaths in this city by 5% per level.',maxLevel:10},
   airport:{name:'Airport',scope:'city',cost:600000,days:30,monthlyIncome:3000,effect:'Enables fast troop movement between airports.',maxLevel:10},
   port:{name:'Port',scope:'city',cost:500000,days:25,monthlyIncome:5000,effect:'Enables fast troop movement between ports.',maxLevel:10}
 });
+const LOAN_LIMIT_PER_BANK_LEVEL=500000;
+const LOAN_MONTHLY_INTEREST_RATE=0.01;
 const CONSTRUCTION_ICONS=Object.freeze({
   factory:'factory.jpg.jpg',farm:'farm.jpg',development:'developement.jpg',
   market:'market.jpg',mine:'mine.jpg',solar:'solarpowerplant.jpg',
@@ -340,7 +342,11 @@ const regionBuildings=new Map(ids.map(id=>[id,{
   nuclear:0,
   port:0
 }]));
-const cityBuildings=new Map(CITIES.map(city=>[city.id,{airport:0,port:0,commercial:0,bank:0,hospital:0}]));
+const cityBuildings=new Map(CITIES.map(city=>[city.id,{
+  airport:0,port:0,commercial:0,bank:city.capital?1:0,hospital:0
+}]));
+const loanBalances=new Map(nationIds.map(id=>[id,0]));
+const loanInterestBalances=new Map(nationIds.map(id=>[id,0]));
 const aircraft=[],ships=[];
 let nextAircraftId=1,nextShipId=1;
 const constructionQueue=[];

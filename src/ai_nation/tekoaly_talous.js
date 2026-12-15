@@ -54,49 +54,58 @@
   }
 
   function buildStateBuilding(nationId,regions){
-    const candidates=regions.filter(regionId=>{
-      const buildings=regionBuildings.get(regionId);
-      return buildings&&Object.keys(buildings).some(buildingId=>{
+    const balance=treasury.total(nationId);
+    const candidates=[];
+    regions.forEach(regionId=>{
+      stateBuildingIds.forEach(buildingId=>{
         const option=getConstructionOption(regionId,buildingId);
-        return option&&!option.disabled;
+        if(option&&!option.disabled&&option.cost<=balance){
+          candidates.push({regionId,buildingId,cityId:null,option});
+        }
       });
     });
-    const regionId=randomItem(candidates);
-    if(!regionId)return false;
-    const available=stateBuildingIds.filter(buildingId=>{
-      const option=getConstructionOption(regionId,buildingId);
-      return option&&!option.disabled;
-    });
-    const buildingId=randomItem(available);
-    if(!buildingId)return false;
-    regionBuildings.get(regionId)[buildingId]=(regionBuildings.get(regionId)[buildingId]||0)+1;
-    const key=constructionMarkerKey(regionId,buildingId,null);
-    if(!constructionPositions.has(key)){
-      constructionPositions.set(key,{x:R[regionId].lp[0],y:R[regionId].lp[1]});
-    }
-    if(typeof syncConstructionMarker==='function')syncConstructionMarker(regionId,buildingId);
-    return true;
+    return queueBuilding(nationId,randomItem(candidates));
   }
 
   function buildCityBuilding(nationId,regions){
+    const balance=treasury.total(nationId);
     const candidates=[];
     regions.forEach(regionId=>{
       (citiesByRegion.get(regionId)||[]).forEach(city=>{
         cityBuildingIds.forEach(buildingId=>{
           if(buildingId==='port'&&!city.coastal)return;
           const option=getConstructionOption(regionId,buildingId,city.id);
-          if(option&&!option.disabled)candidates.push({regionId,cityId:city.id,buildingId});
+          if(option&&!option.disabled&&option.cost<=balance){
+            candidates.push({regionId,cityId:city.id,buildingId,option});
+          }
         });
       });
     });
-    const choice=randomItem(candidates);
+    return queueBuilding(nationId,randomItem(candidates));
+  }
+
+  function queueBuilding(nationId,choice){
     if(!choice)return false;
-    const buildings=cityBuildings.get(choice.cityId);
-    buildings[choice.buildingId]=(buildings[choice.buildingId]||0)+1;
+    if(!treasury.spend(nationId,choice.option.cost)){
+      throw new Error(`Failed to pay for AI construction in "${choice.regionId}".`);
+    }
     const key=constructionMarkerKey(choice.regionId,choice.buildingId,choice.cityId);
     if(!constructionPositions.has(key)){
-      constructionPositions.set(key,{x:cityById.get(choice.cityId).x,y:cityById.get(choice.cityId).y});
+      const position=choice.cityId?cityById.get(choice.cityId):null;
+      constructionPositions.set(key,position
+        ?{x:position.x,y:position.y}
+        :{x:R[choice.regionId].lp[0],y:R[choice.regionId].lp[1]});
     }
+    constructionQueue.push({
+      id:nextConstructionId++,
+      regionId:choice.regionId,
+      nationId,
+      buildingId:choice.buildingId,
+      cityId:choice.cityId,
+      cost:choice.option.cost,
+      remainingDays:choice.option.days,
+      totalDays:choice.option.days
+    });
     if(typeof syncConstructionMarker==='function'){
       syncConstructionMarker(choice.regionId,choice.buildingId,choice.cityId);
     }
@@ -114,14 +123,25 @@
       const regions=[...(regionIdsByOwner.get(nationId)||[])]
         .filter(regionId=>owner[regionId]===nationId);
       if(!regions.length)return;
-      if(Math.random()<0.5)buildStateBuilding(nationId,regions);
-      else buildCityBuilding(nationId,regions);
+      if(Math.random()<0.5){
+        if(!buildStateBuilding(nationId,regions))buildCityBuilding(nationId,regions);
+      }else if(!buildCityBuilding(nationId,regions)){
+        buildStateBuilding(nationId,regions);
+      }
     });
     if(typeof postEconomyState==='function')postEconomyState();
     if(typeof postControlState==='function')postControlState();
   }
 
-  window.AI_ECONOMY={initialize,processQuarter};
+  window.AI_ECONOMY={
+    initialize,
+    processQuarter,
+    getSaveState:()=>[...processedQuarters.entries()],
+    restoreSaveState(entries){
+      processedQuarters.clear();
+      entries.forEach(([id,key])=>processedQuarters.set(id,key));
+    }
+  };
   if(typeof GameTime!=='undefined')GameTime.onDay(processQuarter);
   initialize();
 })();

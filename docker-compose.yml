@@ -11,16 +11,39 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gameuser -d Strategy-Game"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   app:
     image: nginx:alpine
     container_name: Strategy-Game-app
     restart: unless-stopped
+    depends_on:
+      - api
     ports:
       - "8082:80"
     volumes:
       - ./src:/usr/share/nginx/html:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+  api:
+    build:
+      context: .
+      dockerfile: dockerfile
+    container_name: Strategy-Game-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: gameuser
+      DB_PASSWORD: gamepassword
+      DB_NAME: Strategy-Game
 
   adminer:
     image: adminer:latest

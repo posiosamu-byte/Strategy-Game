@@ -41,8 +41,11 @@ test('HUD receives current available manpower and displays whole people', () => 
     const me='player', N={player:{population:100000,populationChangePercent:0}};
     const timeGui={contentWindow:{postMessage:data=>{sent=data;}}};
     const GameTime={state:{timestamp:Date.UTC(2022,0,1),paused:false,speed:1}};
-    const treasury={total:()=>1500000};
+    let money=1500000;
+    const treasury={total:()=>money};
     const calculateMonthlyEconomy=()=>({income:100,upkeep:50,netIncome:50});
+    const economyOverlay={hidden:true};
+    const renderEconomyDetails=()=>{};
     const getAvailableManpower=()=>available;
     ${events.slice(start, end)}
     postTimeState();
@@ -55,6 +58,71 @@ test('HUD receives current available manpower and displays whole people', () => 
   vm.runInContext('sent.availableManpower=-1; listeners.message({source:parent,data:sent})', ctx);
   assert.equal(vm.runInContext("elements['manpower-value'].textContent", ctx), '2,345');
   assert.equal(vm.runInContext('errors.length', ctx), 1);
+  vm.runInContext('money=-500; postTimeState(); listeners.message({source:parent,data:sent})', ctx);
+  assert.equal(vm.runInContext('sent.money', ctx), -500);
+  assert.equal(vm.runInContext("elements['money-value'].textContent", ctx), '-500');
+  assert.equal(vm.runInContext('errors.length', ctx), 1);
+});
+
+test('money HUD opens the detailed finance popup with a click or keyboard activation', () => {
+  const html = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'time', 'aikapalkki.html'),
+    'utf8'
+  );
+  const script = html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'));
+  const listeners = {};
+  const messages = [];
+  const elements = new Map();
+  const parent = {postMessage:message=>messages.push(message)};
+  const window = {
+    parent,
+    ECONOMY:context.window.ECONOMY,
+    addEventListener:(type,listener)=>listeners[type]=listener
+  };
+  const document = {
+    getElementById:id=>{
+      if(!elements.has(id)){
+        const element={textContent:'',classList:{toggle(){}},listeners:{}};
+        element.addEventListener=(type,listener)=>element.listeners[type]=listener;
+        elements.set(id,element);
+      }
+      return elements.get(id);
+    },
+    querySelectorAll:()=>[]
+  };
+  const ctx=vm.createContext({window,document,Intl,Date,console});
+  vm.runInContext(script,ctx);
+
+  const moneyPanel=elements.get('money-panel');
+  moneyPanel.listeners.click();
+  assert.equal(messages.at(-1).type,'economy-details-open');
+  let prevented=false;
+  moneyPanel.listeners.keydown({key:' ',preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);
+  assert.equal(messages.at(-1).type,'economy-details-open');
+});
+
+test('treasury HUD displays a negative balance', () => {
+  const html = fs.readFileSync(
+    path.join(__dirname, '..', 'src', 'economy', 'talouspalkki.html'),
+    'utf8'
+  );
+  const script = html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'));
+  const listeners = {};
+  const parent = {};
+  const moneyValue = {textContent:'0'};
+  const ctx = vm.createContext({
+    window: {
+      parent,
+      ECONOMY: context.window.ECONOMY,
+      addEventListener:(type,fn)=>listeners[type]=fn
+    },
+    document:{getElementById:()=>moneyValue},
+    console
+  });
+  vm.runInContext(script, ctx);
+  listeners.message({source:parent,data:{type:'economy-state',money:-500}});
+  assert.equal(moneyValue.textContent, '-500');
 });
 
 test('allocation preserves every euro, including for large safe integers', () => {
@@ -62,6 +130,65 @@ test('allocation preserves every euro, including for large safe integers', () =>
   const shares = allocate(Number.MAX_SAFE_INTEGER, [Number.MAX_SAFE_INTEGER, 1]);
   assert.equal(shares[0] + shares[1], Number.MAX_SAFE_INTEGER);
   assert.throws(() => allocate(1, [0, 0]));
+});
+
+test('monthly finance breakdown separates base, buildings, development, taxes and upkeep', () => {
+  const events=fs.readFileSync(
+    path.join(__dirname,'..','src','modules','talous.js'),
+    'utf8'
+  ).replace(/\r\n/g,'\n');
+  const start=events.indexOf('function calculateMonthlyEconomy(');
+  const end=events.indexOf('\nfunction postLawsState(',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({window:{ECONOMY:context.window.ECONOMY}});
+  vm.runInContext(`
+    const me='player';
+    const regionIdsByOwner=new Map([['player',new Set(['r1'])]]);
+    const city={id:'capital',capital:true,population:200000};
+    const citiesByRegion=new Map([['r1',[city]]]);
+    const regionBuildings=new Map([['r1',{development:1,factory:2}]]);
+    const cityBuildings=new Map([['capital',{bank:1}]]);
+    const CONSTRUCTION_TYPES={
+      factory:{name:'Factory',monthlyIncome:1000},
+      development:{name:'Development'},
+      bank:{name:'Bank',monthlyIncome:500}
+    };
+    const TAXATION_REVENUE_PER_100K=new Map([[20,100]]);
+    const CONSCRIPTION_LEVELS=new Map([[1,0]]);
+    const laws={taxation:20,conscription:1};
+    const getBuildingIncome=buildings=>Object.entries(buildings)
+      .reduce((sum,[id,level])=>sum+level*(CONSTRUCTION_TYPES[id]?.monthlyIncome||0),0);
+    const getRegionMonthlyIncome=(regionId,baseIncome)=>{
+      const buildings=regionBuildings.get(regionId);
+      const cityIncome=citiesByRegion.get(regionId)
+        .reduce((sum,item)=>sum+getBuildingIncome(cityBuildings.get(item.id)),0);
+      return Math.round((baseIncome+getBuildingIncome(buildings)+cityIncome)
+        *(1+buildings.development*0.1));
+    };
+    const constructionMarkerKey=(regionId,buildingId,cityId)=>regionId+':'+buildingId+':'+(cityId||'');
+    const calculateTroopUpkeep=(_,sources)=>{
+      sources.set('ground:infantry',{label:'Infantry',amount:125});
+      return 125;
+    };
+    ${events.slice(start,end)}
+  `,ctx);
+
+  const result=vm.runInContext('calculateMonthlyEconomy(me,false,true)',ctx);
+  const incomeSources=Array.from(result.incomeSources);
+  const incomeByLabel=new Map(incomeSources.map(source=>[source.label,source.amount]));
+  assert.equal(result.income,5150);
+  assert.equal(incomeSources.reduce((sum,source)=>sum+source.amount,0),result.income);
+  assert.deepEqual([...incomeByLabel.entries()].sort(),[
+    ['Bank',500],
+    ['Base income',2000],
+    ['Development bonus',450],
+    ['Factory',2000],
+    ['Taxes',200]
+  ]);
+  assert.equal(result.upkeep,125);
+  assert.deepEqual(Array.from(result.upkeepSources).map(source=>[source.label,source.amount]),[
+    ['Infantry',125]
+  ]);
 });
 
 test('city funds follow territorial ownership and spending uses the whole treasury', () => {
@@ -102,6 +229,19 @@ test('zero-population cities still receive a fair share of the initial treasury'
   assert.equal(ledger.accounts.get('b').balance, 750000);
 });
 
+test('monthly upkeep can create debt while regular spending stays within available money', () => {
+  const ledger = createLedger([{ id: 'capital', regionId: 'r1', population: 1 }],
+    ['r1'], { r1: 'one' });
+  assert.equal(ledger.spend('one', 1600000, true), true);
+  assert.equal(ledger.total('one'), -100000);
+  assert.equal(ledger.accounts.get('region:r1').balance, -100000);
+
+  ledger.credit(new Map([['capital', 150000]]));
+  assert.equal(ledger.total('one'), 50000);
+  assert.equal(ledger.spend('one', 50001), false);
+  assert.equal(ledger.total('one'), 50000);
+});
+
 test('monthly payouts accumulate direct construction income with modifiers and ownership changes', () => {
   const source = [
     'modules/ydin.js',
@@ -131,14 +271,16 @@ test('monthly payouts accumulate direct construction income with modifiers and o
     const TAXATION_REVENUE_PER_100K=new Map([[20,100]]);
     const CONSCRIPTION_LEVELS=new Map([[3,0],[10,10],[0,0]]);
     const calculateTroopUpkeep=()=>0;
+    const spending=[];
     const treasury={
       balances:new Map(),
       credit(credits){credits.forEach((value,id)=>this.balances.set(id,(this.balances.get(id)||0)+value));},
-      total:()=>0,spend:()=>true
+      total:()=>0,spend:(nationId,amount,allowOverdraft)=>{spending.push([nationId,amount,allowOverdraft]);return true;}
     };
-    let day,updates=0;
+    let day,updates=0,interestAccruals=0;
     const GameTime={onDay:fn=>{day=fn;}};
-    const advanceConstruction=()=>{},postEconomyState=()=>{updates++;},postControlState=()=>{};
+    const advanceConstruction=()=>{},accrueBankLoanInterest=()=>{interestAccruals++;};
+    const postEconomyState=()=>{updates++;},postControlState=()=>{};
     ${section('function calculateMonthlyEconomy(', 'function postLawsState(')}
     ${section('function getBuildingIncome(', 'function getInfantryRecruitmentCost(')}
     ${section('GameTime.onDay(date=>{', 'GameTime.onDay(processTroopMovements);')}
@@ -152,6 +294,9 @@ test('monthly payouts accumulate direct construction income with modifiers and o
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('a','bank','city'))", ctx), 44550);
   assert.equal(vm.runInContext("constructionIncome.has(constructionMarkerKey('a','hospital','city'))", ctx), false);
   assert.equal(vm.runInContext("constructionIncome.get(constructionMarkerKey('b','farm',null))", ctx), 20000);
+  assert.equal(vm.runInContext('interestAccruals', ctx), 1);
+  assert.equal(vm.runInContext('spending.length', ctx), 2);
+  assert.equal(vm.runInContext('spending.every(([,amount,allowOverdraft])=>allowOverdraft===true)', ctx), true);
 
   vm.runInContext(`
     owner.b='player';

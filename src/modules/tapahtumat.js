@@ -5,10 +5,21 @@ const managementPanel=$('management-panel');
 const managementPanelTitle=$('management-panel-title');
 const managementPanelStatus=$('management-panel-status');
 const managementPanelContent=$('management-panel-content');
+const economyOverlay=$('economy-overlay');
+const economyClose=$('economy-close');
+const economyStatus=$('economy-status');
+const economyBorrowInput=$('economy-borrow-amount');
+const economyRepayInput=$('economy-repay-amount');
+const economyBorrowButton=$('economy-overlay').querySelector('[data-finance-action="borrow"]');
+const economyRepayButton=$('economy-overlay').querySelector('[data-finance-action="repay"]');
+const financeNumberFormatter=new Intl.NumberFormat('en-US');
 let activeManagementTab=null;
 let managementFrontlineOptionsOpen=false;
 let managementMilitaryRenderKey=null;
 let managementRecruitmentRenderKey=null;
+let managementConstructionRenderKey=null;
+let currentFinanceLoan=null;
+let currentFinanceCityId=null;
 
 function getSelectedPlayerTroops(){
   const selected=[];
@@ -120,6 +131,7 @@ function closeManagementPanel(){
   managementFrontlineOptionsOpen=false;
   managementMilitaryRenderKey=null;
   managementRecruitmentRenderKey=null;
+  managementConstructionRenderKey=null;
 }
 
 function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=false,buttonData={},fallbackIconPath=null){
@@ -160,6 +172,7 @@ function openManagementPanel(tab){
   activeManagementTab=tab;
   managementMilitaryRenderKey=null;
   managementRecruitmentRenderKey=null;
+  managementConstructionRenderKey=null;
   managementPanel.hidden=false;
   managementPanelContent.replaceChildren();
   managementPanelStatus.textContent='';
@@ -268,8 +281,22 @@ function constructionOptionDetails(option,coastalDisabled=false){
 
 function renderManagementConstruction(){
   managementPanelTitle.textContent='Construction';
-  managementPanelContent.replaceChildren();
   const construction=getConstructionData(sel);
+  const renderKey=JSON.stringify(construction);
+  if(renderKey===managementConstructionRenderKey)return;
+  const focusedButton=document.activeElement?.closest?.('button[data-action]');
+  const focusedLoanInput=document.activeElement?.matches?.('input[data-loan-input]');
+  const focusTarget=focusedButton?{
+    type:'button',
+    action:focusedButton.dataset.action,
+    buildingId:focusedButton.dataset.buildingId,
+    cityId:focusedButton.dataset.cityId
+  }:focusedLoanInput?{
+    type:'input',
+    loanInput:document.activeElement.dataset.loanInput,
+    value:document.activeElement.value
+  }:null;
+  managementPanelContent.replaceChildren();
   managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(construction.treasury)}`;
 
   const stateSection=document.createElement('section');
@@ -310,7 +337,7 @@ function renderManagementConstruction(){
     button.type='button';
     button.dataset.action='management-select-city';
     button.dataset.cityId=city.id;
-    button.textContent=`${city.name} · ${new Intl.NumberFormat().format(city.population)}${city.coastal?' · Coastal':''}`;
+    button.textContent=`${city.name} · ${new Intl.NumberFormat().format(city.population)}${city.capital?' · Capital':''}${city.coastal?' · Coastal':''}`;
     button.setAttribute('aria-pressed',String(city.selected));
     cityActions.appendChild(button);
   });
@@ -342,6 +369,23 @@ function renderManagementConstruction(){
     citySection.appendChild(hint);
   }
   managementPanelContent.appendChild(citySection);
+  managementConstructionRenderKey=renderKey;
+  if(focusTarget?.type==='input'){
+    const nextInput=[...managementPanelContent.querySelectorAll('input[data-loan-input]')].find(input=>
+      input.dataset.loanInput===focusTarget.loanInput
+    );
+    if(nextInput){
+      nextInput.value=focusTarget.value;
+      nextInput.focus();
+    }
+  }else if(focusTarget?.type==='button'){
+    const nextFocus=[...managementPanelContent.querySelectorAll('button[data-action]')].find(button=>
+      button.dataset.action===focusTarget.action
+      &&button.dataset.buildingId===focusTarget.buildingId
+      &&button.dataset.cityId===focusTarget.cityId
+    );
+    nextFocus?.focus();
+  }
 }
 
 function renderManagementMilitary(){
@@ -517,6 +561,11 @@ managementPanel.addEventListener('click',event=>{
   if(event.target===managementPanel)closeManagementPanel();
 });
 document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!economyOverlay.hidden){
+    closeEconomyDetails();
+    event.stopPropagation();
+    return;
+  }
   if(event.key==='Escape'&&!managementPanel.hidden){
     closeManagementPanel();
     event.stopPropagation();
@@ -555,6 +604,24 @@ managementPanelContent.addEventListener('click',event=>{
   }else if(action==='management-select-city'){
     select(sel,button.dataset.cityId);
     renderManagementConstruction();
+  }else if(action==='management-borrow-loan'||action==='management-repay-loan'){
+    const loanInputType=action==='management-borrow-loan'?'borrow':'repay';
+    const input=managementPanelContent.querySelector(`input[data-loan-input="${loanInputType}"]`);
+    if(!input){
+      console.error(`Missing loan input for "${loanInputType}".`);
+      return;
+    }
+    const amount=Number(input.value);
+    const result=action==='management-borrow-loan'
+      ?takeBankLoan(me,button.dataset.cityId,amount)
+      :repayBankLoan(me,button.dataset.cityId,amount);
+    if(!result.success){
+      managementPanelStatus.textContent=result.message;
+      return;
+    }
+    postEconomyState();
+    postControlState();
+    managementPanelStatus.textContent=result.message;
   }else if(action==='management-select-unit'){
     const troopId=Number(button.dataset.unitId);
     const located=findTroopRegion(troopId);
@@ -651,7 +718,159 @@ function postEconomyState(){
   postTimeState();
   postLawsState();
   updateConstructionInterface();
+  if(!managementPanel.hidden&&activeManagementTab==='construction'){
+    renderManagementConstruction();
+  }
 }
+
+function exactMoney(amount){
+  if(!Number.isSafeInteger(amount))throw new Error(`Invalid financial amount: ${amount}`);
+  return `€${financeNumberFormatter.format(amount)}`;
+}
+
+function renderFinanceBreakdown(container,sources,isExpense=false){
+  container.replaceChildren();
+  if(!sources.length){
+    const empty=document.createElement('p');
+    empty.className='economy-breakdown-empty';
+    empty.textContent=isExpense?'No upkeep costs recorded.':'No income recorded.';
+    container.appendChild(empty);
+    return;
+  }
+  sources.forEach(source=>{
+    const row=document.createElement('div');
+    row.className='economy-breakdown-row';
+    const label=document.createElement('span');
+    label.textContent=source.label;
+    const value=document.createElement('strong');
+    value.textContent=`${isExpense?'−':'+'}${exactMoney(source.amount)}`;
+    row.append(label,value);
+    container.appendChild(row);
+  });
+}
+
+function updateFinanceLoanPreview(){
+  if(!currentFinanceLoan)return;
+  const loan=currentFinanceLoan;
+  const borrowAmount=Number(economyBorrowInput.value);
+  const validBorrow=Number.isSafeInteger(borrowAmount)&&borrowAmount>=0;
+  economyBorrowButton.disabled=!loan.enabled||!validBorrow||borrowAmount<=0||borrowAmount>loan.available;
+  if(validBorrow){
+    const debtAfterBorrow=loan.balance+borrowAmount;
+    const interestAfterBorrow=Math.round(debtAfterBorrow*loan.interestRate);
+    $('economy-borrow-preview').textContent=
+      `After borrowing: ${exactMoney(debtAfterBorrow)} total due, including ${exactMoney(loan.interestBalance)} unpaid interest. Next monthly interest: ${exactMoney(interestAfterBorrow)}.`;
+  }else{
+    $('economy-borrow-preview').textContent='Enter a whole amount in euros.';
+  }
+
+  const repayAmount=Number(economyRepayInput.value);
+  const validRepayment=Number.isSafeInteger(repayAmount)&&repayAmount>=0;
+  economyRepayButton.disabled=!loan.enabled||!validRepayment||repayAmount<=0||repayAmount>loan.maxRepayment;
+  if(validRepayment&&repayAmount<=loan.balance){
+    const debtAfterRepayment=loan.balance-repayAmount;
+    const interestAfterRepayment=loan.interestBalance-Math.min(repayAmount,loan.interestBalance);
+    $('economy-repay-preview').textContent=
+      `After repayment: ${exactMoney(debtAfterRepayment)} total due, including ${exactMoney(interestAfterRepayment)} unpaid interest. Next monthly interest: ${exactMoney(Math.round(debtAfterRepayment*loan.interestRate))}.`;
+  }else{
+    $('economy-repay-preview').textContent='Enter an amount within your available money and debt.';
+  }
+}
+
+function setFinanceInput(input,maximum){
+  const previous=Number(input.value);
+  const previousMaximum=Number(input.dataset.financeMaximum);
+  let amount=Number.isSafeInteger(previous)&&previous>=0?previous:100000;
+  if(maximum>0&&amount===0&&input.dataset.financeMaximum!==undefined&&previousMaximum===0){
+    amount=100000;
+  }
+  input.max=String(maximum);
+  input.disabled=maximum<=0;
+  input.value=String(Math.min(amount,maximum));
+  input.dataset.financeMaximum=String(maximum);
+}
+
+function renderEconomyDetails(economy=calculateMonthlyEconomy(me,false,true)){
+  if(economyOverlay.hidden)return;
+  $('economy-cash').textContent=exactMoney(treasury.total(me));
+  $('economy-income').textContent=exactMoney(economy.income);
+  $('economy-upkeep').textContent=exactMoney(economy.upkeep);
+  $('economy-net').textContent=`${economy.netIncome>=0?'+':'−'}${exactMoney(Math.abs(economy.netIncome))}`;
+  renderFinanceBreakdown($('economy-income-details'),economy.incomeSources);
+  renderFinanceBreakdown($('economy-upkeep-details'),economy.upkeepSources,true);
+
+  const bank=getNationalBankData(me);
+  const loan=bank.loan;
+  currentFinanceLoan=loan;
+  currentFinanceCityId=bank.city?bank.city.id:null;
+  $('economy-loan-bank').textContent=bank.city
+    ?loan.enabled
+      ?`${bank.city.city} bank · Level ${loan.bankLevel} · Credit limit ${exactMoney(loan.limit)} · ${loan.interestRate*100}% interest per month.`
+      :`The ${bank.city.city} capital bank must be under your control to borrow or repay.`
+    :'No capital bank is registered for this country.';
+  $('economy-loan-total').textContent=exactMoney(loan.balance);
+  $('economy-loan-interest').textContent=exactMoney(loan.interestBalance);
+  $('economy-loan-next-interest').textContent=exactMoney(loan.nextInterest);
+  $('economy-loan-credit').textContent=loan.enabled?exactMoney(loan.available):'Unavailable';
+  setFinanceInput(economyBorrowInput,loan.enabled?loan.available:0);
+  setFinanceInput(economyRepayInput,loan.enabled?loan.maxRepayment:0);
+  updateFinanceLoanPreview();
+}
+
+function openEconomyDetails(){
+  economyOverlay.hidden=false;
+  renderEconomyDetails();
+  economyClose.focus();
+}
+
+function closeEconomyDetails(){
+  economyOverlay.hidden=true;
+  timeGui.contentWindow.postMessage({type:'economy-details-closed'},'*');
+}
+
+economyClose.addEventListener('click',closeEconomyDetails);
+economyOverlay.addEventListener('click',event=>{
+  if(event.target===economyOverlay)closeEconomyDetails();
+});
+economyOverlay.addEventListener('input',updateFinanceLoanPreview);
+economyOverlay.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-finance-action]');
+  if(!button)return;
+  event.preventDefault();
+  const action=button.dataset.financeAction;
+  if(action==='adjust'){
+    const input=button.dataset.target==='borrow'?economyBorrowInput:economyRepayInput;
+    const current=Number(input.value);
+    const maximum=Number(input.max);
+    const delta=Number(button.dataset.delta);
+    if(!Number.isSafeInteger(current)||!Number.isSafeInteger(maximum)||!Number.isSafeInteger(delta)){
+      console.error('Cannot adjust invalid loan amount.');
+      return;
+    }
+    input.value=String(Math.max(0,Math.min(maximum,current+delta)));
+    updateFinanceLoanPreview();
+    return;
+  }
+  if(action!=='borrow'&&action!=='repay'){
+    console.error(`Unknown finance action "${action}".`);
+    return;
+  }
+  if(!currentFinanceLoan||!currentFinanceCityId){
+    economyStatus.textContent='A capital bank is unavailable.';
+    return;
+  }
+  const amount=Number(action==='borrow'?economyBorrowInput.value:economyRepayInput.value);
+  const result=action==='borrow'
+    ?takeBankLoan(me,currentFinanceCityId,amount)
+    :repayBankLoan(me,currentFinanceCityId,amount);
+  economyStatus.textContent=result.message;
+  if(result.success)postEconomyState();
+});
+window.addEventListener('message',event=>{
+  if(event.source===timeGui.contentWindow&&event.data&&event.data.type==='economy-details-open'){
+    openEconomyDetails();
+  }
+});
 
 function updateNationFlag(){
   nationGui.contentWindow.postMessage({
@@ -671,11 +890,12 @@ lawsFrame.addEventListener('load',postLawsState);
 function postTimeState(){
   if(!timeGui.contentWindow)return;
   const nation=N[me];
-  const {income,upkeep,netIncome}=calculateMonthlyEconomy();
+  const economy=calculateMonthlyEconomy(me,false,!economyOverlay.hidden);
+  const {income,upkeep,netIncome}=economy;
   const moneyBalance=treasury.total(me);
   const availableManpower=Math.floor(getAvailableManpower());
   if(!Number.isFinite(nation.population)||!Number.isFinite(nation.populationChangePercent)
-    ||!Number.isSafeInteger(moneyBalance)||moneyBalance<0
+    ||!Number.isSafeInteger(moneyBalance)
     ||!Number.isSafeInteger(availableManpower)||availableManpower<0){
     throw new Error(`Population, treasury or manpower data is unavailable for controlled nation "${me}".`);
   }
@@ -688,6 +908,7 @@ function postTimeState(){
     populationChangePercent:nation.populationChangePercent,
     availableManpower
   },'*');
+  if(!economyOverlay.hidden)renderEconomyDetails(economy);
 }
 timeGui.addEventListener('load',postTimeState);
 window.addEventListener('message',event=>{
@@ -739,6 +960,7 @@ if(typeof advanceTroopRecruitment==='function'&&advanceTroopRecruitment())render
     window.POPULATION_DATA.updateDaily(date,owner,getFarmGrowthBonuses(),getHospitalDeathReductions());
   }
   if(isMonthlyIncomeDay){
+    accrueBankLoanInterest();
     nationIds.forEach(nationId=>{
       const {credits,upkeep,constructionCredits}=calculateMonthlyEconomy(nationId,true);
       treasury.credit(credits);
@@ -747,7 +969,7 @@ if(typeof advanceTroopRecruitment==='function'&&advanceTroopRecruitment())render
         if(!Number.isSafeInteger(total))throw new Error(`Construction income exceeds the safe integer limit: ${key}`);
         constructionIncome.set(key,total);
       });
-      treasury.spend(nationId,Math.min(upkeep,treasury.total(nationId)));
+      treasury.spend(nationId,upkeep,true);
     });
   }
   postEconomyState();

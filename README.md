@@ -21,6 +21,11 @@ to return to the default view.
 Press Escape to open the game menu and pause the campaign. Resume, return to
 nation selection with **Reset game**, or leave for the main menu. Escape first
 closes an open panel or cancels an active placement or support order.
+The game menu's **Save game** opens account and save management. Create an
+account or sign in to save; the main menu's **Manage saves** lists, loads and
+deletes your campaigns. Accounts can hold up to 20 saves. Passwords are
+server-side scrypt hashes and sessions use HTTP-only, same-site cookies.
+Use HTTPS when exposing the service beyond a trusted local network.
 Captured states immediately take their new owner's map color. Country labels
 follow their remaining territory and disappear once no states remain.
 
@@ -50,9 +55,21 @@ other enemy funds remain with the enemy. Cityless states hold their building
 income in a state account.
 
 On the first of each month, every nation receives its city and building income
-and population-based tax revenue, then pays troop upkeep (up to its available
-funds). Basic city and tax income is small; buildings are the main way to grow
-income. Farms produce €20k and factories €35k per month per level before
+and population-based tax revenue, then pays all troop upkeep; an insufficient
+treasury can go into debt. Construction and recruitment still require enough
+available money. Every capital starts with a level-one bank. At your controlled
+capital, click anywhere on the Money panel to open the detailed budget and loan
+window. It breaks down income by source and upkeep by unit type. Loans are
+available there up to €500k per bank level, accrue 1% interest each game month,
+and can be repaid manually. The window shows the exact debt and unpaid interest;
+repayments cover accrued interest before reducing principal.
+AI countries use the same national treasuries, monthly income and upkeep. Their
+quarterly building attempts choose affordable projects and pay the normal
+construction or upgrade price, with the normal construction time and queue.
+Each AI country still starts with one free factory in its capital or a fallback
+state.
+Basic city and tax income is small; buildings are the main way to grow income.
+Farms produce €20k and factories €35k per month per level before
 development and conscription modifiers. Solar power plants cost €300k per level,
 including upgrades. Buildings can be upgraded to level 10;
 their construction screen shows their base monthly production, total direct
