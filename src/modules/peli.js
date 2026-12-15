@@ -16,17 +16,16 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
     });
   }
   if(typeof refreshConstructionMarkers==='function')refreshConstructionMarkers();
+  const moveTargets=troopMoveSelection
+    ?new Set([
+      ...getOwnedMoveTargets(troopMoveSelection.fromRegionId),
+      ...getWarMoveTargets(troopMoveSelection.fromRegionId)
+    ])
+    :null;
   ids.forEach(id=>{
-    const reachable=troopMoveSelection
-      ?(owner[id]===me
-          ?getShortestOwnedPath(troopMoveSelection.fromRegionId,id)!==null
-          :getWarMoveTargets(troopMoveSelection.fromRegionId).includes(id))
-      :false;
     regions.get(id).classList.toggle(
       'move-target',
-      Boolean(troopMoveSelection
-        && reachable
-        && id!==troopMoveSelection.fromRegionId)
+      Boolean(moveTargets&&moveTargets.has(id))
     );
   });
   renderTroopMarkers();

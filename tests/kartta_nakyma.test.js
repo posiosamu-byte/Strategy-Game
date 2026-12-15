@@ -115,6 +115,34 @@ test('off-screen map points are excluded with a small render padding', () => {
   assert.equal(vm.runInContext('isMapPointInView(150,500)',ctx),false);
 });
 
+test('off-screen cities are hidden and restored with current sizing when the viewport moves', () => {
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
+  const start=core.indexOf('function updateCityLabelSizes(){');
+  const end=core.indexOf('const owner={}',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const makeCity=(x,y,name)=>({
+      x,y,capital:true,group:{style:{}},
+      marker:{attributes:{},setAttribute(name,value){this.attributes[name]=value;}},
+      label:{textContent:name,style:{},attributes:{},setAttribute(name,value){this.attributes[name]=value;}}
+    });
+    const cityMarkers=[makeCity(50,50,'Near'),makeCity(1000,50,'Far')];
+    const vb={x:0,y:0,w:100,h:100},svg={getScreenCTM:()=>({a:2})};
+    const CITY_SHRINK_START_WIDTH=400,CITY_SHRINK_END_WIDTH=50;
+    const CAPITAL_MARKER_RADIUS=2.5,MINOR_CITY_MARKER_RADIUS=2.25;
+    ${core.slice(start,end)}
+    updateCityLabelSizes();
+  `,ctx);
+  assert.equal(vm.runInContext('cityMarkers[0].group.style.display',ctx),'');
+  assert.equal(vm.runInContext('cityMarkers[1].group.style.display',ctx),'none');
+  assert.equal(vm.runInContext("cityMarkers[1].marker.attributes.r",ctx),undefined);
+  vm.runInContext('vb.x=950; vb.w=200; updateCityLabelSizes()',ctx);
+  assert.equal(vm.runInContext('cityMarkers[0].group.style.display',ctx),'none');
+  assert.equal(vm.runInContext('cityMarkers[1].group.style.display',ctx),'');
+  assert.ok(vm.runInContext('cityMarkers[1].marker.attributes.r>0',ctx));
+});
+
 test('troop markers stay compact at close zoom and group offsets scale with them', () => {
   const ctx = vm.createContext({});
   vm.runInContext(`
@@ -166,10 +194,11 @@ test('frontline troop markers show manpower on both sides and move toward their 
       append(...children){this.children.push(...children);}
       appendChild(child){this.children.push(child);}
     }
+    let borderSamples=0;
     const border={
       dataset:{a:'ally',b:'enemy'},
       getTotalLength:()=>100,
-      getPointAtLength:distance=>({x:50,y:distance-50})
+      getPointAtLength:distance=>{borderSamples++;return {x:50,y:distance-50};}
     };
     const document={
       querySelectorAll:()=>[border],
@@ -212,6 +241,11 @@ test('frontline troop markers show manpower on both sides and move toward their 
     ctx
   )),['10K','20K']);
   assert.equal(vm.runInContext("troopLayer.children[1].classes.has('enemy')",ctx),true);
+  const samples=vm.runInContext('borderSamples',ctx);
+  vm.runInContext('renderTroopMarkers()',ctx);
+  assert.equal(vm.runInContext('borderSamples',ctx),samples);
+  vm.runInContext("owner.enemy='other'; renderTroopMarkers()",ctx);
+  assert.equal(vm.runInContext("troopLayer.children[0].attributes.transform",ctx),'translate(0 0)');
 });
 
 test('completed aircraft and ships render at their bases and scale with the map', () => {
@@ -233,10 +267,12 @@ test('completed aircraft and ships render at their bases and scale with the map'
     let scale=1;
     const svg={getScreenCTM:()=>({a:scale})};
     const vb={x:-1000,y:-1000,w:2000,h:2000};
-    const isMapPointInView=(x,y)=>x>=vb.x&&x<=vb.x+vb.w&&y>=vb.y&&y<=vb.y+vb.h;
+    const isMapPointInView=(x,y,padding=25)=>x>=vb.x-padding&&x<=vb.x+vb.w+padding
+      &&y>=vb.y-padding&&y<=vb.y+vb.h+padding;
     const me='player',isMapPreview=false,R={a:{name:'A',lp:[10,20]}},owner={a:'player'};
-    const isAtWarWith=()=>false,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:100,y:20});
-    const AIR_UNITS={fighter:{name:'Fighter',sprite:'stealth_jet (1).png',AirMaxHealth:1000}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'destrpyer (1).png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};
+    let targetX=100;
+    const isAtWarWith=()=>false,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:targetX,y:20});
+    const AIR_UNITS={fighter:{name:'Fighter',sprite:'stealth_jet (1).png',AirMaxHealth:1000,range:280}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'destrpyer (1).png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};
     const troopsByRegion=new Map([['a',[{id:10,type:'aa'}]]]),selectedTroopIds=new Set([10]);
     const supportMissiles=[{x:10,y:20,angle:0,attack:{}}],SUPPORT_MISSILE_SPEED=40;
     let progress=0.5;
@@ -285,6 +321,18 @@ test('completed aircraft and ships render at their bases and scale with the map'
   assert.match(vm.runInContext("layers['missile-layer'].children[0].attributes.transform",ctx),/^translate\(40 20\)/);
   vm.runInContext('scale=10; updateSupportMarkerSizes()',ctx);
   assert.match(vm.runInContext("layers['aircraft-layer'].children[0].attributes.transform",ctx),/scale\(0\.155/);
+  vm.runInContext(`
+    Object.assign(vb,{x:200,y:0,w:50,h:50});
+    aircraft[0].x=0;aircraft[0].y=20;
+    targetX=300;
+    supportMissiles[0].x=150;supportMissiles[0].y=20;
+    renderSupportMarkers();
+  `,ctx);
+  assert.equal(vm.runInContext("layers['aircraft-layer'].children.length",ctx),0);
+  assert.ok(vm.runInContext("layers['aircraft-range'].children.length",ctx)>0);
+  assert.equal(vm.runInContext("layers['missile-layer'].children.length",ctx),1);
+  vm.runInContext('supportMissiles[0].x=0; renderSupportMarkers()',ctx);
+  assert.equal(vm.runInContext("layers['missile-layer'].children.length",ctx),0);
 });
 
 test('support map markers respond to pointer and keyboard selection', () => {

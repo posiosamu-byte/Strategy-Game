@@ -839,6 +839,30 @@ test('peace menu contains war flags, war name, casualties and peace requirements
   assert.ok(events.includes('getNationCasualties'));
 });
 
+test('move highlighting computes reachable regions once per render', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const ids=['start','owned','enemy','island'],me='player';
+    const owner={start:me,owned:me,enemy:'enemy',island:me};
+    const toggles={};
+    const regions=new Map(ids.map(id=>[id,{classList:{toggle:(name,value)=>{toggles[id]=value;}}}]));
+    let troopMoveSelection={fromRegionId:'start'},ownedCalls=0,warCalls=0;
+    const getOwnedMoveTargets=()=>{ownedCalls++;return ['owned'];};
+    const getWarMoveTargets=()=>{warCalls++;return ['enemy'];};
+    const renderTroopMarkers=()=>{},renderSupportMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
+    const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
+    const activeManagementTab=null;
+    ${section('function render({regionIds=ids', '// Nosta valittu maa')}
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  `,ctx);
+  assert.equal(vm.runInContext('ownedCalls',ctx),1);
+  assert.equal(vm.runInContext('warCalls',ctx),1);
+  assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('toggles',ctx))),
+    {start:false,owned:true,enemy:true,island:false});
+  vm.runInContext('troopMoveSelection=null; render({regionIds:[],updateBorders:false,updateLabels:false})',ctx);
+  assert.equal(vm.runInContext('Object.values(toggles).some(Boolean)',ctx),false);
+});
+
 test('labels follow remaining territory and region colors use the actual owner', () => {
   const ctx = vm.createContext({});
   vm.runInContext(`

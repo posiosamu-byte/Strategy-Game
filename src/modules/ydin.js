@@ -181,8 +181,10 @@ function buildCoastline(){
 }
 buildCoastline();
 
+const cityMarkers=[];
 CITIES.forEach(({country,city,capital,x,y})=>{
   const cityId=cityIdFor(country,city);
+  const group=document.createElementNS(svgNamespace,'g');
   const marker=document.createElementNS(svgNamespace,'circle');
   marker.setAttribute('cx',x);
   marker.setAttribute('cy',y);
@@ -206,29 +208,33 @@ CITIES.forEach(({country,city,capital,x,y})=>{
   const title=document.createElementNS(svgNamespace,'title');
   title.textContent=`${city}, ${country}`;
 
-  cityLayer.append(title,marker,label);
+  group.append(title,marker,label);
+  cityLayer.appendChild(group);
+  cityMarkers.push({group,marker,label,capital,x,y});
 });
 
 function updateCityLabelSizes(){
+  const scale=Math.abs(svg.getScreenCTM()?.a||0);
+  if(!scale)return;
   const cityZoomProgress=Math.max(0,Math.min(1,
     (CITY_SHRINK_START_WIDTH-vb.w)/(CITY_SHRINK_START_WIDTH-CITY_SHRINK_END_WIDTH)
   ));
   const easedCityZoomProgress=cityZoomProgress*cityZoomProgress*(3-2*cityZoomProgress);
-  cityLayer.querySelectorAll('.city-dot').forEach(marker=>{
-    const baseRadius=marker.classList.contains('capital')?CAPITAL_MARKER_RADIUS:MINOR_CITY_MARKER_RADIUS;
+  cityMarkers.forEach(({group,marker,label,capital,x,y})=>{
+    const size=capital?14:12;
+    const paddingX=(label.textContent.length*size+25)/scale+CAPITAL_MARKER_RADIUS;
+    const paddingY=25/scale+CAPITAL_MARKER_RADIUS;
+    const visible=x>=vb.x-paddingX&&x<=vb.x+vb.w+paddingX
+      &&y>=vb.y-paddingY&&y<=vb.y+vb.h+paddingY;
+    group.style.display=visible?'':'none';
+    if(!visible)return;
+    const baseRadius=capital?CAPITAL_MARKER_RADIUS:MINOR_CITY_MARKER_RADIUS;
     const radius=vb.w<CITY_SHRINK_START_WIDTH
       ?baseRadius*(vb.w/CITY_SHRINK_START_WIDTH)*(1-0.2*easedCityZoomProgress)
       :baseRadius;
     marker.setAttribute('r',radius);
-  });
-  const scale=svg.getScreenCTM()?.a;
-  if(!scale)return;
-  cityLayer.querySelectorAll('.city-label').forEach(label=>{
-    const size=label.classList.contains('capital')?14:12;
-    const marker=label.previousElementSibling;
-    const radius=Number(marker.getAttribute('r'));
-    label.setAttribute('x',Number(marker.getAttribute('cx'))+radius+2/scale);
-    label.setAttribute('y',marker.getAttribute('cy'));
+    label.setAttribute('x',x+radius+2/scale);
+    label.setAttribute('y',y);
     label.style.fontSize=`${size/scale}px`;
     label.style.strokeWidth=`${1/scale}px`;
   });

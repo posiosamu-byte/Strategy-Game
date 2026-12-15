@@ -92,6 +92,7 @@ function layoutLabels(){
 }
 
 let frontlineBorderPaths=null;
+const frontlineBorderPoints=new Map();
 const frontlineManpowerFormatter=new Intl.NumberFormat('en-US',{
   notation:'compact',
   maximumFractionDigits:1
@@ -110,17 +111,27 @@ function getFrontlineBorderPosition(regionId,enemyId){
   for(const neighborId of neighborsByRegion.get(regionId)||[]){
     if(owner[neighborId]!==enemyId)continue;
     const key=[regionId,neighborId].sort().join('|');
-    for(const path of frontlineBorderPaths.get(key)||[]){
-      const length=path.getTotalLength();
-      const samples=Math.max(1,Math.ceil(length/12));
-      for(let index=0;index<=samples;index++){
-        const point=path.getPointAtLength(length*index/samples);
-        const distance=Math.hypot(point.x-regionX,point.y-regionY);
-        if(distance<bestDistance){
-          bestDistance=distance;
-          closestPoint=point;
+    const pointKey=`${regionId}|${neighborId}`;
+    if(!frontlineBorderPoints.has(pointKey)){
+      let nearest=null,nearestDistance=Infinity;
+      for(const path of frontlineBorderPaths.get(key)||[]){
+        const length=path.getTotalLength();
+        const samples=Math.max(1,Math.ceil(length/12));
+        for(let index=0;index<=samples;index++){
+          const point=path.getPointAtLength(length*index/samples);
+          const distance=Math.hypot(point.x-regionX,point.y-regionY);
+          if(distance<nearestDistance){
+            nearestDistance=distance;
+            nearest={x:point.x,y:point.y,distance};
+          }
         }
       }
+      frontlineBorderPoints.set(pointKey,nearest);
+    }
+    const point=frontlineBorderPoints.get(pointKey);
+    if(point&&point.distance<bestDistance){
+      bestDistance=point.distance;
+      closestPoint=point;
     }
   }
   if(!closestPoint)return null;
@@ -141,13 +152,14 @@ function getEnemyFrontlineTarget(regionId){
 
 function renderTroopMarkers(){
   troopLayer.replaceChildren();
-  const markerGroups=new Map();
+  const markerGroups=new Map(),groupsByRegion=new Map(),selectedRegions=new Set();
   troopsByRegion.forEach((troops,id)=>{
     const troopOwner=owner[id];
     troops.forEach(unit=>{
       if(troopOwner!==me&&!isAtWarWith(troopOwner)){
         return;
       }
+      if(troopOwner===me&&selectedTroopIds.has(unit.id))selectedRegions.add(id);
       const renderRegionId=unit.movement
         ?(unit.movement.currentRegionId||id)
         :id;
@@ -159,7 +171,7 @@ function renderTroopMarkers(){
         :null;
       const groupKey=`${renderRegionId}|${id}|${unit.type}|${frontlineEnemyId||''}`;
       if(!markerGroups.has(groupKey)){
-        markerGroups.set(groupKey,{
+        const group={
           renderRegionId,
           sourceRegionId:id,
           destinationRegionId:unit.movement?.destinationId||null,
@@ -173,7 +185,10 @@ function renderTroopMarkers(){
           frontlineBorderOwnerId,
           ownerId:owner[id],
           marching:Boolean(unit.movement)
-        });
+        };
+        markerGroups.set(groupKey,group);
+        if(!groupsByRegion.has(renderRegionId))groupsByRegion.set(renderRegionId,[]);
+        groupsByRegion.get(renderRegionId).push(group);
       }
       const group=markerGroups.get(groupKey);
       group.unitIds.push(unit.id);
@@ -201,16 +216,13 @@ function renderTroopMarkers(){
     const markerX=frontlinePosition?.x??x;
     const markerY=frontlinePosition?.y??y;
     if(!isMapPointInView(markerX,markerY))return;
-    const sameRegionGroups=[...markerGroups.values()].filter(candidate=>candidate.renderRegionId===renderRegionId);
+    const sameRegionGroups=groupsByRegion.get(renderRegionId);
     const index=sameRegionGroups.indexOf(group);
     const offset=(index-(sameRegionGroups.length-1)/2)*19;
     const marker=document.createElementNS(svgNamespace,'g');
     marker.classList.add('troop-marker');
     marker.classList.toggle('enemy',group.ownerId!==me);
-    marker.classList.toggle('selected',group.ownerId===me&&[...selectedTroopIds].some(troopId=>{
-      const located=findTroopRegion(troopId);
-      return located&&located.regionId===sourceRegionId;
-    }));
+    marker.classList.toggle('selected',group.ownerId===me&&selectedRegions.has(sourceRegionId));
     marker.setAttribute('transform',`translate(${markerX+offset} ${markerY})`);
     marker.setAttribute('data-region',sourceRegionId);
     marker.dataset.unitIds=group.unitIds.join(',');
@@ -351,16 +363,17 @@ function renderSupportMarkers(){
     units.filter(unit=>(unit.ownerId===me||isAtWarWith(unit.ownerId))
       &&!unit.grounded&&!unit.dockedPortId).forEach(unit=>{
       const key=JSON.stringify([unit.ownerId,unit.baseCityId,unit.type,unit.x,unit.y]);
-      if(!groups.has(key))groups.set(key,{unit,count:0,selected:0,health:0});
+      if(!groups.has(key))groups.set(key,{unit,count:0,selected:0,health:0,unitIds:[]});
       const group=groups.get(key);
       group.count++;
       group.health+=unit.health;
+      group.unitIds.push(unit.id);
       if(selectedIds.has(unit.id))group.selected++;
     });
     const baseCounts=new Map();
     groups.forEach(({unit})=>baseCounts.set(unit.baseCityId,(baseCounts.get(unit.baseCityId)||0)+1));
     const baseIndexes=new Map();
-    groups.forEach(({unit,count,selected,health})=>{
+    groups.forEach(({unit,count,selected,health,unitIds})=>{
       if(!isMapPointInView(unit.x,unit.y))return;
       const index=baseIndexes.get(unit.baseCityId)||0;
       baseIndexes.set(unit.baseCityId,index+1);
@@ -373,10 +386,7 @@ function renderSupportMarkers(){
       marker.dataset.type=unit.type;
       marker.dataset.region=unit.homeRegionId;
       marker.dataset.ownerId=unit.ownerId;
-      marker.dataset.unitIds=units.filter(candidate=>candidate.ownerId===unit.ownerId
-        &&candidate.baseCityId===unit.baseCityId&&candidate.type===unit.type
-        &&candidate.x===unit.x&&candidate.y===unit.y&&!candidate.grounded&&!candidate.dockedPortId)
-        .map(candidate=>candidate.id).join(',');
+      marker.dataset.unitIds=unitIds.join(',');
       marker.dataset.x=String(unit.x);
       marker.dataset.y=String(unit.y);
       marker.dataset.dy=kind==='aircraft'?'-14':'14';
@@ -427,7 +437,8 @@ function renderSupportMarkers(){
     units.filter(unit=>unit.ownerId===me&&selectedIds.has(unit.id)&&!unit.grounded&&!unit.dockedPortId).forEach(unit=>{
       const base=supportBase(unit);
       if(!base)return;
-      if(!isMapPointInView(unit.x,unit.y)&&!isMapPointInView(base.x,base.y))return;
+      const maxRange=Math.max(definitions[unit.type].range,definitions[unit.type].airRange||0);
+      if(!isMapPointInView(unit.x,unit.y,maxRange)&&!isMapPointInView(base.x,base.y,maxRange))return;
       const circle=document.createElementNS(svgNamespace,'circle');
       circle.classList.add(kind==='aircraft'?'aircraft-range-circle':'ship-range-circle');
       circle.setAttribute('cx',String(base.x));circle.setAttribute('cy',String(base.y));
@@ -473,8 +484,15 @@ function renderSupportMarkers(){
   const missileLayer=$('missile-layer');
   missileLayer.replaceChildren();
   if(!isMapPreview)supportMissiles.forEach((missile,index)=>{
-    if(!supportTarget(missile.attack))return;
-    if(!isMapPointInView(missile.x,missile.y))return;
+    const target=supportTarget(missile.attack);
+    if(!target)return;
+    const dx=target.x-missile.x,dy=target.y-missile.y,distance=Math.hypot(dx,dy);
+    const travel=Math.min(distance,SUPPORT_MISSILE_SPEED);
+    const endX=missile.x+(distance?dx/distance*travel:0);
+    const endY=missile.y+(distance?dy/distance*travel:0);
+    const padding=Math.max(25,16*destinationScale);
+    if(Math.max(missile.x,endX)<vb.x-padding||Math.min(missile.x,endX)>vb.x+vb.w+padding
+      ||Math.max(missile.y,endY)<vb.y-padding||Math.min(missile.y,endY)>vb.y+vb.h+padding)return;
     const marker=document.createElementNS(svgNamespace,'g');
     marker.classList.add('support-missile');
     marker.dataset.index=String(index);
