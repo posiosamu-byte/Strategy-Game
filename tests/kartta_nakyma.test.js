@@ -248,18 +248,47 @@ test('frontline troop markers show manpower on both sides and move toward their 
   assert.equal(vm.runInContext("troopLayer.children[0].attributes.transform",ctx),'translate(0 0)');
   vm.runInContext(`
     troopsByRegion.get('ally').push({id:3,type:'infantry',count:1,health:10000,
-      movement:{currentRegionId:'ally',destinationId:'enemy'}});
+      movement:{currentRegionId:'ally',destinationId:'enemy',enemyCapture:true}});
     renderTroopMarkers();
   `,ctx);
   assert.equal(vm.runInContext("troopLayer.children.filter(marker=>marker.dataset.renderRegion==='ally').length",ctx),2);
   assert.match(vm.runInContext("troopLayer.children[1].attributes['aria-label']",ctx),/marching from Ally to Enemy/);
   vm.runInContext("troopsByRegion.get('ally')[1].movement.battling=true; renderTroopMarkers()",ctx);
   assert.equal(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='3').classes.has('battling')",ctx),true);
-  assert.match(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='3').attributes['aria-label']",ctx),/in battle/);
+  assert.match(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='3').attributes['aria-label']",ctx),/attacking Enemy · in battle/);
   assert.equal(vm.runInContext(
-    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.some(child=>child.classes.has('troop-battle-indicator'))",
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.href",
     ctx
-  ),true);
+  ),'../kuvake/attack.png?v=attack-indicator');
+  assert.equal(vm.runInContext(
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.transform",
+    ctx
+  ),'rotate(0 30 0)');
+  assert.equal(vm.runInContext(
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.x",
+    ctx
+  ),'9');
+  assert.equal(vm.runInContext(
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.width",
+    ctx
+  ),'42');
+  assert.equal(vm.runInContext(
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.height",
+    ctx
+  ),'27');
+  vm.runInContext(`
+    owner.enemy='enemy';
+    troopsByRegion.get('enemy')[0].movement={
+      currentRegionId:'enemy',destinationId:'ally',enemyCapture:true,battling:true
+    };
+    renderTroopMarkers();
+  `,ctx);
+  assert.match(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='2').attributes['aria-label']",ctx),/attacking Ally · in battle/);
+  const enemyAttackAngle=vm.runInContext(
+    "Number(troopLayer.children.find(marker=>marker.dataset.unitIds==='2').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.transform.match(/rotate\\(([-\\d.]+)/)[1])",
+    ctx
+  );
+  assert.ok(enemyAttackAngle>150&&enemyAttackAngle<210);
 });
 
 test('completed aircraft and ships render at their bases and scale with the map', () => {

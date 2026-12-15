@@ -53,6 +53,7 @@ const GROUND_UNITS = {
     artillery: {
         name: "Artillery",
         attack: 320,
+        shipAttack: 220, shipRange: 70,
         defence: 80,
         exposure: 0.35,
         speed: 3,
@@ -66,6 +67,7 @@ const GROUND_UNITS = {
     spa: {
         name: "Self-Propelled Artillery",
         attack: 280,
+        shipAttack: 180, shipRange: 70,
         defence: 110,
         exposure: 0.5,
         speed: 5,

@@ -181,7 +181,7 @@ const up=e=>{
       const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
       orderSelectedSupport(e.target,point);
     }else if(support){
-      showBattleMessage(null,'Select your aircraft to attack an enemy unit.');
+      showBattleMessage(null,'Select your aircraft or ships to attack an enemy unit.');
     }else if(cityTarget){
       const city=cityById.get(cityTarget.dataset.cityId);
       if(city)select(city.regionId,city.id);

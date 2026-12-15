@@ -132,7 +132,7 @@ function resetGame(){
   selectedShipIds.clear();
   supportOrdersActive=false;
   supportBuildingDamage.clear();
-  supportMissiles.length=0;
+  supportMissiles.length=0;portCooldowns.clear();
   frontlineAssignments.clear();
   frontlineEnabledEnemyId=null;
   autoAdvanceEnabled=false;

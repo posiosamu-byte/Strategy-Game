@@ -366,8 +366,8 @@
     </section>
   </main>
   <script src="../economy/talous.js"></script>
-  <script src="../troops/joukot.js?v=air-rework"></script>
-  <script src="../troops/laivasto.js?v=naval-range"></script>
+  <script src="../troops/joukot.js?v=naval-rework"></script>
+  <script src="../troops/laivasto.js?v=naval-rework"></script>
   <script src="../troops/ilmavoimat.js?v=air-rework"></script>
   <script>
     const modeTitle = document.getElementById('mode-title');
@@ -686,7 +686,7 @@
           const cost = selected.recruitmentPrices.ship[unitId];
           title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`;
           description.appendChild(title);
-          addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${new Intl.NumberFormat().format(definition.manpower)}`);
+          addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${new Intl.NumberFormat().format(definition.manpower)}${definition.navalAttack ? ` · Ship attack ${definition.navalAttack} (range ${definition.navalRange})` : ''}${definition.stealth ? ' · Stealth' : ''}${definition.detect ? ` · Detects stealth ${definition.detect}` : ''}`);
           const button = document.createElement('button');
           button.className = 'act';
           button.type = 'button';

@@ -15,6 +15,62 @@ const AIRFIELD_STRIKE_DAMAGE=0.25;  // share of max health grounded aircraft los
 const AIRFIELD_REPAIR_GROUNDED=0.04;
 const AIRFIELD_REPAIR_AT_BASE=0.02;
 const AI_AIR_ROSTER=['Fighter','Bomber','Fighter','GroundAttack','Stealth_Fighter'];
+const SHIP_RELOAD_DAYS=3;
+const BOMBARD_EFFICIENCY=0.5;       // shore bombardment: damage per volley = attack x reload x this
+const SUB_REVEAL_DAYS=3;            // a submarine stays visible this long after it fires
+const AIR_SUB_DETECTION=60;         // airborne aircraft spot stealth ships this close
+const PORT_DEFENCE_RANGE=90;
+const PORT_DEFENCE_POWER=500;       // per port level
+const SHIP_REPAIR_DOCKED=0.03;
+const SHIP_REPAIR_AT_PORT=0.01;
+const AI_NAVAL_ROSTER=['Frigate','Destroyer','Submarine','Cruiser','Destroyer'];
+const portCooldowns=new Map();
+
+function shipReload(ship){
+  return NAVAL_ASSETS[ship.type].reload||SHIP_RELOAD_DAYS;
+}
+
+// A stealth ship is only visible to enemies that have a detector (or aircraft) close by, or just after it fires.
+function isShipDetected(target,byNation){
+  const definition=NAVAL_ASSETS[target.type];
+  if(!definition.stealth||target.revealed>0)return true;
+  const friendly=id=>id===byNation||friendlyNations(byNation,id);
+  if(friendly(target.ownerId))return true;
+  const near=(unit,range)=>Math.hypot(unit.x-target.x,unit.y-target.y)<=range;
+  return ships.some(ship=>friendly(ship.ownerId)&&!ship.dockedPortId
+      &&NAVAL_ASSETS[ship.type].detect&&near(ship,NAVAL_ASSETS[ship.type].detect))
+    ||aircraft.some(plane=>friendly(plane.ownerId)&&!plane.grounded&&near(plane,AIR_SUB_DETECTION));
+}
+
+function isShipVisibleTo(ship,viewerId){
+  return isShipDetected(ship,viewerId);
+}
+
+function nearestHostileShip(nationId,position,range){
+  let best=null,bestDistance=Infinity;
+  ships.forEach(ship=>{
+    if(ship.dockedPortId||!supportEnemies(nationId,ship.ownerId))return;
+    const distance=Math.hypot(ship.x-position.x,ship.y-position.y);
+    if(distance>range||distance>=bestDistance||!isShipDetected(ship,nationId))return;
+    best=ship;bestDistance=distance;
+  });
+  return best;
+}
+
+// Closest hostile ship to any coastal point of a region, within gun range.
+function coastalShipTarget(regionId,nationId,range){
+  const coast=getCoastalBoundaryPoints(regionId);
+  if(!coast||!coast.length)return null;
+  let best=null;
+  ships.forEach(ship=>{
+    if(ship.dockedPortId||!supportEnemies(nationId,ship.ownerId)||!isShipDetected(ship,nationId))return;
+    coast.forEach(point=>{
+      const distance=Math.hypot(point.x-ship.x,point.y-ship.y);
+      if(distance<=range&&(!best||distance<best.distance))best={ship,point,distance};
+    });
+  });
+  return best;
+}
 
 function aircraftReload(plane){
   return AIR_UNITS[plane.type].reload||SUPPORT_MISSILE_RELOAD_DAYS;
@@ -36,6 +92,12 @@ function airCoverMultiplier(defenderId,point){
     if(plane.grounded||!AIR_UNITS[plane.type].AirAttack)return;
     if(plane.ownerId!==defenderId&&!friendlyNations(defenderId,plane.ownerId))return;
     if(Math.hypot(plane.x-point.x,plane.y-point.y)<=AIR_COVER_RANGE)fighters++;
+  });
+  ships.forEach(ship=>{
+    const cover=NAVAL_ASSETS[ship.type].airCover;
+    if(!cover||ship.dockedPortId)return;
+    if(ship.ownerId!==defenderId&&!friendlyNations(defenderId,ship.ownerId))return;
+    if(Math.hypot(ship.x-point.x,ship.y-point.y)<=AIR_COVER_RANGE)fighters+=cover;
   });
   return Math.max(AIR_COVER_MIN_MULTIPLIER,1-AIR_COVER_PENALTY_PER_FIGHTER*fighters);
 }
@@ -216,7 +278,7 @@ function supportTarget(attack){
   }
   if(attack.kind==='ship'){
     const unit=ships.find(item=>item.id===attack.id&&item.ownerId===attack.ownerId&&!item.dockedPortId);
-    return unit?{x:unit.x,y:unit.y,unit}:null;
+    return unit&&isShipDetected(unit,attack.attacker)?{x:unit.x,y:unit.y,unit}:null;
   }
   if(attack.kind==='troops'){
     const units=attack.ids.map(id=>findTroopRegion(id)).filter(item=>
@@ -254,6 +316,25 @@ function orderSupportAttack(plane,attack){
     :`${definition.name} is firing missiles at the target.`};
 }
 
+function orderSupportShipAttack(ship,attack){
+  const definition=NAVAL_ASSETS[ship.type];
+  if(!definition.navalAttack)return {success:false,message:'This ship has no guns or torpedoes for ship combat.'};
+  if(ship.dockedPortId)return {success:false,message:'Deploy the ship before attacking.'};
+  const order={kind:'ship',id:attack.id,ownerId:attack.ownerId,attacker:ship.ownerId};
+  const target=supportTarget(order);
+  if(!target)return {success:false,message:'Choose a visible enemy ship during a war.'};
+  let route=[];
+  if(Math.hypot(target.x-ship.x,target.y-ship.y)>definition.navalRange){
+    route=supportShipRoute(ship,{x:target.x,y:target.y});
+    if(!route)return {success:false,message:'No navigable water route to that ship within range was found.'};
+  }
+  ship.shipAttack=order;ship.chaseDays=4;
+  ship.route=route;ship.returningPortId=null;ship.attackRegionId=null;ship.attackOwnerId=null;ship.landingRegionId=null;
+  return {success:true,message:route.length
+    ?`${definition.name} is moving to engage the enemy ship.`
+    :`${definition.name} is engaging the enemy ship.`};
+}
+
 function orderSupportBombardment(ship,regionId){
   if(!NAVAL_ASSETS[ship.type].attack)
     return {success:false,message:'This ship cannot bombard.'};
@@ -268,7 +349,7 @@ function orderSupportBombardment(ship,regionId){
     if(!destination)continue;
     const route=supportShipRoute(ship,destination);
     if(!route)continue;
-    ship.route=route;ship.returningPortId=null;ship.landingRegionId=null;
+    ship.route=route;ship.returningPortId=null;ship.landingRegionId=null;ship.shipAttack=null;
     ship.attackRegionId=regionId;ship.attackOwnerId=owner[regionId];
     return {success:true,message:`${NAVAL_ASSETS[ship.type].name} is moving to bombard ${R[regionId].name}.`};
   }
@@ -286,7 +367,7 @@ function orderSupportMove(unit,kind,point){
   if(!isSupportWater(point))return {success:false,message:'Choose a destination on water.'};
   const route=supportShipRoute(unit,point);
   if(!route)return {success:false,message:'No navigable water route within ship range was found.'};
-  unit.route=route;unit.returningPortId=null;unit.attackRegionId=null;unit.attackOwnerId=null;unit.landingRegionId=null;
+  unit.route=route;unit.returningPortId=null;unit.attackRegionId=null;unit.attackOwnerId=null;unit.landingRegionId=null;unit.shipAttack=null;
   return {success:true,message:`${NAVAL_ASSETS[unit.type].name} is moving.`};
 }
 
@@ -302,7 +383,7 @@ function orderSupportLanding(ship,regionId){
     if(!destination)continue;
     const route=supportShipRoute(ship,destination);
     if(!route)continue;
-    ship.route=route;ship.returningPortId=null;ship.attackRegionId=null;ship.attackOwnerId=null;
+    ship.route=route;ship.returningPortId=null;ship.attackRegionId=null;ship.attackOwnerId=null;ship.shipAttack=null;
     ship.landingRegionId=regionId;
     return {success:true,message:`Transport ship is sailing to land troops in ${R[regionId].name}.`};
   }
@@ -334,7 +415,8 @@ function orderSelectedSupport(element,point){
   const results=[];
   selectedPlanes.forEach(unit=>results.push(attack?orderSupportAttack(unit,attack):orderSupportMove(unit,'aircraft',point)));
   selectedShips.forEach(unit=>{
-    if(regionId&&NAVAL_ASSETS[unit.type].capacity)results.push(orderSupportLanding(unit,regionId));
+    if(attack?.kind==='ship')results.push(orderSupportShipAttack(unit,attack));
+    else if(regionId&&NAVAL_ASSETS[unit.type].capacity)results.push(orderSupportLanding(unit,regionId));
     else if(regionId&&supportEnemies(me,owner[regionId]))results.push(orderSupportBombardment(unit,regionId));
     else if(attack)results.push({success:false,message:'Ships cannot attack that target.'});
     else results.push(orderSupportMove(unit,'ship',point));
@@ -376,7 +458,7 @@ function manageSupportBase(unit,kind,baseId,action){
     if(!destination)return {success:false,message:'No water launch point found near this port.'};
     const route=supportShipRoute(unit,destination);
     if(!route)return {success:false,message:'No navigable water route within ship range was found.'};
-    unit.route=route;unit.returningPortId=baseId;unit.attackRegionId=null;unit.attackOwnerId=null;unit.landingRegionId=null;
+    unit.route=route;unit.returningPortId=baseId;unit.attackRegionId=null;unit.attackOwnerId=null;unit.landingRegionId=null;unit.shipAttack=null;
   }
   return {success:true,message:`${kind==='aircraft'?'Aircraft':'Ship'} returning to base.`};
 }
@@ -524,15 +606,43 @@ function processSupportAI(){
       }
     }
     if(!port)port=cities.find(city=>cityBuildings.get(city.id).port>0);
-    if(!ownedShips.length&&!queuedShip&&port){
-      const cost=getPurchaseCost(NAVAL_ASSETS.Frigate.money,enemyId);
-      if(treasury.spend(enemyId,cost)
-        &&!startTroopRecruitment(port.regionId,'Frigate',cost,'ship',port.id))
-        throw new Error(`Failed to queue an AI frigate for ${enemyId}.`);
+    // Fleet grows with the nation's coastline and mixes escorts, submarines and heavy ships.
+    const desiredShips=Math.min(AI_NAVAL_ROSTER.length,1+Math.floor(cities.filter(city=>city.coastal).length/3));
+    if(ownedShips.length<desiredShips&&!queuedShip&&port){
+      const unitId=AI_NAVAL_ROSTER[ownedShips.length%AI_NAVAL_ROSTER.length];
+      const cost=getPurchaseCost(NAVAL_ASSETS[unitId].money,enemyId);
+      if(treasury.total(enemyId)>=cost*2&&treasury.spend(enemyId,cost)
+        &&!startTroopRecruitment(port.regionId,unitId,cost,'ship',port.id))
+        throw new Error(`Failed to queue an AI ${unitId} for ${enemyId}.`);
     }
     ownedShips.forEach(ship=>{
-      if(ship.dockedPortId||ship.route.length||ship.attackRegionId
-        ||!NAVAL_ASSETS[ship.type].attack)return;
+      const definition=NAVAL_ASSETS[ship.type];
+      ship.aiWait=Math.max(0,(ship.aiWait||0)-1);
+      // Damaged ships go home to repair and come back out once fixed.
+      if(ship.dockedPortId){
+        if(ship.health>=definition.maxHealth*0.9)manageSupportBase(ship,'ship',ship.dockedPortId,'deploy');
+        return;
+      }
+      if(ship.returningPortId)return;
+      if(ship.health<definition.maxHealth*0.4){
+        if(!ship.aiWait){
+          ship.aiWait=10;
+          manageSupportBase(ship,'ship',ship.baseCityId,'recall');
+        }
+        return;
+      }
+      if(ship.route.length||ship.attackRegionId||ship.shipAttack||!definition.attack||ship.aiWait)return;
+      // Hunt visible enemy ships first, then shell enemy troops on the coast.
+      if(definition.navalAttack){
+        const prey=ships.filter(other=>!other.dockedPortId&&supportEnemies(enemyId,other.ownerId)
+            &&isShipDetected(other,enemyId)&&supportInRange(ship,other,NAVAL_ASSETS))
+          .sort((a,b)=>Math.hypot(a.x-ship.x,a.y-ship.y)-Math.hypot(b.x-ship.x,b.y-ship.y))[0];
+        if(prey){
+          if(orderSupportShipAttack(ship,{kind:'ship',id:prey.id,ownerId:prey.ownerId}).success)return;
+          ship.aiWait=5;
+          return;
+        }
+      }
       const targets=[...troopsByRegion].filter(([regionId,units])=>
         supportEnemies(enemyId,owner[regionId])&&units.length&&getCoastalBoundaryPoints(regionId).length)
         .sort(([a],[b])=>{
@@ -541,8 +651,9 @@ function processSupportAI(){
           return distance(a)-distance(b);
         });
       for(const [regionId] of targets){
-        if(orderSupportBombardment(ship,regionId).success)break;
+        if(orderSupportBombardment(ship,regionId).success)return;
       }
+      ship.aiWait=5;
     });
     for(const plane of owned){
       if(plane.grounded||plane.attack||plane.target)continue;
@@ -587,9 +698,9 @@ function processSupportAI(){
   }
 }
 
-function fireSupportMissile(from,target,attack,power,air=false){
+function fireSupportMissile(from,target,attack,power,air=false,pierce=0){
   supportMissiles.push({
-    air,
+    air,pierce,
     x:from.x,y:from.y,
     angle:Math.atan2(target.y-from.y,target.x-from.x)*180/Math.PI,
     attack:{...attack},power
@@ -663,7 +774,8 @@ function processSupportMissiles(){
       }else if(attack.kind==='building'){
         damageSupportBuilding(target,attack,missile.power*SUPPORT_MISSILE_DAMAGE_MULTIPLIER*cover);
       }else{
-        const defence=attack.kind==='aircraft'?AIR_UNITS[target.unit.type].AirDefence:NAVAL_ASSETS[target.unit.type].defence;
+        const defence=attack.kind==='aircraft'?AIR_UNITS[target.unit.type].AirDefence
+          :NAVAL_ASSETS[target.unit.type].defence*(1-(missile.pierce||0));
         const damage=Math.max(1,missile.power*missile.power/(missile.power+defence))*SUPPORT_MISSILE_DAMAGE_MULTIPLIER;
         target.unit.health=Math.max(0,target.unit.health-damage);
         if(!target.unit.health){
@@ -717,9 +829,83 @@ function processAntiAirFire(){
     const target=nearestHostileAircraft(ship.ownerId,ship,definition.airRange);
     if(!target)return;
     fireSupportMissile(ship,target,
-      {kind:'aircraft',id:target.id,ownerId:target.ownerId,attacker:ship.ownerId},definition.attack);
+      {kind:'aircraft',id:target.id,ownerId:target.ownerId,attacker:ship.ownerId},definition.airAttack||definition.attack);
     ship.missileCooldown=SUPPORT_MISSILE_RELOAD_DAYS;
     changed=true;
+  });
+  return changed;
+}
+
+function serviceShip(ship){
+  const definition=NAVAL_ASSETS[ship.type];
+  if(ship.health>=definition.maxHealth)return false;
+  const base=supportBase(ship);
+  if(!base||owner[base.regionId]!==ship.ownerId
+    ||!recruitmentFacilityAvailable(base.regionId,'ship',ship.baseCityId))return false;
+  if(!ship.dockedPortId&&((ship.route&&ship.route.length)||Math.hypot(ship.x-base.x,ship.y-base.y)>15))return false;
+  const rate=ship.dockedPortId?SHIP_REPAIR_DOCKED:SHIP_REPAIR_AT_PORT;
+  ship.health=Math.min(definition.maxHealth,ship.health+definition.maxHealth*rate);
+  return true;
+}
+
+// Ship-versus-ship gunfire and torpedoes. Uses the ordered target if it is in range, otherwise the nearest enemy.
+function fireNavalGuns(ship){
+  const definition=NAVAL_ASSETS[ship.type];
+  if(!definition.navalAttack||ship.dockedPortId||ship.gunCooldown>0)return false;
+  let target=null;
+  if(ship.shipAttack){
+    const ordered=supportTarget(ship.shipAttack);
+    if(ordered&&Math.hypot(ordered.x-ship.x,ordered.y-ship.y)<=definition.navalRange)target=ordered.unit;
+  }
+  target=target||nearestHostileShip(ship.ownerId,ship,definition.navalRange);
+  if(!target)return false;
+  const targetDefinition=NAVAL_ASSETS[target.type];
+  const power=definition.navalAttack*(targetDefinition.stealth&&definition.asw?definition.asw:1);
+  fireSupportMissile(ship,target,{kind:'ship',id:target.id,ownerId:target.ownerId,attacker:ship.ownerId},
+    power,false,definition.pierce||0);
+  ship.gunCooldown=shipReload(ship);
+  if(definition.stealth)ship.revealed=SUB_REVEAL_DAYS;
+  return true;
+}
+
+// Ports and artillery shoot at hostile ships that come within range of the coast.
+function processCoastalDefence(){
+  if(!ships.some(ship=>!ship.dockedPortId))return false;
+  let changed=false;
+  const firePort=(key,nationId,position,level)=>{
+    const cooldown=portCooldowns.get(key)||0;
+    if(cooldown>0){portCooldowns.set(key,cooldown-1);return;}
+    const target=nearestHostileShip(nationId,position,PORT_DEFENCE_RANGE);
+    if(!target)return;
+    fireSupportMissile(position,target,{kind:'ship',id:target.id,ownerId:target.ownerId,attacker:nationId},
+      PORT_DEFENCE_POWER*level);
+    portCooldowns.set(key,SHIP_RELOAD_DAYS);
+    changed=true;
+  };
+  CITIES.forEach(city=>{
+    const level=cityBuildings.get(city.id)?.port;
+    if(level>0)firePort(`city:${city.id}`,owner[city.regionId],{x:city.x,y:city.y},level);
+  });
+  regionBuildings.forEach((buildings,regionId)=>{
+    if(!(buildings.port>0))return;
+    const position=constructionPositions.get(constructionMarkerKey(regionId,'port',null));
+    if(position)firePort(`region:${regionId}`,owner[regionId],position,buildings.port);
+  });
+  troopsByRegion.forEach((troops,regionId)=>{
+    const nationId=owner[regionId];
+    troops.forEach(troop=>{
+      const definition=GROUND_UNITS[troop.type];
+      if(!definition?.shipAttack)return;
+      if(troop.missileCooldown>0){troop.missileCooldown--;return;}
+      const hit=coastalShipTarget(troop.movement?.currentRegionId||regionId,nationId,definition.shipRange);
+      if(!hit)return;
+      const power=getStackCombatPower([troop],'shipAttack');
+      if(power<=0)return;
+      fireSupportMissile(hit.point,hit.ship,
+        {kind:'ship',id:hit.ship.id,ownerId:hit.ship.ownerId,attacker:nationId},power);
+      troop.missileCooldown=SHIP_RELOAD_DAYS;
+      changed=true;
+    });
   });
   return changed;
 }
@@ -727,7 +913,32 @@ function processAntiAirFire(){
 function processSupportUnits(){
   let changed=processSupportMissiles();
   for(const ship of ships){
+    if(ship.gunCooldown>0)ship.gunCooldown--;
+    if(ship.bombardCooldown>0)ship.bombardCooldown--;
+    if(ship.revealed>0)ship.revealed--;
+    if(serviceShip(ship))changed=true;
     if(ship.dockedPortId)continue;
+    if(ship.shipAttack){
+      const target=supportTarget(ship.shipAttack);
+      const range=NAVAL_ASSETS[ship.type].navalRange||0;
+      if(!target){
+        if(ship.ownerId===me)showBattleMessage(null,'Naval attack stopped: the target is no longer visible or available.');
+        ship.shipAttack=null;ship.route=[];changed=true;
+      }else if(Math.hypot(target.x-ship.x,target.y-ship.y)<=range){
+        if(ship.route.length){ship.route=[];changed=true;}
+      }else{
+        ship.chaseDays=(ship.chaseDays||0)-1;
+        if(ship.chaseDays<=0||!ship.route.length){
+          const route=supportShipRoute(ship,{x:target.x,y:target.y});
+          if(route){ship.route=route;ship.chaseDays=4;}
+          else{
+            if(ship.ownerId===me)showBattleMessage(null,'Naval attack stopped: the target is out of reach.');
+            ship.shipAttack=null;ship.route=[];
+          }
+          changed=true;
+        }
+      }
+    }
     if(ship.attackRegionId&&(owner[ship.attackRegionId]!==ship.attackOwnerId
       ||!supportEnemies(ship.ownerId,ship.attackOwnerId))){
       ship.attackRegionId=null;ship.attackOwnerId=null;ship.route=[];
@@ -766,11 +977,16 @@ function processSupportUnits(){
       if(owner[regionId]!==enemy||!supportEnemies(ship.ownerId,enemy)||!defenders?.length){
         ship.attackRegionId=null;ship.attackOwnerId=null;ship.route=[];
         changed=true;
-      }else if(!ship.route.length){
-        damageSupportTroops(defenders.map(troop=>({troop,troops:defenders})),NAVAL_ASSETS[ship.type].attack,enemy);
+      }else if(!ship.route.length&&!(ship.bombardCooldown>0)){
+        const reload=shipReload(ship);
+        damageSupportTroops(defenders.map(troop=>({troop,troops:defenders})),
+          NAVAL_ASSETS[ship.type].attack*reload*BOMBARD_EFFICIENCY,enemy);
+        ship.bombardCooldown=reload;
+        if(NAVAL_ASSETS[ship.type].stealth)ship.revealed=SUB_REVEAL_DAYS;
         changed=true;
       }
     }
+    if(fireNavalGuns(ship))changed=true;
   }
   for(const plane of [...aircraft]){
     if(!aircraft.includes(plane))continue;
@@ -826,5 +1042,6 @@ function processSupportUnits(){
     changed=true;
   }
   if(processAntiAirFire())changed=true;
+  if(processCoastalDefence())changed=true;
   if(changed)render({regionIds:[],updateBorders:false,updateLabels:false});
 }
