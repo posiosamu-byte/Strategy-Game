@@ -263,7 +263,7 @@
     processedPeaceMonths.clear();
   }
 
-  function endWar(nationId,enemyId){
+  function endWar(nationId,enemyId,preserveOtherWars=false){
     aiFrontlines.forEach((attackerId,aiNationId)=>{
       if((aiNationId===nationId&&attackerId===enemyId)
         ||(aiNationId===enemyId&&attackerId===nationId)){
@@ -276,6 +276,9 @@
         if(troop.movement){
           const movementNation=owner[regionId];
           if(movementNation===nationId||movementNation===enemyId){
+            if(preserveOtherWars&&nationHasWar(movementNation)
+              &&(!troop.movement.enemyCapture
+                ||nationsAtWar(movementNation,owner[troop.movement.destinationId])))return;
             troopMovements.delete(troop.id);
             delete troop.movement;
           }

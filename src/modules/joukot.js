@@ -382,7 +382,7 @@ function processTroopMovements(){
     const movementOwner=owner[movement.fromRegionId];
     if(!movementOwner
       ||(!movement.enemyCapture&&owner[movement.destinationId]!==movementOwner)
-      ||(movement.enemyCapture&&owner[movement.destinationId]===movement.attackerOwner)){
+      ||(movement.enemyCapture&&!nationsAtWar(movement.attackerOwner||movementOwner,owner[movement.destinationId]))){
       cancelTroopMovement(troop);
       changed=true;
       continue;
@@ -435,9 +435,13 @@ function processTroopMovements(){
     battles.get(movement.destinationId).push({...located,movement});
   });
   battles.forEach((entries,destinationId)=>{
-    const attackEntries=entries.filter(({troop,troops,movement})=>
+    const availableEntries=entries.filter(({troop,troops,movement})=>
       troopMovements.get(troop.id)===movement&&troops.includes(troop)
     );
+    const attackingNation=availableEntries[0]?.movement.attackerOwner
+      ||owner[availableEntries[0]?.regionId];
+    const attackEntries=availableEntries.filter(({movement,regionId})=>
+      (movement.attackerOwner||owner[regionId])===attackingNation);
     if(!attackEntries.length)return;
     const defenders=troopsByRegion.get(destinationId);
     const attackers=attackEntries.map(entry=>entry.troop);

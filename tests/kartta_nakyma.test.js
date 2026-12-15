@@ -220,7 +220,7 @@ test('frontline troop markers show manpower on both sides and move toward their 
       replaceChildren(){this.children=[];},
       appendChild(marker){this.children.push(marker);}
     };
-    const isAtWarWith=()=>true,isMapPointInView=()=>true;
+    const isAtWarWith=id=>id==='enemy',friendlyNations=()=>false,isMapPointInView=()=>true;
     const getTroopHealth=unit=>unit.health;
     const getTroopMaxHealth=unit=>unit.count*10000;
     const getStackManpower=units=>units.reduce((sum,unit)=>
@@ -246,6 +246,13 @@ test('frontline troop markers show manpower on both sides and move toward their 
   assert.equal(vm.runInContext('borderSamples',ctx),samples);
   vm.runInContext("owner.enemy='other'; renderTroopMarkers()",ctx);
   assert.equal(vm.runInContext("troopLayer.children[0].attributes.transform",ctx),'translate(0 0)');
+  vm.runInContext(`
+    troopsByRegion.get('ally').push({id:3,type:'infantry',count:1,health:10000,
+      movement:{currentRegionId:'ally',destinationId:'enemy'}});
+    renderTroopMarkers();
+  `,ctx);
+  assert.equal(vm.runInContext("troopLayer.children.filter(marker=>marker.dataset.renderRegion==='ally').length",ctx),2);
+  assert.match(vm.runInContext("troopLayer.children[1].attributes['aria-label']",ctx),/marching from Ally to Enemy/);
 });
 
 test('completed aircraft and ships render at their bases and scale with the map', () => {
@@ -271,7 +278,7 @@ test('completed aircraft and ships render at their bases and scale with the map'
       &&y>=vb.y-padding&&y<=vb.y+vb.h+padding;
     const me='player',isMapPreview=false,R={a:{name:'A',lp:[10,20]}},owner={a:'player'};
     let targetX=100;
-    const isAtWarWith=()=>false,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:targetX,y:20});
+    const isAtWarWith=()=>false,friendlyNations=()=>false,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:targetX,y:20});
     const AIR_UNITS={fighter:{name:'Fighter',sprite:'stealth_jet (1).png',AirMaxHealth:1000,range:280}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'destrpyer (1).png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};
     const troopsByRegion=new Map([['a',[{id:10,type:'aa'}]]]),selectedTroopIds=new Set([10]);
     const supportMissiles=[{x:10,y:20,angle:0,attack:{}}],SUPPORT_MISSILE_SPEED=40;

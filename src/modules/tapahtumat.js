@@ -824,18 +824,10 @@ peaceOptions.addEventListener('click',event=>{
 whitePeace.addEventListener('click',()=>{
   if(!activeWarWidgetNation)return;
   const enemyId=activeWarWidgetNation;
-  troopMovements.forEach((movement,troopId)=>{
-    const located=findTroopRegion(troopId);
-    if(located&&(owner[located.regionId]===me||owner[located.regionId]===enemyId)){
-      cancelTroopMovement(located.troop);
-    }
-  });
-  if(window.AI_MILITARY&&typeof window.AI_MILITARY.endWar==='function'){
-    window.AI_MILITARY.endWar(me,enemyId);
+  if(!endWorldWar(activeWars.get(enemyId)?.war)){
+    console.error('Cannot make peace: the war is no longer active.');
+    return;
   }
-  activeWars.delete(enemyId);
-  justifiedWarGoals.delete(enemyId);
-  warGoalJustifications.delete(enemyId);
   peaceOptions.hidden=true;
   render({regionIds:[],updateBorders:false,updateLabels:false});
 });
@@ -847,18 +839,10 @@ surrenderButton.addEventListener('click',()=>{
     console.error('Surrender requires at least 50% territory loss.');
     return;
   }
-  troopMovements.forEach((movement,troopId)=>{
-    const located=findTroopRegion(troopId);
-    if(located&&(owner[located.regionId]===me||owner[located.regionId]===enemyId)){
-      cancelTroopMovement(located.troop);
-    }
-  });
-  if(window.AI_MILITARY&&typeof window.AI_MILITARY.endWar==='function'){
-    window.AI_MILITARY.endWar(me,enemyId);
+  if(!endWorldWar(activeWars.get(enemyId)?.war)){
+    console.error('Cannot surrender: the war is no longer active.');
+    return;
   }
-  activeWars.delete(enemyId);
-  justifiedWarGoals.delete(enemyId);
-  warGoalJustifications.delete(enemyId);
   peaceOptions.hidden=true;
   showBattleMessage(sel,`${nationName(me)} surrendered to ${nationName(enemyId)}.`);
   render({regionIds:[],updateBorders:false,updateLabels:false});
@@ -876,21 +860,13 @@ forceDemands.addEventListener('click',()=>{
   const claimedRegions=goal
     ?(goal.annexFully?[...regionIdsByOwner.get(enemyId)]:[...goal.regionIds])
     :[];
-  troopMovements.forEach((movement,troopId)=>{
-    const located=findTroopRegion(troopId);
-    if(located&&(owner[located.regionId]===me||owner[located.regionId]===enemyId)){
-      cancelTroopMovement(located.troop);
-    }
-  });
-  if(window.AI_MILITARY&&typeof window.AI_MILITARY.endWar==='function'){
-    window.AI_MILITARY.endWar(me,enemyId);
+  if(!endWorldWar(war?.war)){
+    console.error('Cannot enforce demands: the war is no longer active.');
+    return;
   }
   const transferredRegions=new Set(claimedRegions);
   claimedRegions.forEach(regionId=>setRegionOwner(regionId,me,transferredRegions));
   window.POPULATION_DATA.updateControlledPopulations(owner);
-  activeWars.delete(enemyId);
-  justifiedWarGoals.delete(enemyId);
-  warGoalJustifications.delete(enemyId);
   peaceOptions.hidden=true;
   render({regionIds:claimedRegions,updateBorders:true,updateLabels:true});
 });
@@ -915,6 +891,7 @@ function postControlState(){
     enemyRegions:owner[sel]!==me?getEnemyRegions(owner[sel]):[],
     enemyTreasury,
     atWar:isAtWarWith(owner[sel]),
+    allied:areAllied(me,owner[sel]),
     warGoal:warGoal?{regionIds:[...warGoal.regionIds],annexFully:warGoal.annexFully}:null,
     justification:justification?{
       elapsedDays:justification.elapsedDays,
@@ -1196,9 +1173,26 @@ window.addEventListener('message',event=>{
     select(sel,city.id);
   }else if(action==='start-construction'){
     startConstruction(sel,event.data.buildingId,event.data.cityId||null);
+  }else if(action==='offer-alliance'||action==='end-alliance'){
+    if(!sel||owner[sel]===me||typeof id!=='string'||owner[sel]!==id){
+      console.error('Control panel requested an invalid alliance action.');
+      return;
+    }
+    const result=action==='offer-alliance'?offerAlliance(me,id):endAlliance(me,id);
+    showBattleMessage(sel,result.message);
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='cancel-war-goal'){
+    if(!sel||owner[sel]===me||typeof id!=='string'||owner[sel]!==id||isAtWarWith(id)){
+      console.error('Control panel requested an invalid war-goal cancellation.');
+      return;
+    }
+    justifiedWarGoals.delete(id);
+    warGoalJustifications.delete(id);
+    showBattleMessage(sel,`War goal against ${nationName(id)} cancelled.`);
+    render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='justify-war-goal'){
     if(!sel||owner[sel]===me||typeof id!=='string'||owner[sel]!==id
-      ||!Array.isArray(event.data.regionIds)){
+      ||areAllied(me,id)||isAtWarWith(id)||!Array.isArray(event.data.regionIds)){
       console.error('Control panel requested an invalid war-goal justification.');
       return;
     }
@@ -1227,12 +1221,10 @@ window.addEventListener('message',event=>{
       console.error('Control panel requested an invalid war declaration.');
       return;
     }
-    activeWars.set(id,{
-      opponentId:id,
-      goal:justifiedWarGoals.get(id)
-    });
-    if(window.AI_MILITARY&&typeof window.AI_MILITARY.onAttack==='function'){
-      window.AI_MILITARY.onAttack(id,me);
+    const result=startWorldWar(me,id,justifiedWarGoals.get(id));
+    if(!result.success){
+      showBattleMessage(sel,result.message);
+      return;
     }
     render({regionIds:[],updateBorders:false,updateLabels:false});
   }else if(action==='recruit-aircraft'||action==='recruit-ship'){

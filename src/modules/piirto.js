@@ -156,7 +156,7 @@ function renderTroopMarkers(){
   troopsByRegion.forEach((troops,id)=>{
     const troopOwner=owner[id];
     troops.forEach(unit=>{
-      if(troopOwner!==me&&!isAtWarWith(troopOwner)){
+      if(troopOwner!==me&&!isAtWarWith(troopOwner)&&!friendlyNations(me,troopOwner)){
         return;
       }
       if(troopOwner===me&&selectedTroopIds.has(unit.id))selectedRegions.add(id);
@@ -169,7 +169,7 @@ function renderTroopMarkers(){
       const frontlineBorderOwnerId=frontlineEnemyId
         ?(troopOwner===me?frontlineEnemyId:me)
         :null;
-      const groupKey=`${renderRegionId}|${id}|${unit.type}|${frontlineEnemyId||''}`;
+      const groupKey=`${renderRegionId}|${id}|${unit.type}|${frontlineEnemyId||''}|${unit.movement?.destinationId||''}`;
       if(!markerGroups.has(groupKey)){
         const group={
           renderRegionId,
@@ -221,7 +221,7 @@ function renderTroopMarkers(){
     const offset=(index-(sameRegionGroups.length-1)/2)*19;
     const marker=document.createElementNS(svgNamespace,'g');
     marker.classList.add('troop-marker');
-    marker.classList.toggle('enemy',group.ownerId!==me);
+    marker.classList.toggle('enemy',isAtWarWith(group.ownerId));
     marker.classList.toggle('selected',group.ownerId===me&&selectedRegions.has(sourceRegionId));
     marker.setAttribute('transform',`translate(${markerX+offset} ${markerY})`);
     marker.setAttribute('data-region',sourceRegionId);
@@ -360,7 +360,7 @@ function renderSupportMarkers(){
     rangeLayer.replaceChildren();
     if(isMapPreview)return;
     const groups=new Map();
-    units.filter(unit=>(unit.ownerId===me||isAtWarWith(unit.ownerId))
+    units.filter(unit=>(unit.ownerId===me||isAtWarWith(unit.ownerId)||friendlyNations(me,unit.ownerId))
       &&!unit.grounded&&!unit.dockedPortId).forEach(unit=>{
       const key=JSON.stringify([unit.ownerId,unit.baseCityId,unit.type,unit.x,unit.y]);
       if(!groups.has(key))groups.set(key,{unit,count:0,selected:0,health:0,unitIds:[]});
@@ -380,7 +380,7 @@ function renderSupportMarkers(){
       const marker=document.createElementNS(svgNamespace,'g');
       marker.classList.add(`${kind}-marker`);
       marker.classList.toggle('selected',unit.ownerId===me&&selected>0);
-      marker.classList.toggle('enemy',unit.ownerId!==me);
+      marker.classList.toggle('enemy',isAtWarWith(unit.ownerId));
       marker.dataset.kind=kind;
       marker.dataset.baseId=unit.baseCityId;
       marker.dataset.type=unit.type;
@@ -395,7 +395,7 @@ function renderSupportMarkers(){
       marker.setAttribute('tabindex','0');
       if(unit.ownerId===me)marker.setAttribute('aria-pressed',selected===0?'false':selected===count?'true':'mixed');
       const maxHealth=count*(kind==='aircraft'?definitions[unit.type].AirMaxHealth:definitions[unit.type].maxHealth);
-      marker.setAttribute('aria-label',`${unit.ownerId===me?'':'Enemy '}${count} ${definitions[unit.type].name} based in ${R[unit.homeRegionId].name} · Health ${Math.ceil(health)}/${maxHealth}`);
+      marker.setAttribute('aria-label',`${unit.ownerId===me?'':isAtWarWith(unit.ownerId)?'Enemy ':'Allied '}${count} ${definitions[unit.type].name} based in ${R[unit.homeRegionId].name} · Health ${Math.ceil(health)}/${maxHealth}`);
       const title=document.createElementNS(svgNamespace,'title');
       title.textContent=marker.getAttribute('aria-label');
       const circle=document.createElementNS(svgNamespace,'circle');

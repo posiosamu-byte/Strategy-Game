@@ -32,6 +32,8 @@ function landingGame(){
     const activeWars=new Map([['enemy',{}]]),autoAdvanceEnabled=false,frontlineEnabledEnemyId=null,pendingConstructionPlacement=null;
     let nextTroopId=1,troopMoveSelection=null;
     const isAtWarWith=id=>activeWars.has(id),getGarrisonSize=()=>0;
+    const nationsAtWar=(first,second)=>first!==second
+      &&((first===me&&isAtWarWith(second))||(second===me&&isAtWarWith(first)));
     const processTroopRegeneration=()=>false,releaseSupportFacility=()=>{},refreshAllBorders=()=>{},
       updateConstructionInterface=()=>{},postEconomyState=()=>{},render=()=>{},showBattleMessage=()=>{};
     ${section(troops,'function createTroop(', 'function getGarrisonSize(')}

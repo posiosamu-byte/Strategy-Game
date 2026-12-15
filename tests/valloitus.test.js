@@ -79,6 +79,7 @@ test('battle captures repaint the state and refresh both country labels', () => 
   const ctx = vm.createContext({});
   vm.runInContext(`
     const me='player',owner={home:'player',enemy:'enemy'};
+    const nationsAtWar=(first,second)=>first!==second;
     const regionIdsByOwner=new Map([['player',new Set(['home'])],['enemy',new Set(['enemy'])]]);
     const dirtyLabels=new Set(),entrenchmentByRegion=new Map(),constructionMarkers=new Map();
     const citiesByRegion=new Map(),releaseSupportFacility=()=>{},statePortId=id=>'region:'+id,releasePortShips=()=>0,renderShipMarkers=()=>{};
@@ -113,6 +114,8 @@ function captureGame() {
   const ctx=vm.createContext({console:{error:()=>{}}});
   vm.runInContext(`
     const me='player',owner={home:'player',enemy:'enemy',claimed:'enemy',safe:'enemy'};
+    let warEnabled=true;
+    const nationsAtWar=(first,second)=>warEnabled&&first!==second;
     const regionIdsByOwner=new Map([['player',new Set(['home'])],['enemy',new Set(['enemy','claimed','safe'])]]);
     const neighborsByRegion=new Map([
       ['home',new Set(['enemy'])],['enemy',new Set(['home','claimed','safe'])],
@@ -127,8 +130,8 @@ function captureGame() {
     const getTroopHealth=troop=>troop.health,getTroopCount=troop=>troop.count;
     const processTroopRegeneration=()=>false,releaseSupportFacility=()=>{},refreshAllBorders=()=>{},updateConstructionInterface=()=>{},postEconomyState=()=>{},render=()=>{},showBattleMessage=()=>{};
     const removeDestroyedTroops=troops=>{for(let i=troops.length-1;i>=0;i--)if(troops[i].health<=0)troops.splice(i,1);};
-    let round={attackerWithdraw:false,defendersRetreating:[]};
-    const resolveTroopBattleRound=()=>round;
+    let round={attackerWithdraw:false,defendersRetreating:[]},lastAttackers=[];
+    const resolveTroopBattleRound=attackers=>{lastAttackers=attackers;return round;};
     ${section('function findTroopRegion(', 'function getTroopTravelSchedule(')}
     ${section('function cancelTroopMovement(', 'function showBattleMessage(')}
     ${section('function captureBattledRegion(', 'function processWarGoalJustifications(')}
@@ -136,6 +139,35 @@ function captureGame() {
   `,ctx);
   return ctx;
 }
+
+test('separate allied armies do not merge into one attacker during a battle',()=>{
+  const ctx=captureGame();
+  vm.runInContext(`
+    owner.safe='third';
+    const first={id:1,count:1,health:100},second={id:2,count:1,health:100};
+    first.movement={fromRegionId:'home',destinationId:'enemy',attackerOwner:'player',enemyCapture:true,battling:true};
+    second.movement={fromRegionId:'safe',destinationId:'enemy',attackerOwner:'third',enemyCapture:true,battling:true};
+    troopsByRegion.get('home').push(first);troopsByRegion.get('safe').push(second);
+    troopsByRegion.get('enemy').push({id:3,count:1,health:100});
+    troopMovements.set(1,first.movement);troopMovements.set(2,second.movement);
+    processTroopMovements();
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext('lastAttackers.map(troop=>troop.id)',ctx)),[1]);
+  assert.equal(vm.runInContext('troopMovements.has(2)',ctx),true);
+});
+
+test('a pending attack is cancelled when its nations are no longer at war',()=>{
+  const ctx=captureGame();
+  vm.runInContext(`
+    const attacker={id:1,count:1,health:100};
+    attacker.movement={fromRegionId:'home',destinationId:'enemy',attackerOwner:'player',enemyCapture:true,battling:true};
+    troopsByRegion.get('home').push(attacker);troopMovements.set(1,attacker.movement);
+    warEnabled=false;
+    processTroopMovements();
+  `,ctx);
+  assert.equal(vm.runInContext('troopMovements.size',ctx),0);
+  assert.equal(vm.runInContext('owner.enemy',ctx),'enemy');
+});
 
 test('surrounded defenders keep fighting and cannot become the captor’s troops', () => {
   const ctx=captureGame();
@@ -199,6 +231,7 @@ test('peace transfers relocate defenders outside all claimed states and remove t
   vm.runInContext(`
     const activeWarWidgetNation='enemy',peaceOptions={hidden:false};
     const activeWars=new Map([['enemy',{goal:{annexFully:false,regionIds:new Set(['enemy','claimed'])}}]]);
+    const endWorldWar=()=>{activeWars.delete('enemy');return true;};
     const justifiedWarGoals=new Map(),warGoalJustifications=new Map();
     const calculateSurrenderProgress=()=>100,getWarGoal=()=>null;
     const forceDemands={addEventListener(_,fn){this.click=fn;}};
@@ -617,9 +650,11 @@ test('AI moves troops toward the nation attacking its territory', () => {
 
 test('declaring war immediately assigns an AI frontline and moves troops to the border', () => {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
+  const diplomacy=fs.readFileSync(path.join(__dirname,'..','src','modules','diplomatia.js'),'utf8');
   const ctx=vm.createContext({window:{},Math});
   vm.runInContext(`
     const me='player',id='ai',sel='border',action='declare-war';
+    const nationIds=['player','ai'],GameTime={onDay:()=>{}};
     const owner={home:'ai',border:'ai',enemy:'player'};
     const regionIdsByOwner=new Map([['ai',new Set(['home','border'])],['player',new Set(['enemy'])]]);
     const neighborsByRegion=new Map([
@@ -640,6 +675,7 @@ test('declaring war immediately assigns an AI frontline and moves troops to the 
     const render=()=>{};
     const console={error:()=>{}};
     ${aiSource}
+    ${diplomacy}
     function declareWar(){
       ${section("if(action==='declare-war'){", "}else if(action==='recruit-aircraft'||action==='recruit-ship'){")}
       }
@@ -710,10 +746,9 @@ test('AI spreads troop stacks evenly and surrender cancels both-war movement', (
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
   assert.ok(aiSource.includes('base=Math.floor(count/parts)'));
   assert.ok(aiSource.includes('borderRegions[0]'));
-  assert.ok(aiSource.includes('function endWar(nationId,enemyId)'));
+  assert.ok(aiSource.includes('function endWar(nationId,enemyId,'));
   const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
-  assert.ok(eventsSource.includes("window.AI_MILITARY.endWar(me,enemyId)"));
-  assert.ok(eventsSource.includes('cancelTroopMovement(located.troop)'));
+  assert.ok(eventsSource.includes('endWorldWar(activeWars.get(enemyId)?.war)'));
 });
 
 test('frontlines use all bordering nations during peace and auto advance stays war-only', () => {
@@ -780,7 +815,7 @@ test('foreign diplomacy offers war goals without instant annex buttons', () => {
         enemyTreasury:100,enemyRegions:[{id:'foreign',name:'Foreign'}],atWar:false}};
     render(state);
   `,ctx);
-  assert.equal(vm.runInContext("details.children.filter(child=>child.tag==='button').length",ctx),0);
+  assert.equal(vm.runInContext("details.children.filter(child=>child.tag==='button').length",ctx),1);
   assert.equal(vm.runInContext('warGoalPanel.hidden',ctx),false);
   assert.equal(vm.runInContext('warGoalRegions.children.length',ctx),1);
   vm.runInContext('state.selected.atWar=true; render(state)',ctx);
@@ -822,7 +857,9 @@ test('war goal menu preserves checked regions across daily rerenders', () => {
 test('war goal stays selected during justification and declare waits for completion', () => {
   const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
   assert.ok(events.includes('warGoalJustifications.set(id'));
-  assert.ok(!events.includes("justifiedWarGoals.delete(id)"));
+  const justify=events.slice(events.indexOf("}else if(action==='justify-war-goal'){"),
+    events.indexOf("}else if(action==='declare-war'){"));
+  assert.ok(!justify.includes("justifiedWarGoals.delete(id)"));
   assert.ok(events.includes('||!warGoalJustifications.get(id)?.complete'));
 });
 

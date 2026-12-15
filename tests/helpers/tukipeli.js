@@ -45,6 +45,9 @@ function createGame(){
     const aircraft=[attacker,defender],ships=[];
     const activeWars=new Map([['enemy',{}]]),warCasualties=new Map([['player',0],['enemy',0]]);
     const isAtWarWith=id=>activeWars.has(id);
+    const nationsAtWar=(first,second)=>first!==second
+      &&((first===me&&isAtWarWith(second))||(second===me&&isAtWarWith(first)));
+    const getWarringAINations=()=>activeWars.keys();
     const findTroopRegion=id=>{for(const [regionId,troops] of troopsByRegion){const troop=troops.find(item=>item.id===id);if(troop)return {regionId,troops,troop};}return null;};
     const getTroopCount=troop=>troop.count,getTroopHealth=troop=>troop.health,getTroopMaxHealth=troop=>troop.maxHealth;
     const getStackManpower=troops=>troops.reduce((sum,troop)=>sum+troop.health,0);

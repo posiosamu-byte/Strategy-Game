@@ -806,7 +806,26 @@
         return;
       }
 
-      warGoalPanel.hidden = selected.atWar;
+      const allianceButton = document.createElement('button');
+      allianceButton.className = 'act';
+      allianceButton.type = 'button';
+      allianceButton.dataset.action = selected.allied ? 'end-alliance' : 'offer-alliance';
+      allianceButton.dataset.id = selected.ownerId;
+      allianceButton.textContent = selected.allied ? 'End defensive alliance' : 'Propose defensive alliance';
+      allianceButton.disabled = selected.atWar;
+      details.appendChild(allianceButton);
+      if (selected.allied) addParagraph(details, 'Defensive ally: joins if you are attacked.', 'mute');
+      if (!selected.atWar && (selected.warGoal || selected.justification)) {
+        const cancelGoal = document.createElement('button');
+        cancelGoal.className = 'act';
+        cancelGoal.type = 'button';
+        cancelGoal.dataset.action = 'cancel-war-goal';
+        cancelGoal.dataset.id = selected.ownerId;
+        cancelGoal.textContent = 'Cancel war goal';
+        details.appendChild(cancelGoal);
+      }
+
+      warGoalPanel.hidden = Boolean(selected.atWar || selected.allied);
       warStatus.hidden = !selected.atWar;
       warGoalTarget.textContent = `Enemy: ${selected.ownerName} · Treasury: €${window.ECONOMY.formatMoney(selected.enemyTreasury)}`;
       warGoalRegions.replaceChildren();
@@ -953,6 +972,7 @@
         }, '*');
         return;
       }
+      if (button.dataset.action === 'cancel-war-goal') warGoalDraft = null;
       window.parent.postMessage({
         type: 'control-action',
         action: button.dataset.action,

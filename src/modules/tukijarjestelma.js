@@ -86,7 +86,7 @@ function supportShipRoute(ship,destination){
 }
 
 function supportEnemies(first,second){
-  return first!==second&&((first===me&&isAtWarWith(second))||(second===me&&isAtWarWith(first)));
+  return nationsAtWar(first,second);
 }
 
 function supportTarget(attack){
@@ -348,7 +348,7 @@ function dropSupportCargo(plane){
 }
 
 function processSupportAI(){
-  for(const enemyId of activeWars.keys()){
+  for(const enemyId of getWarringAINations()){
     const owned=aircraft.filter(plane=>plane.ownerId===enemyId);
     const queued=troopRecruitmentQueue.some(project=>project.nationId===enemyId&&project.category==='aircraft');
     const cities=CITIES.filter(city=>owner[city.regionId]===enemyId);
@@ -401,7 +401,7 @@ function processSupportAI(){
       if(ship.dockedPortId||ship.route.length||ship.attackRegionId
         ||!NAVAL_ASSETS[ship.type].attack)return;
       const targets=[...troopsByRegion].filter(([regionId,units])=>
-        owner[regionId]===me&&units.length&&getCoastalBoundaryPoints(regionId).length)
+        supportEnemies(enemyId,owner[regionId])&&units.length&&getCoastalBoundaryPoints(regionId).length)
         .sort(([a],[b])=>{
           const distance=regionId=>Math.min(...getCoastalBoundaryPoints(regionId)
             .map(point=>Math.hypot(point.x-ship.x,point.y-ship.y)));
@@ -413,20 +413,20 @@ function processSupportAI(){
     });
     for(const plane of owned){
       if(plane.grounded||plane.attack||plane.target)continue;
-      const enemies=aircraft.filter(unit=>unit.ownerId===me&&!unit.grounded)
+      const enemies=aircraft.filter(unit=>supportEnemies(enemyId,unit.ownerId)&&!unit.grounded)
         .sort((a,b)=>Math.hypot(a.x-plane.x,a.y-plane.y)-Math.hypot(b.x-plane.x,b.y-plane.y));
       const airTarget=enemies.find(unit=>Math.hypot(unit.x-plane.x,unit.y-plane.y)<=AIR_UNITS[plane.type].range);
       if(airTarget&&AIR_UNITS[plane.type].AirAttack){
-        orderSupportAttack(plane,{kind:'aircraft',id:airTarget.id,ownerId:me});
+        orderSupportAttack(plane,{kind:'aircraft',id:airTarget.id,ownerId:airTarget.ownerId});
         continue;
       }
-      const targets=[...troopsByRegion].filter(([regionId,units])=>owner[regionId]===me&&units.length)
+      const targets=[...troopsByRegion].filter(([regionId,units])=>supportEnemies(enemyId,owner[regionId])&&units.length)
         .sort(([a],[b])=>Math.hypot(R[a].lp[0]-plane.x,R[a].lp[1]-plane.y)
           -Math.hypot(R[b].lp[0]-plane.x,R[b].lp[1]-plane.y));
       const target=targets.find(([regionId])=>
         Math.hypot(R[regionId].lp[0]-plane.x,R[regionId].lp[1]-plane.y)<=AIR_UNITS[plane.type].range);
       if(target&&AIR_UNITS[plane.type].attack){
-        orderSupportAttack(plane,{kind:'troops',ids:target[1].map(unit=>unit.id),ownerId:me});
+        orderSupportAttack(plane,{kind:'troops',ids:target[1].map(unit=>unit.id),ownerId:owner[target[0]]});
         continue;
       }
       const base=supportBase(plane);

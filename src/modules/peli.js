@@ -140,6 +140,7 @@ function resetGame(){
     window.AI_MILITARY.reset();
   }
   activeWars.clear();
+  resetDiplomacy();
   justifiedWarGoals.clear();
   warGoalJustifications.clear();
   warCasualties.forEach((value,nationId)=>warCasualties.set(nationId,0));

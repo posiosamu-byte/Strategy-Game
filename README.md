@@ -24,6 +24,22 @@ closes an open panel or cancels an active placement or support order.
 Captured states immediately take their new owner's map color. Country labels
 follow their remaining territory and disappear once no states remain.
 
+## Diplomacy and alliances
+
+Select a foreign state to propose or end a defensive alliance. A nation accepts
+only if both nations are at peace, they share a land border and there is no
+player war goal against it. Cancel an existing war goal in diplomacy first.
+Allies cannot declare war on each other. When a nation is attacked, its direct
+allies automatically join the defending side, including the player. Ending an
+alliance does not remove a nation from a war already underway. Peacemaking ends
+the whole war for both sides. A declaration is rejected if the defender's
+allies would conflict with existing alliances or wars.
+
+AI nations can form alliances and start wars against their neighbours, including
+other AI nations. Each year there is a 25% chance of one AI alliance attempt and
+a 20% chance of one AI war attempt; conflicting attempts may fail. AI-only wars
+end in peace after four years, retaining territories captured during the war.
+
 ## Economy
 
 Each nation starts with €1.5 million, distributed among its cities by population.
@@ -99,8 +115,8 @@ current routing resolution. During a war, select a ship and click an enemy
 coastal state with troops to send it to reachable water and bombard those
 troops daily. Bombardment stops when the troops are destroyed, ownership changes,
 peace is made, or the ship receives another order. Bombarding ships do not
-receive return fire from ground troops, and there is no
-enemy naval AI. Deployed destroyers and cruisers automatically fire missiles at
+receive return fire from ground troops. AI nations can build ports, recruit
+frigates and bombard enemy coastal troops. Deployed destroyers and cruisers automatically fire missiles at
 the nearest hostile airborne aircraft within 120 map units, even while moving
 or bombarding. They use the same reload and missile travel rules as anti-air
 troops; docked ships cannot fire. Select one to show its anti-air range.
