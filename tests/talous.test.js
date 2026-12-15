@@ -241,6 +241,35 @@ test('monthly upkeep can create debt while regular spending stays within availab
   assert.equal(ledger.total('one'), 50000);
 });
 
+test('troop regeneration is halved and pauses for units in battle', () => {
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
+  const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
+  const rateStart=core.indexOf('const REGEN_HEALTH_PER_DAY=');
+  const rateEnd=core.indexOf(';',rateStart)+1;
+  assert.ok(rateStart>=0&&rateEnd>rateStart);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    ${core.slice(rateStart,rateEnd)}
+    const AI_REGEN_RATE_MULTIPLIER=0.5;
+    const me='player',owner={player:'player',ai:'ai'};
+    const troopsByRegion=new Map([
+      ['player',[{id:1,type:'infantry',health:500}]],
+      ['ai',[{id:2,type:'infantry',health:500},{id:3,type:'infantry',health:500}]]
+    ]);
+    const troopMovements=new Map([[3,{battling:true}]]);
+    const GROUND_UNITS={infantry:{maxHealth:1000,manpower:100}};
+    const getTroopMaxHealth=()=>1000,getTroopHealth=troop=>troop.health;
+    const getAvailableManpower=()=>1000;
+    let manpowerSpent=0;
+    ${economy.slice(economy.indexOf('function processTroopRegeneration()'),
+      economy.indexOf('function processEntrenchment()'))}
+  `,ctx);
+  assert.equal(vm.runInContext('processTroopRegeneration()',ctx),true);
+  assert.equal(vm.runInContext("troopsByRegion.get('player')[0].health",ctx),515);
+  assert.equal(vm.runInContext("troopsByRegion.get('ai')[0].health",ctx),507.5);
+  assert.equal(vm.runInContext("troopsByRegion.get('ai')[1].health",ctx),500);
+});
+
 test('tax laws change revenue, manpower and purchase prices at the exact level boundaries', () => {
     const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
     const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');

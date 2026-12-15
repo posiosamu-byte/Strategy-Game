@@ -2,7 +2,7 @@
 const rankingsOverlay=$('rankings-overlay');
 const rankingsOpen=$('rankings-open'),rankingsClose=$('rankings-close');
 const rankingsCategories=$('rankings-categories'),rankingsBody=$('rankings-body');
-const rankingsMetrics=['population','income','buildings','gdp','troops'];
+const rankingsMetrics=['population','income','buildings','gdp','troops','aircraft','ships'];
 const rankingsFormatter=new Intl.NumberFormat();
 let rankingsMetric='population',rankingsData=[],rankingsRefreshPending=false;
 
@@ -11,7 +11,7 @@ function collectCountryRankings(){
     const economy=calculateMonthlyEconomy(id);
     return [id,{
       id,name:nationName(id),population:N[id].population,
-      income:economy.netIncome,gdp:economy.income*12,buildings:0,troops:0
+      income:economy.netIncome,gdp:economy.income*12,buildings:0,troops:0,aircraft:0,ships:0
     }];
   }));
   const buildingLevels=buildings=>Object.values(buildings).reduce((sum,level)=>sum+level,0);
@@ -25,8 +25,15 @@ function collectCountryRankings(){
       for(const troop of troopsByRegion.get(regionId))row.troops+=getTroopCount(troop);
     }
   }
-  for(const unit of [...aircraft,...ships]){
-    for(const troop of unit.cargo||[])rows.get(unit.ownerId).troops+=getTroopCount(troop);
+  for(const unit of aircraft){
+    const row=rows.get(unit.ownerId);
+    row.aircraft+=1;
+    for(const troop of unit.cargo||[])row.troops+=getTroopCount(troop);
+  }
+  for(const unit of ships){
+    const row=rows.get(unit.ownerId);
+    row.ships+=1;
+    for(const troop of unit.cargo||[])row.troops+=getTroopCount(troop);
   }
   return [...rows.values()];
 }
@@ -38,7 +45,9 @@ function renderCountryRankings(){
   sorted.forEach((row,index)=>{
     const tr=document.createElement('tr');
     if(row.id===me)tr.classList.add('player-ranking');
-    const values=[index+1,row.name,row.population,row.income,row.buildings,row.gdp,row.troops];
+    const values=[
+      index+1,row.name,row.population,row.income,row.buildings,row.gdp,row.troops,row.aircraft,row.ships
+    ];
     values.forEach((value,column)=>{
       const cell=document.createElement(column===1?'th':'td');
       if(column===1)cell.scope='row';
