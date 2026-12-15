@@ -1,6 +1,6 @@
 // Ydinmoduuli: latausdatan tarkistus, pelitilan globaalit muuttujat ja kartan peruselementit.
 const N=window.NATIONS,R=window.REGIONS;
-if(!N||!R)throw new Error('Nation and region data failed to load. Make sure country.js loads before app.js.');
+if(!N||!R)throw new Error('Nation and region data failed to load. Make sure maatiedot.js loads before app.js.');
 const FORMABLE_NATIONS=window.FORMABLE_NATIONS;
 const SOVIET_UNION=FORMABLE_NATIONS&&FORMABLE_NATIONS.sovietUnion;
 const GERMAN_REICH=FORMABLE_NATIONS&&FORMABLE_NATIONS.germanReich;
@@ -12,7 +12,7 @@ const isValidFormableNation=nation=>nation&&typeof nation.name==='string'&&natio
   &&typeof nation.flagTag==='string'&&nation.flagTag
   &&Array.isArray(nation.coreNations)&&nation.coreNations.length>0;
 if(!isValidFormableNation(SOVIET_UNION)||!isValidFormableNation(GERMAN_REICH)||!isValidFormableNation(CZECHOSLOVAKIA)||!isValidFormableNation(YUGOSLAVIA)||!isValidFormableNation(NORDIC)){
-  throw new Error('Formable-nation data failed to load. Make sure formable_nations.js loads before app.js.');
+  throw new Error('Formable-nation data failed to load. Make sure muodostuvat_valtiot.js loads before app.js.');
 }
 const MAPW=2600,MAPH=2540;
 const MIN_MAP_ZOOM_WIDTH=40;

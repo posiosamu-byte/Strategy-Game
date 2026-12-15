@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const {createGame,navalDefinitions}=require('./helpers/support-game');
+const {createGame,navalDefinitions}=require('./helpers/tukipeli');
 
 test('fighter missiles travel before impact and reload even when reordered',()=>{
   const ctx=createGame();
@@ -282,6 +282,38 @@ test('AI fighters acquire and damage player aircraft during war',()=>{
   assert.ok(vm.runInContext('attacker.health<500',ctx));
 });
 
+test('AI builds a coastal port and queues a frigate for its navy',()=>{
+  const ctx=createGame();
+  vm.runInContext(`
+    treasury.balance=2000000;
+    cityById.get('enemy-base').coastal=true;
+    CONSTRUCTION_TYPES.port={cost:500000,days:25};
+    processSupportAI();
+  `,ctx);
+  assert.ok(vm.runInContext("constructionQueue.some(project=>project.buildingId==='port')",ctx));
+  assert.equal(vm.runInContext('treasury.balance',ctx),1499400);
+  vm.runInContext("cityBuildings.get('enemy-base').port=1; processSupportAI()",ctx);
+  assert.equal(vm.runInContext("troopRecruitmentQueue[0].category",ctx),'ship');
+  assert.equal(vm.runInContext("troopRecruitmentQueue[0].unitId",ctx),'Frigate');
+  assert.equal(vm.runInContext('treasury.balance',ctx),1149400);
+});
+
+test('AI warships automatically bombard reachable enemy coastal troops',()=>{
+  const ctx=createGame();
+  vm.runInContext(`
+    isSupportWater=()=>true;
+    supportPortLaunch=()=>({x:20,y:0});
+    const getCoastalBoundaryPoints=()=>[{x:20,y:0}];
+    ships.push({id:3,ownerId:'enemy',type:'Frigate',baseCityId:'enemy-base',homeRegionId:'b',
+      x:30,y:0,route:[],health:NAVAL_ASSETS.Frigate.maxHealth,dockedPortId:null,
+      attackRegionId:null,attackOwnerId:null});
+    processSupportAI();
+  `,ctx);
+  assert.equal(vm.runInContext('ships[0].attackRegionId',ctx),'a');
+  vm.runInContext('for(let day=0;day<5;day++)processSupportUnits()',ctx);
+  assert.ok(vm.runInContext("!troopsByRegion.get('a').length||troopsByRegion.get('a')[0].health<300",ctx));
+});
+
 test('warship bombardment waits for arrival and stops at peace',()=>{
   const ctx=createGame();
   vm.runInContext(`
@@ -414,7 +446,7 @@ test('ship landings start combat and retain cargo if peace interrupts the voyage
 });
 
 test('missile animation progress follows the game clock and pauses with it',()=>{
-  const timeSource=fs.readFileSync(path.join(__dirname,'..','src','time','time.js'),'utf8');
+  const timeSource=fs.readFileSync(path.join(__dirname,'..','src','time','aika.js'),'utf8');
   const ctx=vm.createContext({});
   vm.runInContext(`let now=0; const performance={now:()=>now}; ${timeSource}`,ctx);
   vm.runInContext('now=250; GameTime.tick()',ctx);

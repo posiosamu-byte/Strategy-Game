@@ -1,3 +1,4 @@
+// Laivayksiköiden ominaisuudet, kustannukset ja kantamat.
 const NAVAL_ASSETS = {
     Transport: {
         name: "Transport Ship",

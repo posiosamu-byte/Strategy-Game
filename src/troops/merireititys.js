@@ -1,3 +1,4 @@
+// Merireitityksen haku ja veden päällä pysyvät kulkureitit.
 (() => {
   function waterSegment(a, b, isWater) {
     const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 4));

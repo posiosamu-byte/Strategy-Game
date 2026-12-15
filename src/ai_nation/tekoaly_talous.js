@@ -1,3 +1,4 @@
+// Tekoälyn talous valitsee rakennukset ja niiden sijainnit.
 (function(){
   const processedQuarters=new Map();
   const stateBuildingIds=['factory','farm','development','market','mine','solar','barracks','railway','nuclear'];

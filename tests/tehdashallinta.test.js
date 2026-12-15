@@ -4,9 +4,9 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const core = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'core.js'), 'utf8');
-const economy = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'economy.js'), 'utf8');
-const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'rendering.js'), 'utf8');
+const core = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'ydin.js'), 'utf8');
+const economy = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'talous.js'), 'utf8');
+const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'piirto.js'), 'utf8');
 function section(source, start, end) {
   const first = source.indexOf(start);
   const last = source.indexOf(end, first);
@@ -115,7 +115,7 @@ test('inland states cannot construct a state port', () => {
 
 test('every ground unit has an existing unit sprite', () => {
   const context=vm.createContext({window:{}});
-  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops','troops.js'),'utf8'),context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops','joukot.js'),'utf8'),context);
   const units=vm.runInContext('Object.entries(GROUND_UNITS)',context);
   for(const [unitId,definition] of units){
     assert.ok(definition.sprite,`Missing sprite mapping for ${unitId}`);
@@ -126,7 +126,7 @@ test('every ground unit has an existing unit sprite', () => {
 
 test('new aircraft and ship sprites are assigned to their matching unit types', () => {
   const context=vm.createContext({window:{}});
-  for(const file of ['Air.js','navy.js']){
+  for(const file of ['ilmavoimat.js','laivasto.js']){
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8'),context);
   }
   const units=vm.runInContext('({...AIR_UNITS,...NAVAL_ASSETS})',context);
@@ -142,7 +142,7 @@ test('new aircraft and ship sprites are assigned to their matching unit types', 
 });
 
 test('construction markers stay hidden for non-player nations outside war', () => {
-  const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','rendering.js'),'utf8');
+  const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','piirto.js'),'utf8');
   assert.ok(rendering.includes('const visibleOwner=owner[regionId]===me'));
   assert.ok(rendering.includes('typeof isAtWarWith'));
   assert.ok(rendering.includes('isMapPreview||!visibleOwner'));
@@ -150,19 +150,19 @@ test('construction markers stay hidden for non-player nations outside war', () =
 });
 
 test('unit portraits use absolute sprite paths with cache busting', () => {
-  for(const file of ['troopinterface.html','troop.html','recruit.html']){
+  for(const file of ['joukko_kayttoliittyma.html','joukko.html','rekrytointi.html']){
     const source=fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8');
     assert.match(source,/\/troops\/unit_sprite\/\$\{[^}]+\}\?v=unit-sprites/);
     assert.match(source,/image\.onerror\s*=/);
   }
-  const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','rendering.js'),'utf8');
+  const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','piirto.js'),'utf8');
   assert.ok(rendering.includes('/troops/unit_sprite/${sprite}?v=unit-sprites'));
 });
 
 test('management tabs open a centered panel with unit and building cards', () => {
-  const mapSource=fs.readFileSync(path.join(__dirname,'..','src','map','Map.html'),'utf8');
-  const controlSource=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
-  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const mapSource=fs.readFileSync(path.join(__dirname,'..','src','map','kartta.html'),'utf8');
+  const controlSource=fs.readFileSync(path.join(__dirname,'..','src','nation_control','ohjaus.html'),'utf8');
+  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
   assert.match(mapSource,/id="management-panel"/);
   assert.match(controlSource,/type:\s*'management-panel-open'/);
   assert.match(eventsSource,/renderManagementRecruitment/);
@@ -173,8 +173,8 @@ test('management tabs open a centered panel with unit and building cards', () =>
 });
 
 test('construction management panel separates state and city buildings', () => {
-  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
-  const economySource=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
+  const economySource=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
   assert.ok(eventsSource.includes("stateHeading.textContent='State buildings'"));
   assert.ok(eventsSource.includes("cityHeading.textContent='City buildings'"));
   assert.ok(eventsSource.includes("dataset.action='management-select-city'"));
@@ -184,8 +184,8 @@ test('construction management panel separates state and city buildings', () => {
 });
 
 test('construction cards show per-level income and non-income benefits for states and cities', () => {
-  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
-  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
   const slice=(source,start,end)=>{
     const first=source.indexOf(start),last=source.indexOf(end,first);
     assert.ok(first>=0&&last>first);
@@ -223,8 +223,8 @@ test('construction cards show per-level income and non-income benefits for state
 });
 
 test('troop recruitment uses one 30-day slot per state and queues later recruits', () => {
-  const coreSource=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
-  const economySource=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  const coreSource=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
+  const economySource=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
   assert.ok(coreSource.includes('RECRUITMENT_TRAINING_DAYS=30'));
   assert.ok(economySource.includes('troopRecruitmentQueue'));
   assert.ok(economySource.includes('getRegionRecruitmentQueue(regionId)'));
@@ -232,7 +232,7 @@ test('troop recruitment uses one 30-day slot per state and queues later recruits
 });
 
 test('non-player nations receive an immediate capital factory and a quarterly building chance', () => {
-  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_economy.js'),'utf8');
+  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_talous.js'),'utf8');
   assert.ok(aiSource.includes('getOwnedCapitalOrFallback(nationId)'));
   assert.ok(aiSource.includes('[0,3,6,9]'));
   assert.ok(!aiSource.includes('nationId===me||N[nationId]?.virtual'));

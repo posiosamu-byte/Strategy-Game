@@ -1,3 +1,4 @@
+// Pelivalikko käsittelee maan valinnan ja siirtymisen kartalle.
 const gameMenu=$('game-menu');
 const gameMenuButtons=[$('game-menu-resume'),$('game-menu-reset'),$('game-menu-main')];
 let gameMenuPreviousFocus=null;
@@ -15,10 +16,10 @@ function openGameMenu(){
 
 gameMenuButtons[0].addEventListener('click',closeGameMenu);
 gameMenuButtons[1].addEventListener('click',()=>{
-  window.top.location.href=new URL('../menu.html',window.location.href).href;
+  window.top.location.href=new URL('../valikko.html',window.location.href).href;
 });
 gameMenuButtons[2].addEventListener('click',()=>{
-  window.top.location.href=new URL('../main-menu.html',window.location.href).href;
+  window.top.location.href=new URL('../paa_valikko.html',window.location.href).href;
 });
 gameMenu.addEventListener('click',event=>{
   if(event.target===gameMenu)closeGameMenu();

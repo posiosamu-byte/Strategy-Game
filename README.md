@@ -149,9 +149,9 @@ recruit fighters and attack player units. Aircraft cannot capture territory.
 ## Adding a formable nation and decision
 
 1. Add the nation’s name, color, flag tag, and core nation IDs to
-   `src/formable_nations.js`. Core IDs must exist in `src/map/country.js`, and
+   `src/muodostuvat_valtiot.js`. Core IDs must exist in `src/map/maatiedot.js`, and
    each must have at least one region whose `core` matches that ID.
 2. Add a decision panel under `src/nation_control/` and connect it through
-   `src/nation_control/control.html`. The panel sends a `nation-control-action`
-   message; `src/modules/events.js` must publish its eligibility/progress state and validate
+   `src/nation_control/ohjaus.html`. The panel sends a `nation-control-action`
+   message; `src/modules/tapahtumat.js` must publish its eligibility/progress state and validate
    the action before changing the game.

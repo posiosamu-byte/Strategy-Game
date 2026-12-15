@@ -1,4 +1,4 @@
-// NATIONS stores national metadata; REGIONS stores every shaped map area and its initial owner.
+// NATIONS sisältää valtioiden metatiedot, REGIONS kaikki kartta-alueet sekä niiden alkuperäiset omistajat.
 window.NATIONS={
   af:{"name":"Afghanistan","virtual":true,"n":["ir","tj","tm","uz"],"lp":[2086.1,1932.6],"count":30,"color":"#8d99ae"},
   al:{"name":"Albania","virtual":true,"n":["gr","me","mk","xk"],"lp":[979.5,1738.4],"count":12,"color":"#c75412"},
@@ -1488,7 +1488,7 @@ Object.values(window.REGIONS).forEach(region=>{
   region.core=region.owner;
 });
 
-// Add image files beside this script and map each country code to its image path.
+// Lisää lippukuvat tämän skriptin viereen ja määritä kunkin maan kuvapolku.
 window.COUNTRY_FLAGS = {
   af:"flags/af_flag.jpg",
   bh:"flags/bh_flag.jpg",

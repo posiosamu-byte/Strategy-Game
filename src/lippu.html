@@ -331,13 +331,13 @@
   <main class="page">
     <header class="topbar">
       <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> Europe</div>
-      <a href="menu.html">← Back to country selection</a>
+      <a href="valikko.html">← Back to country selection</a>
     </header>
 
     <section class="intro" aria-labelledby="page-title">
       <p class="eyebrow">Source settings / Flags</p>
       <h1 id="page-title">Flag code reference</h1>
-      <p class="intro-copy">Add a flag image to <code>flags/</code> using its country tag followed by <code>_flag</code>, then add its path to <code>window.COUNTRY_FLAGS</code> in <strong>country.js</strong>. JPG and PNG files are supported.</p>
+      <p class="intro-copy">Add a flag image to <code>flags/</code> using its country tag followed by <code>_flag</code>, then add its path to <code>window.COUNTRY_FLAGS</code> in <strong>maatiedot.js</strong>. JPG and PNG files are supported.</p>
     </section>
 
     <section class="editor" aria-label="Code-defined nation flags">
@@ -370,7 +370,7 @@
     <footer class="footer">Flags are part of the game source code</footer>
   </main>
 
-  <script src="map/country.js"></script>
+  <script src="map/maatiedot.js"></script>
   <script>
     const countries = window.NATIONS;
     const countryFlags = window.COUNTRY_FLAGS;

@@ -1,3 +1,4 @@
+// Kaupunkien lähtötiedot ja niiden kytkentä kartta-alueisiin.
 const CITIES = [
     { country: "Finland", city: "Helsinki", capital: true, x: 1095, y: 988, popWeight: 9 },
     { country: "Finland", city: "Turku", capital: false, x: 1032, y: 977, popWeight: 8 },

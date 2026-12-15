@@ -1,4 +1,4 @@
-// Game clock. One in-game day passes every DAY_MS / speed real milliseconds.
+// Pelikello: yksi pelipäivä kuluu reaalimaailmassa ajassa DAY_MS / speed.
 const GameTime = (() => {
   const DAY_MS = 1000, DAY = 86400000;
   const state = { timestamp: Date.UTC(2022, 1), speed: 1, paused: false };
@@ -8,7 +8,7 @@ const GameTime = (() => {
     state,
     onDay(fn) { listeners.push(fn); },
     getDayProgress() { return carry / DAY_MS; },
-    // Blocking freezes time without changing the player's pause setting.
+    // Ajan pysäyttäminen jäädyttää kellon muuttamatta pelaajan taukoasetusta.
     tick(blocked = false) {
       const now = performance.now(), dt = now - last;
       last = now;

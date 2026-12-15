@@ -1,3 +1,4 @@
+// Lentoyksiköiden ominaisuudet ja rekrytointiin käytettävät tiedot.
 const AIR_UNITS = {
     Fighter: {
         name: "Fighter",

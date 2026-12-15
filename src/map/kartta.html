@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="../styles.css?v=escape-menu">
-<link rel="stylesheet" href="../ui-theme.css?v=escape-menu">
+<link rel="stylesheet" href="../tyylit.css?v=escape-menu">
+<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=escape-menu">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -5058,12 +5058,12 @@
   <button id="construction-placement-cancel" type="button">Cancel</button>
 </div>
 <div id="top-hud">
-  <iframe id="nation-gui" src="../nation_control/nation_gui.html?v=manpower-hud" title="Controlled nation flag"></iframe>
-  <iframe id="time-gui" src="../time/time_bar.html?v=manpower-hud" title="Game date, money, population and speed"></iframe>
+  <iframe id="nation-gui" src="../nation_control/valtio_nakyma.html?v=manpower-hud" title="Controlled nation flag"></iframe>
+  <iframe id="time-gui" src="../time/aikapalkki.html?v=manpower-hud" title="Game date, money, population and speed"></iframe>
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 </div>
-<iframe id="control-panel" src="../nation_control/control.html?v=escape-menu&amp;panel=decisions&amp;troops=expanded&amp;war-goals=plain&amp;prices=discount" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/ohjaus.html?v=escape-menu&amp;panel=decisions&amp;troops=expanded&amp;war-goals=plain&amp;prices=discount" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="combat-toast" hidden role="status" aria-live="polite"></div>
@@ -5149,7 +5149,7 @@
 <div id="troop-interface" hidden>
   <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
     <button id="troop-interface-close" type="button">Close</button>
-    <iframe id="troop-interface-frame" src="../troops/troopinterface.html?v=unit-sprites&amp;ui=military" title="Manage units in selected state"></iframe>
+    <iframe id="troop-interface-frame" src="../troops/joukko_kayttoliittyma.html?v=unit-sprites&amp;ui=military" title="Manage units in selected state"></iframe>
   </section>
 </div>
 <div id="management-panel" hidden>
@@ -5163,7 +5163,7 @@
 <div id="laws-overlay" hidden>
   <section id="laws-card" role="dialog" aria-modal="true" aria-label="National laws">
     <button id="laws-close" type="button">Close</button>
-    <iframe id="laws-frame" src="../nation_control/laws.html?v=military-ui" title="National laws"></iframe>
+    <iframe id="laws-frame" src="../nation_control/lait.html?v=military-ui" title="National laws"></iframe>
   </section>
 </div>
 <div id="game-menu" hidden>
@@ -5179,26 +5179,31 @@
     <p class="game-menu-hint">Resetting or leaving ends the current campaign.</p>
   </section>
 </div>
-<script src="cities.js" defer></script>
-<script src="../economy/economy.js" defer></script>
-<script src="../time/time.js" defer></script>
-<script src="country.js" defer></script>
-<script src="../Populaatio/population.js" defer></script>
-<script src="../formable_nations.js" defer></script>
-<script src="../troops/troops.js?v=unit-sprites" defer></script>
-<script src="../troops/navy.js?v=transport-ships" defer></script>
-<script src="../troops/Air.js?v=transport-ships" defer></script>
-<script src="../troops/naval-navigation.js?v=naval-range" defer></script>
-<script src="../modules/core.js?v=coastline" defer></script>
-<script src="../modules/troops.js?v=slower-movement" defer></script>
-<script src="../modules/economy.js?v=slower-movement" defer></script>
-<script src="../modules/support.js?v=support-combat" defer></script>
-<script src="../modules/events.js?v=escape-menu" defer></script>
-<script src="../modules/rendering.js?v=marker-sizing" defer></script>
-<script src="../modules/game.js?v=transport-ships" defer></script>
-<script src="../modules/map.js?v=pointer-recovery" defer></script>
-<script src="../modules/game-menu.js?v=1" defer></script>
-<script src="../ai_nation/ai_economy.js?v=ai-economy" defer></script>
-<script src="../ai_nation/ai_military.js?v=transport-ships" defer></script>
+<script src="kaupungit.js" defer></script>
+<script src="../economy/talous.js" defer></script>
+<script src="../time/aika.js" defer></script>
+<script src="maatiedot.js" defer></script>
+<script src="../Populaatio/vaesto.js" defer></script>
+<script src="../muodostuvat_valtiot.js" defer></script>
+<script src="../troops/joukot.js?v=unit-sprites" defer></script>
+<script src="../troops/laivasto.js?v=transport-ships" defer></script>
+<script src="../troops/ilmavoimat.js?v=transport-ships" defer></script>
+<script src="../troops/merireititys.js?v=naval-range" defer></script>
+<script src="../modules/ydin.js?v=coastline" defer></script>
+<script src="../modules/joukot.js?v=slower-movement" defer></script>
+<script src="../modules/talous.js?v=slower-movement" defer></script>
+<script src="../modules/tukijarjestelma.js?v=support-combat" defer></script>
+<script src="../modules/tapahtumat.js?v=escape-menu" defer></script>
+<script src="../modules/piirto.js?v=marker-sizing" defer></script>
+<script src="../modules/peli.js?v=transport-ships" defer></script>
+<script src="../modules/kartta.js?v=pointer-recovery" defer></script>
+<script src="../modules/pelivalikko.js?v=1" defer></script>
+<script src="../ai_nation/tekoaly_talous.js?v=ai-economy" defer></script>
+<script src="../ai_nation/tekoaly_sotavoima.js?v=transport-ships" defer></script>
+<script>
+window.addEventListener('load', () => {
+  if (window.parent !== window) window.parent.postMessage({ type: 'campaign-map-ready' }, '*');
+}, { once: true });
+</script>
 </body>
 </html>

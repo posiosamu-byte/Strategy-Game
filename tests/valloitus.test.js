@@ -5,10 +5,10 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const source = [
-  'modules/troops.js',
-  'modules/rendering.js',
-  'modules/game.js',
-  'modules/events.js'
+  'modules/joukot.js',
+  'modules/piirto.js',
+  'modules/peli.js',
+  'modules/tapahtumat.js'
 ].map(file => fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8')).join('\n');
 function section(start, end) {
   const first = source.indexOf(start), last = source.indexOf(end, first);
@@ -17,7 +17,7 @@ function section(start, end) {
 }
 
 test('ground defence is weaker and troop markers have a smaller on-screen target', () => {
-  const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'rendering.js'), 'utf8');
+  const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'piirto.js'), 'utf8');
   assert.match(rendering, /28\/\(17\*screenScale\)/);
 
   const ctx = vm.createContext({});
@@ -44,7 +44,7 @@ test('ground defence is weaker and troop markers have a smaller on-screen target
 });
 
 test('troop panel expands and shrinks with its contents without losing height when hidden', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'nation_control', 'control.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'nation_control', 'ohjaus.html'), 'utf8');
   const start = html.indexOf('    function observeTroopFrame() {');
   const end = html.indexOf('    function sendRecruitmentState()', start);
   assert.ok(start >= 0 && end > start);
@@ -520,14 +520,14 @@ test('ground attack orders cannot bypass transports to reach non-adjacent enemie
 });
 
 test('troop interface provides all bordering wartime nations for frontline selection', () => {
-  const source=fs.readFileSync(path.join(__dirname,'..','src','troops','troopinterface.html'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'..','src','troops','joukko_kayttoliittyma.html'),'utf8');
   assert.match(source,/data\.borderingNationIds/);
   assert.match(source,/dataset\.enemyId=choice\.id/);
   assert.match(source,/action:'set-frontline'/);
 });
 
 test('unit interface displays selections and opens frontline choices on demand', () => {
-  const html=fs.readFileSync(path.join(__dirname,'..','src','troops','troopinterface.html'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'..','src','troops','joukko_kayttoliittyma.html'),'utf8');
   const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
   const ctx=vm.createContext({console});
   vm.runInContext(`
@@ -585,7 +585,7 @@ test('unit interface displays selections and opens frontline choices on demand',
 });
 
 test('AI moves troops toward the nation attacking its territory', () => {
-  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_military.js'),'utf8');
+  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
   const ctx=vm.createContext({window:{},Math});
   vm.runInContext(`
     const me='player';
@@ -616,7 +616,7 @@ test('AI moves troops toward the nation attacking its territory', () => {
 });
 
 test('declaring war immediately assigns an AI frontline and moves troops to the border', () => {
-  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_military.js'),'utf8');
+  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
   const ctx=vm.createContext({window:{},Math});
   vm.runInContext(`
     const me='player',id='ai',sel='border',action='declare-war';
@@ -655,7 +655,7 @@ test('declaring war immediately assigns an AI frontline and moves troops to the 
 });
 
 test('AI recruitment adds infantry or tanks during attacks and when monthly income is positive', () => {
-  const source=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_military.js'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
   assert.ok(source.includes("'infantry','tank'"));
   assert.ok(source.includes('recruitWhenAttacked'));
   assert.ok(source.includes('processPeaceRecruitment'));
@@ -664,7 +664,7 @@ test('AI recruitment adds infantry or tanks during attacks and when monthly inco
 });
 
 test('AI starts auto advance only with at least 20 percent troop advantage', () => {
-  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_military.js'),'utf8');
+  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
   const ctx=vm.createContext({window:{},Math});
   vm.runInContext(`
     const nationIds=['ai','enemy'];
@@ -707,19 +707,19 @@ test('AI starts auto advance only with at least 20 percent troop advantage', () 
 });
 
 test('AI spreads troop stacks evenly and surrender cancels both-war movement', () => {
-  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','ai_military.js'),'utf8');
+  const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
   assert.ok(aiSource.includes('base=Math.floor(count/parts)'));
   assert.ok(aiSource.includes('borderRegions[0]'));
   assert.ok(aiSource.includes('function endWar(nationId,enemyId)'));
-  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const eventsSource=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
   assert.ok(eventsSource.includes("window.AI_MILITARY.endWar(me,enemyId)"));
   assert.ok(eventsSource.includes('cancelTroopMovement(located.troop)'));
 });
 
 test('frontlines use all bordering nations during peace and auto advance stays war-only', () => {
-  const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','rendering.js'),'utf8');
-  const html=fs.readFileSync(path.join(__dirname,'..','src','troops','troopinterface.html'),'utf8');
-  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const rendering=fs.readFileSync(path.join(__dirname,'..','src','modules','piirto.js'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'..','src','troops','joukko_kayttoliittyma.html'),'utf8');
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
   assert.ok(rendering.includes('getPlayerBorderingNationIds()'));
   assert.ok(rendering.includes('canAutoAdvance:isAtWarWith(frontlineTargetId)'));
   assert.match(html,/!data\.canAutoAdvance/);
@@ -727,14 +727,14 @@ test('frontlines use all bordering nations during peace and auto advance stays w
 });
 
 test('military management lists troops from every player-controlled state', () => {
-  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
   assert.ok(events.includes("[...troopsByRegion.entries()].flatMap"));
   assert.ok(events.includes('owner[regionId]!==me'));
   assert.ok(events.includes('R[regionId].name'));
 });
 
 test('control buttons open their panel on every click without staying pressed', () => {
-  const html=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'..','src','nation_control','ohjaus.html'),'utf8');
   const start=html.indexOf("if (button.dataset.action === 'management-tab') {");
   const end=html.indexOf("if (button.dataset.action === 'recruit-unit') {",start);
   assert.ok(start>=0&&end>start);
@@ -754,7 +754,7 @@ test('control buttons open their panel on every click without staying pressed', 
 });
 
 test('foreign diplomacy offers war goals without instant annex buttons', () => {
-  const html=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'..','src','nation_control','ohjaus.html'),'utf8');
   const start=html.indexOf('    function render(state) {');
   const end=html.indexOf("    control.addEventListener('click'",start);
   assert.ok(start>=0&&end>start);
@@ -789,7 +789,7 @@ test('foreign diplomacy offers war goals without instant annex buttons', () => {
 });
 
 test('removed annex actions cannot transfer territory', () => {
-  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
   const start=events.indexOf('  if(event.source!==controlPanel.contentWindow||!event.data)return;');
   const end=events.indexOf('\n});',start);
   assert.ok(start>=0&&end>start);
@@ -812,7 +812,7 @@ test('removed annex actions cannot transfer territory', () => {
 });
 
 test('war goal menu preserves checked regions across daily rerenders', () => {
-  const control=fs.readFileSync(path.join(__dirname,'..','src','nation_control','control.html'),'utf8');
+  const control=fs.readFileSync(path.join(__dirname,'..','src','nation_control','ohjaus.html'),'utf8');
   assert.ok(control.includes('let warGoalDraft = null'));
   assert.ok(control.includes('warGoalDraft.regionIds.has(region.id)'));
   assert.ok(control.includes('checkbox.checked = checked'));
@@ -820,15 +820,15 @@ test('war goal menu preserves checked regions across daily rerenders', () => {
 });
 
 test('war goal stays selected during justification and declare waits for completion', () => {
-  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
   assert.ok(events.includes('warGoalJustifications.set(id'));
   assert.ok(!events.includes("justifiedWarGoals.delete(id)"));
   assert.ok(events.includes('||!warGoalJustifications.get(id)?.complete'));
 });
 
 test('peace menu contains war flags, war name, casualties and peace requirements', () => {
-  const map=fs.readFileSync(path.join(__dirname,'..','src','map','Map.html'),'utf8');
-  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const map=fs.readFileSync(path.join(__dirname,'..','src','map','kartta.html'),'utf8');
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
   assert.match(map,/id="peace-own-flag"/);
   assert.match(map,/id="peace-enemy-flag"/);
   assert.match(map,/id="peace-war-name"/);

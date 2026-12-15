@@ -1,3 +1,4 @@
+// Muodostettavien valtioiden nimet, liput ja ydinalueet.
 window.FORMABLE_NATIONS = Object.freeze({
   sovietUnion: Object.freeze({
     name: 'Soviet Union',

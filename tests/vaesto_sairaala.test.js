@@ -7,9 +7,9 @@ const vm = require('node:vm');
 function simulateDay(hospitalReductions, farmBonuses = {}) {
   const context = vm.createContext({ window: {} });
   for (const file of [
-    ['src', 'map', 'country.js'],
-    ['src', 'map', 'cities.js'],
-    ['src', 'Populaatio', 'population.js']
+    ['src', 'map', 'maatiedot.js'],
+    ['src', 'map', 'kaupungit.js'],
+    ['src', 'Populaatio', 'vaesto.js']
   ]) {
     const source = fs.readFileSync(path.join(__dirname, '..', ...file), 'utf8');
     vm.runInContext(source, context);

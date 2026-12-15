@@ -1,3 +1,4 @@
+// Talousmoduulin yhteiset laskutoimitukset ja rahojen tasajako.
 (() => {
   function requireAmount(value) {
     if (!Number.isSafeInteger(value) || value < 0) {

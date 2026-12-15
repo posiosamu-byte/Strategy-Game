@@ -1,4 +1,4 @@
-// Jokaisen alueen nimikkeen ankkuripiste ja pinta-ala on laskettu etukäteen country.js-tiedostossa ("lp" ja "area").
+// Jokaisen alueen nimikkeen ankkuripiste ja pinta-ala on laskettu etukäteen maatiedot.js-tiedostossa ("lp" ja "area").
 // Piirtämismoduuli: nimikkeet, joukkomerkit, rakennusmerkit ja käyttöliittymien tilat.
 const regionGeometry=new Map(ids.map(id=>[id,{id,path:regions.get(id),point:{x:R[id].lp[0],y:R[id].lp[1]},area:R[id].area}]));
 function isMapPointInView(x,y,padding=25){

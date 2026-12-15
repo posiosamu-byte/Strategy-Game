@@ -1,3 +1,4 @@
+// Maajoukkojen ominaisuudet ja taisteluarvot.
 const GROUND_UNITS = {
     infantry: {
         name: "Infantry",

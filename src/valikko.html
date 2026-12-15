@@ -446,8 +446,8 @@
       .transition-screen.active { transition-duration: 1s, 0s !important; }
     }
   </style>
-  <link rel="stylesheet" href="cursor.css?v=7">
-  <link rel="stylesheet" href="scroll-theme.css?v=1">
+  <link rel="stylesheet" href="osoitin.css?v=7">
+  <link rel="stylesheet" href="vieritysteema.css?v=1">
 </head>
 <body>
   <main class="menu" id="menu">
@@ -510,9 +510,9 @@
   <div class="transition-screen" id="transition-screen" aria-hidden="true"></div>
 
   <iframe id="game" title="Europe strategy game"></iframe>
-  <script src="map/country.js"></script>
-  <script src="map/cities.js"></script>
-  <script src="Populaatio/population.js"></script>
+  <script src="map/maatiedot.js"></script>
+  <script src="map/kaupungit.js"></script>
+  <script src="Populaatio/vaesto.js"></script>
   <script>
     const countries = window.NATIONS;
     const countryFlags = window.COUNTRY_FLAGS;
@@ -672,19 +672,29 @@
       startButton.disabled = true;
       startButton.querySelector('span').textContent = 'Loading campaign…';
       status.textContent = '';
+      let readyTimeout;
       function showCampaign() {
+        window.removeEventListener('message', onMapReady);
+        window.clearTimeout(readyTimeout);
         game.classList.add('visible');
         menu.hidden = true;
         game.focus();
         transitionScreen.addEventListener('transitionend', onFadeOut);
         transitionScreen.classList.remove('active');
       }
+      function onMapReady(event) {
+        if (event.source !== game.contentWindow || event.data?.type !== 'campaign-map-ready') return;
+        showCampaign();
+      }
       function onFadeOut(event) {
         if (event.target !== transitionScreen || event.propertyName !== 'opacity') return;
         transitionScreen.removeEventListener('transitionend', onFadeOut);
-        game.contentWindow.postMessage({ type: 'start-campaign-zoom' }, window.location.origin);
+        const targetOrigin = window.location.origin === 'null' ? '*' : window.location.origin;
+        game.contentWindow.postMessage({ type: 'start-campaign-zoom' }, targetOrigin);
       }
       function failCampaign(message) {
+        window.removeEventListener('message', onMapReady);
+        window.clearTimeout(readyTimeout);
         startButton.disabled = false;
         startButton.querySelector('span').textContent = 'Start campaign';
         transitionScreen.classList.remove('active');
@@ -694,23 +704,12 @@
         if (event.target !== transitionScreen || event.propertyName !== 'opacity'
           || !transitionScreen.classList.contains('active')) return;
         transitionScreen.removeEventListener('transitionend', onFadeIn);
-        game.addEventListener('load', () => {
-          let mapReady;
-          try {
-            mapReady = game.contentDocument.getElementById('map')
-              && game.contentDocument.getElementById('control-panel');
-          } catch (error) {
-            console.error('Unable to access the game map from the menu.', error);
-            failCampaign('Open this menu from the same web server as the map to start.');
-            return;
-          }
-          if (!mapReady) {
-            failCampaign('The map could not be loaded. Please try again.');
-            return;
-          }
-          showCampaign();
-        }, { once: true });
-        game.src = `map/Map.html?country=${encodeURIComponent(selectedCountry)}&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map&hud=manpower&income=balanced&prices=discount`;
+        window.addEventListener('message', onMapReady);
+        readyTimeout = window.setTimeout(
+          () => failCampaign('The map could not be loaded. Please try again.'),
+          15000
+        );
+        game.src = `map/kartta.html?country=${encodeURIComponent(selectedCountry)}&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map&hud=manpower&income=balanced&prices=discount`;
       }
       transitionScreen.addEventListener('transitionend', onFadeIn);
       transitionScreen.classList.add('active');

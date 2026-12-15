@@ -1,6 +1,7 @@
+// Väestön lähtötiedot sekä päivittäiset muutokset pelin aikana.
 (() => {
   const YEAR = 2022;
-  // World Bank SP.POP.TOTL (2022); special territories use the closest published estimates.
+  // Maailmanpankin SP.POP.TOTL (2022); erillisalueissa käytetään lähimpiä julkaistuja arvioita.
   const POPULATION_BY_NATION = Object.freeze({
     af: 40578842,
     al: 2451636,
@@ -15,7 +16,7 @@
     ba: 3204802,
     bg: 6465097,
     hr: 3855641,
-    cy: 948534, // Cyprus island total minus the Northern Cyprus estimate below.
+    cy: 948534, // Kyproksen saaren väkiluku miinus alla oleva Pohjois-Kyproksen arvio.
     cz: 10672118,
     dk: 5903037,
     eg: 112618250,
@@ -49,7 +50,7 @@
     ma: 37329064,
     nl: 17700982,
     mk: 1831712,
-    nc: 382836, // Northern Cyprus end-of-2021 projection.
+    nc: 382836, // Pohjois-Kyproksen vuoden 2021 lopun ennuste.
     no: 5457127,
     om: 4730226,
     ps: 5043612,
@@ -76,11 +77,11 @@
     ae: 10074977,
     gb: 67636000,
     uz: 34938955,
-    va: 1000, // CIA World Factbook 2022 estimate.
-    eh: 568738, // UN World Population Prospects 2022 estimate.
+    va: 1000, // CIA World Factbookin vuoden 2022 arvio.
+    eh: 568738, // YK:n maailman väestöennusteiden vuoden 2022 arvio.
     ye: 38222876
   });
-  // World Bank SP.POP.GROW (2022); special territories use approximate rates.
+  // Maailmanpankin SP.POP.GROW (2022); erillisalueiden kasvuluvut ovat likimääräisiä.
   const ANNUAL_GROWTH_PERCENT = Object.freeze({
     af: 1.4357, al: -1.5432, dz: 1.5876, ad: 1.6968, am: 0.2327,
     at: 0.9563, az: 0.0395, bh: 1.3422, by: -0.8042, be: 0.8082,
@@ -99,7 +100,7 @@
     ua: -7.6193, ae: 5.0883, gb: 0.9776, uz: 2.0100, va: 0,
     eh: 2.0, ye: 2.8733
   });
-  // World Bank SP.DYN.CBRT.IN and SP.DYN.CDRT.IN (2022), per 1,000 people; special territories are estimated.
+  // Maailmanpankin syntyvyys- ja kuolleisuusluvut (2022), tuhatta asukasta kohti; erillisalueiden luvut ovat arvioita.
   const BIRTHS_PER_1000 = Object.freeze({
     af: 36.045, al: 10.305, dz: 20.491, ad: 6.85, am: 12.3, at: 9.1,
     az: 12.1, bh: 13.282, by: 8.062, be: 9.8, ba: 7.748, bg: 8.8,
@@ -185,7 +186,7 @@
       return count - 1;
     }
 
-    // A normal approximation avoids a loop proportional to large daily counts.
+    // Normaalijakauma-arvio välttää suuren päivittäisen lukumäärän mukaisen silmukan.
     const firstRandom = Math.max(Math.random(), Number.EPSILON);
     const secondRandom = Math.random();
     const normal = Math.sqrt(-2 * Math.log(firstRandom))

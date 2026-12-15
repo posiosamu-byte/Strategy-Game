@@ -3,10 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const {createGame}=require('./helpers/support-game');
+const {createGame}=require('./helpers/tukipeli');
 
 const run=(ctx,expression)=>vm.runInContext(expression,ctx);
-const navigation=fs.readFileSync(path.join(__dirname,'..','src','troops','naval-navigation.js'),'utf8');
+const navigation=fs.readFileSync(path.join(__dirname,'..','src','troops','merireititys.js'),'utf8');
 
 function shipGame(){
   const ctx=createGame();

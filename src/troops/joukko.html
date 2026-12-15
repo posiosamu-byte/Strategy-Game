@@ -49,15 +49,15 @@
     .unit-name { margin: 0 0 3px; font-weight: 700; }
     .unit-stats { margin: 0; opacity: .75; font-size: 11px; }
   </style>
-  <link rel="stylesheet" href="../ui-theme.css?v=military-ui">
+  <link rel="stylesheet" href="../kayttoliittyma_teema.css?v=military-ui">
 </head>
 <body>
   <h2 id="state-name">State troops</h2>
   <p id="empty">No troops stationed here.</p>
   <p id="movement-status" role="status" aria-live="polite"></p>
   <div id="units"></div>
-  <script src="troops.js?v=unit-sprites"></script>
-  <script src="../economy/economy.js"></script>
+  <script src="joukot.js?v=unit-sprites"></script>
+  <script src="../economy/talous.js"></script>
   <script>
     const stateName = document.getElementById('state-name');
     const empty = document.getElementById('empty');

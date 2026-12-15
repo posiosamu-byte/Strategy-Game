@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const context = vm.createContext({ window: {} });
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'economy', 'economy.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'economy', 'talous.js'), 'utf8'), context);
 const { allocate, createLedger, formatMoney } = context.window.ECONOMY;
 
 test('money formatting handles boundaries, negative values and large amounts', () => {
@@ -17,11 +17,11 @@ test('money formatting handles boundaries, negative values and large amounts', (
 });
 
 test('HUD receives current available manpower and displays whole people', () => {
-  const events = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'events.js'), 'utf8');
+  const events = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'tapahtumat.js'), 'utf8');
   const start = events.indexOf('function postTimeState(){');
   const end = events.indexOf("timeGui.addEventListener('load',postTimeState)", start);
   assert.ok(start >= 0 && end > start);
-  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'time', 'time_bar.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'time', 'aikapalkki.html'), 'utf8');
   const script = html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'));
   const ctx = vm.createContext({ ECONOMY: context.window.ECONOMY });
   vm.runInContext(`
@@ -104,9 +104,9 @@ test('zero-population cities still receive a fair share of the initial treasury'
 
 test('monthly payouts accumulate direct construction income with modifiers and ownership changes', () => {
   const source = [
-    'modules/core.js',
-    'modules/economy.js',
-    'modules/events.js'
+    'modules/ydin.js',
+    'modules/talous.js',
+    'modules/tapahtumat.js'
   ].map(file => fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8')).join('\n');
   const section = (start, end) => {
     const first = source.indexOf(start), last = source.indexOf(end, first);
@@ -174,7 +174,7 @@ test('monthly payouts accumulate direct construction income with modifiers and o
 });
 
 test('all unit types share the state queue while different states recruit independently', () => {
-  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
   const section=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
   const ctx=vm.createContext({});
   vm.runInContext(`
@@ -258,7 +258,7 @@ test('all unit types share the state queue while different states recruit indepe
 
 test('all aircraft and ships cost exactly two percent of purchase price monthly', () => {
   const ctx=vm.createContext({window:{}});
-  for(const file of ['Air.js','navy.js']){
+  for(const file of ['ilmavoimat.js','laivasto.js']){
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8'),ctx);
   }
   const units=vm.runInContext('[...Object.values(AIR_UNITS),...Object.values(NAVAL_ASSETS)]',ctx);
@@ -266,7 +266,7 @@ test('all aircraft and ships cost exactly two percent of purchase price monthly'
 });
 
 test('recruitment panel shows aircraft and ships only with completed facilities', () => {
-  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','events.js'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
   const start=source.indexOf('function renderManagementRecruitment(){');
   const end=source.indexOf('function renderManagementConstruction(){',start);
   assert.ok(start>=0&&end>start);
@@ -318,7 +318,7 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
 });
 
 test('recruitment button shows the original infantry price only when discounted', () => {
-  const html=fs.readFileSync(path.join(__dirname,'..','src','troops','recruit.html'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'..','src','troops','rekrytointi.html'),'utf8');
   const start=html.indexOf('    function setRecruitmentPrice(');
   const end=html.indexOf('    if (!stateId',start);
   assert.ok(start>=0&&end>start);
@@ -346,8 +346,8 @@ test('recruitment button shows the original infantry price only when discounted'
 });
 
 test('state ports are offered only on the coast and use the normal construction queue', () => {
-  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
-  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
+  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
   const section=(text,start,end)=>text.slice(text.indexOf(start),text.indexOf(end,text.indexOf(start)));
   const ctx=vm.createContext({console:{info:()=>{},error:()=>{}}});
   vm.runInContext(`

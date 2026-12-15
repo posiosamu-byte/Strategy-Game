@@ -2,13 +2,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source=fs.readFileSync(path.join(__dirname,'..','..','src','modules','support.js'),'utf8');
+const source=fs.readFileSync(path.join(__dirname,'..','..','src','modules','tukijarjestelma.js'),'utf8');
 const navalDefinitions=vm.runInNewContext(
-  `${fs.readFileSync(path.join(__dirname,'..','..','src','troops','navy.js'),'utf8')}\nNAVAL_ASSETS`,
+  `${fs.readFileSync(path.join(__dirname,'..','..','src','troops','laivasto.js'),'utf8')}\nNAVAL_ASSETS`,
   {window:{}}
 );
 const airDefinitions=vm.runInNewContext(
-  `${fs.readFileSync(path.join(__dirname,'..','..','src','troops','Air.js'),'utf8')}\nAIR_UNITS`,
+  `${fs.readFileSync(path.join(__dirname,'..','..','src','troops','ilmavoimat.js'),'utf8')}\nAIR_UNITS`,
   {window:{}}
 );
 

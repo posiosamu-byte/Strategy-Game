@@ -3,12 +3,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
-const {createGame,airDefinitions}=require('./helpers/support-game');
+const {createGame,airDefinitions}=require('./helpers/tukipeli');
 
 const run=(ctx,expression)=>vm.runInContext(expression,ctx);
-const troops=fs.readFileSync(path.join(__dirname,'..','src','modules','troops.js'),'utf8');
-const support=fs.readFileSync(path.join(__dirname,'..','src','modules','support.js'),'utf8');
-const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','economy.js'),'utf8');
+const troops=fs.readFileSync(path.join(__dirname,'..','src','modules','joukot.js'),'utf8');
+const support=fs.readFileSync(path.join(__dirname,'..','src','modules','tukijarjestelma.js'),'utf8');
+const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
 function section(source,start,end){
   const first=source.indexOf(start),last=source.indexOf(end,first);
   assert.ok(first>=0&&last>first,`Missing section: ${start}`);
@@ -17,7 +17,7 @@ function section(source,start,end){
 
 function landingGame(){
   const ctx=vm.createContext({window:{},console,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}}});
-  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops','troops.js'),'utf8'),ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops','joukot.js'),'utf8'),ctx);
   vm.runInContext(`
     const me='player',owner={home:'player',enemy:'enemy'};
     const regionIdsByOwner=new Map([['player',new Set(['home'])],['enemy',new Set(['enemy'])]]);

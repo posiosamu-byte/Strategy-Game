@@ -370,6 +370,47 @@ function processSupportAI(){
         &&!startTroopRecruitment(airport.regionId,'Fighter',cost,'aircraft',airport.id))
         throw new Error(`Failed to queue an AI fighter for ${enemyId}.`);
     }
+    const ownedShips=ships.filter(ship=>ship.ownerId===enemyId);
+    const queuedShip=troopRecruitmentQueue.some(project=>
+      project.nationId===enemyId&&project.category==='ship');
+    let port=cities.find(city=>cityBuildings.get(city.id).port>0);
+    if(!port&&!constructionQueue.some(project=>
+      project.buildingId==='port'&&owner[project.regionId]===enemyId)){
+      const coastalCity=cities.find(city=>city.coastal);
+      const definition=CONSTRUCTION_TYPES.port;
+      if(coastalCity&&treasury.total(enemyId)>=definition.cost
+        &&treasury.spend(enemyId,definition.cost)){
+        const key=constructionMarkerKey(coastalCity.regionId,'port',coastalCity.id);
+        if(!constructionPositions.has(key)){
+          constructionPositions.set(key,{x:coastalCity.x,y:coastalCity.y});
+        }
+        constructionQueue.push({id:nextConstructionId++,regionId:coastalCity.regionId,nationId:enemyId,
+          buildingId:'port',cityId:coastalCity.id,cost:definition.cost,
+          remainingDays:definition.days,totalDays:definition.days});
+        syncConstructionMarker(coastalCity.regionId,'port',coastalCity.id);
+      }
+    }
+    if(!port)port=cities.find(city=>cityBuildings.get(city.id).port>0);
+    if(!ownedShips.length&&!queuedShip&&port&&treasury.total(enemyId)>=NAVAL_ASSETS.Frigate.money){
+      const cost=NAVAL_ASSETS.Frigate.money;
+      if(treasury.spend(enemyId,cost)
+        &&!startTroopRecruitment(port.regionId,'Frigate',cost,'ship',port.id))
+        throw new Error(`Failed to queue an AI frigate for ${enemyId}.`);
+    }
+    ownedShips.forEach(ship=>{
+      if(ship.dockedPortId||ship.route.length||ship.attackRegionId
+        ||!NAVAL_ASSETS[ship.type].attack)return;
+      const targets=[...troopsByRegion].filter(([regionId,units])=>
+        owner[regionId]===me&&units.length&&getCoastalBoundaryPoints(regionId).length)
+        .sort(([a],[b])=>{
+          const distance=regionId=>Math.min(...getCoastalBoundaryPoints(regionId)
+            .map(point=>Math.hypot(point.x-ship.x,point.y-ship.y)));
+          return distance(a)-distance(b);
+        });
+      for(const [regionId] of targets){
+        if(orderSupportBombardment(ship,regionId).success)break;
+      }
+    });
     for(const plane of owned){
       if(plane.grounded||plane.attack||plane.target)continue;
       const enemies=aircraft.filter(unit=>unit.ownerId===me&&!unit.grounded)

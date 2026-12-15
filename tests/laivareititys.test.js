@@ -5,7 +5,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const ctx = vm.createContext({ window: {} });
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'troops', 'naval-navigation.js'), 'utf8'), ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'troops', 'merireititys.js'), 'utf8'), ctx);
 const { findWaterRoute } = ctx.window.NAVAL_NAVIGATION;
 
 test('ships route around land and every segment remains over water', () => {

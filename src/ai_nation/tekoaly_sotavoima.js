@@ -1,3 +1,4 @@
+// Tekoälyn sotilaallinen toiminta: rekrytointi, rintamien hallinta ja joukkojen siirrot.
 (function(){
   const aiFrontlines=new Map();
   const processedPeaceMonths=new Map();

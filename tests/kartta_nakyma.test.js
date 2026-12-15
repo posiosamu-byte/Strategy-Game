@@ -5,8 +5,8 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const source = [
-  'modules/rendering.js',
-  'modules/map.js'
+  'modules/piirto.js',
+  'modules/kartta.js'
 ].map(file => fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8')).join('\n');
 function section(start, end) {
   const first = source.indexOf(start);
@@ -53,10 +53,10 @@ test('default view fills wide and tall viewports while keeping every edge reacha
 });
 
 test('coastline outlines are built under the land without changing region paths', () => {
-  const html=fs.readFileSync(path.join(__dirname,'..','src','map','Map.html'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'..','src','map','kartta.html'),'utf8');
   const coastIndex=html.indexOf('<g id="coast">'),landIndex=html.indexOf('<g id="land">');
   assert.ok(coastIndex>=0&&landIndex>coastIndex);
-  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','core.js'),'utf8');
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
   const start=core.indexOf('function buildCoastline(){');
   const end=core.indexOf('\nCITIES.forEach',start);
   assert.ok(start>=0&&end>start);
@@ -76,7 +76,7 @@ test('coastline outlines are built under the land without changing region paths'
 });
 
 test('multipart national boundaries retain their absolute positions and East Tyrol border', () => {
-  const html=fs.readFileSync(path.join(__dirname,'..','src','map','Map.html'),'utf8');
+  const html=fs.readFileSync(path.join(__dirname,'..','src','map','kartta.html'),'utf8');
   const borderLayer=html.slice(html.indexOf('<g id="borders">'),html.indexOf('</g>',html.indexOf('<g id="borders">')));
   const borders=[...borderLayer.matchAll(/<path class="b" data-a="([^"]+)" data-b="([^"]+)" d="([^"]+)"/g)];
   assert.ok(borders.length>0);

@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'game-menu.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'pelivalikko.js'), 'utf8');
 
 function createGameMenu() {
   const ctx = vm.createContext({ URL });
@@ -31,7 +31,7 @@ function createGameMenu() {
     const ids = ['game-menu', 'game-menu-resume', 'game-menu-reset', 'game-menu-main'];
     const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
     const $ = id => elements[id];
-    const window = {location: {href: 'http://localhost/map/Map.html?country=de'}, top: {location: {}}};
+    const window = {location: {href: 'http://localhost/map/kartta.html?country=de'}, top: {location: {}}};
     let isMapPreview = false, pendingConstructionPlacement = null, supportOrdersActive = false;
     const constructionOverlay = new Element(), managementPanel = new Element();
     const troopInterfaceOverlay = new Element();
@@ -77,13 +77,13 @@ test('Escape works from a game iframe but leaves existing panels to their handle
 test('reset and main menu navigate the whole campaign to their respective screens', () => {
   const ctx = createGameMenu();
   vm.runInContext('gameMenuButtons[1].click()', ctx);
-  assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/menu.html');
+  assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/valikko.html');
   vm.runInContext('gameMenuButtons[2].click()', ctx);
-  assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/main-menu.html');
+  assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/paa_valikko.html');
 });
 
 test('opening the menu blocks game time and missile updates without changing the pause state', () => {
-  const events = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'events.js'), 'utf8').replace(/\r\n/g, '\n');
+  const events = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'tapahtumat.js'), 'utf8').replace(/\r\n/g, '\n');
   const start = events.indexOf('setInterval(()=>{\n  const menuOpen=');
   const end = events.indexOf('},100);', start);
   assert.ok(start >= 0 && end > start);
