@@ -15,6 +15,10 @@ Starting a campaign fades the menu to the map, then zooms toward the selected
 nation, including when reduced motion is enabled. Dragging or zooming manually
 stops the automatic camera movement.
 
+For GitHub Pages, set **Settings → Pages → Build and deployment → Source** to
+**GitHub Actions**. The Pages workflow deploys `src` when changes are pushed
+to `main`; the site is available after that workflow succeeds.
+
 The map fills the available viewport; drag it to reach areas outside the
 current view. Use the zoom controls or mouse wheel to zoom, and the home button
 to return to the default view.
@@ -51,10 +55,21 @@ income in a state account.
 
 On the first of each month, every nation receives its city and building income
 and population-based tax revenue, then pays troop upkeep (up to its available
-funds). Basic city and tax income is small; buildings are the main way to grow
-income. Farms produce €20k and factories €35k per month per level before
-development and conscription modifiers. Solar power plants cost €300k per level,
-including upgrades. Buildings can be upgraded to level 10;
+funds). Tax revenue is 11 times its previous value. Corporate tax adds the
+selected percentage of completed state and city building income as revenue,
+after development and before the conscription income penalty. It is calculated
+and rounded per state; city income and population tax are excluded. Each corporate
+tax level above 0% adds 5% to purchase and building-move costs. Taxation at
+15% or below has no manpower penalty; each higher taxation level subtracts
+one percentage point from the conscription rate, to a minimum of 0%. For example,
+1% conscription with 20% taxation provides no manpower. Conscription levels
+are 1%, 2%, 3%, 5%, 10% and 15%, with respective income penalties of 0%,
+0%, 0%, 15%, 36% and 57%. The default corporate tax is 0%.
+Purchases and building moves cost twice their former base prices, before
+corporate tax and any barracks discount; upkeep is unchanged.
+Farms produce €20k and factories €35k per month per level before
+development and conscription modifiers. Solar power plants cost €600k per level
+at 0% corporate tax, including upgrades. Buildings can be upgraded to level 10;
 their construction screen shows their base monthly production, total direct
 income earned and upgrade cost. Total income is recorded at monthly payouts
 after development and conscription modifiers, excluding taxes and troop upkeep;
@@ -66,7 +81,7 @@ cancel placement without paying if needed. Its icon shows its completed level
 and construction progress. Additional levels share that location. Select the
 icon to inspect its effects and income, upgrade it, sell its most recently
 purchased completed level for 40% of its original price, or move the building
-within its state for €500k. Only completed levels can be sold; moving or
+within its state for €1m at 0% corporate tax. Only completed levels can be sold; moving or
 selling requires ownership. Placement and movement are charged only after a
 valid map location is selected.
 Foreign construction markers are visible only while at war with their owner.
@@ -78,7 +93,7 @@ them near the coast. Completed ports and airports unlock ship and aircraft
 recruitment in that state. Ground units, aircraft and ships share one
 30-day-per-unit recruitment queue per state. If an airport or port is lost,
 its completed unit waits until that facility is restored. Aircraft and ships
-cost their listed price and 2% of that price per month in upkeep. Select them
+cost their displayed purchase price and have unchanged monthly upkeep. Select them
 individually in Military or select a group by clicking its map marker. Aircraft
 and ship markers show a health bar; grouped markers show their combined health.
 Aircraft and ships use their own movement and attack orders; merge and frontline
@@ -93,8 +108,8 @@ Ships travel at half their former speed.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
 State income is shared between its cities in proportion to their base and city
-building income; taxes are shared by population. Non-player countries
-use the default tax and conscription laws. HUD values are abbreviated, while
+building income; population taxes are shared by population. Non-player countries
+use the default tax and conscription laws and 0% corporate tax. HUD values are abbreviated, while
 accounting uses whole euros; hover over the treasury or monthly net for the
 exact amount. These values are game-balancing estimates, not real fiscal data.
 

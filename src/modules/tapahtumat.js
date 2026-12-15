@@ -113,6 +113,18 @@ function assignPlayerFrontline(enemyId,entries){
   return true;
 }
 
+// Pitää hallintapaneelin synkassa valinnan kanssa: se näytetään vain omalle valtiolle.
+function refreshManagementPanel(){
+  if(!managementPanel||managementPanel.hidden)return;
+  if(!sel||owner[sel]!==me){
+    closeManagementPanel();
+    return;
+  }
+  if(activeManagementTab==='military')renderManagementMilitary();
+  else if(activeManagementTab==='recruit')renderManagementRecruitment();
+  else if(activeManagementTab==='construction')renderManagementConstruction();
+}
+
 function closeManagementPanel(){
   if(!managementPanel)return;
   managementPanel.hidden=true;
@@ -131,7 +143,7 @@ function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=
   image.onerror=()=>{
     if((fallbackIconPath||iconPath.includes('unit_sprite'))&&!image.dataset.fallback){
       image.dataset.fallback='true';
-      image.src=fallbackIconPath||'/troops/unit_sprite/infantry.png?v=unit-sprites';
+      image.src=fallbackIconPath||'../troops/unit_sprite/infantry.png?v=unit-sprites';
     }
   };
   const text=document.createElement('div');
@@ -151,8 +163,8 @@ function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=
 
 function supportUnitIconPath(definition,icon){
   return definition.sprite
-    ?`/troops/unit_sprite/${encodeURIComponent(definition.sprite)}?v=unit-sprites`
-    :`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`;
+    ?`../troops/unit_sprite/${encodeURIComponent(definition.sprite)}?v=unit-sprites`
+    :`../construction icons/${encodeURIComponent(icon)}?v=unit-sprites`;
 }
 
 function openManagementPanel(tab){
@@ -173,7 +185,7 @@ function renderManagementRecruitment(){
   managementPanelTitle.textContent='Recruit units';
   const queue=getRegionRecruitmentQueue(sel);
   const renderKey=JSON.stringify([
-    sel,treasury.total(me),getAvailableManpower(),getInfantryRecruitmentCost(sel),queue,
+    sel,treasury.total(me),getAvailableManpower(),getInfantryRecruitmentCost(sel),laws.corporateTax,queue,
     hasCityBuilding(sel,'airport'),hasCityBuilding(sel,'port'),regionBuildings.get(sel).port
   ]);
   if(renderKey===managementRecruitmentRenderKey)return;
@@ -202,21 +214,21 @@ function renderManagementRecruitment(){
   const grid=document.createElement('div');
   grid.className='management-panel-grid';
   Object.entries(GROUND_UNITS).forEach(([unitId,definition])=>{
-    const cost=unitId==='infantry'?getInfantryRecruitmentCost(sel,definition.money):definition.money;
+    const cost=unitId==='infantry'?getInfantryRecruitmentCost(sel,definition.money):getPurchaseCost(definition.money);
     const manpowerCost=Math.max(0,Math.floor(definition.manpower||0));
     const card=createManagementCard(
-      `/troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
+      `../troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
       `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`,
       `Attack ${definition.attack} · Defence ${definition.defence} · Health ${definition.maxHealth} · Manpower ${new Intl.NumberFormat().format(manpowerCost)}`,
       'Recruit',
       treasury.total(me)<cost||getAvailableManpower()<manpowerCost,
       {action:'management-recruit-unit',unitId}
     );
-    if(unitId==='infantry'&&cost<definition.money){
+    if(unitId==='infantry'&&cost<getPurchaseCost(definition.money)){
       const heading=card.querySelector('strong');
       heading.textContent=`${definition.name} · `;
       const original=document.createElement('s');
-      original.textContent=`€${window.ECONOMY.formatMoney(definition.money)}`;
+      original.textContent=`€${window.ECONOMY.formatMoney(getPurchaseCost(definition.money))}`;
       original.title='Original price';
       heading.append(original,document.createTextNode(` €${window.ECONOMY.formatMoney(cost)}`));
     }
@@ -241,13 +253,14 @@ function renderManagementRecruitment(){
       const cards=document.createElement('div');
       cards.className='management-panel-grid';
       Object.entries(definitions).forEach(([unitId,definition])=>{
+        const cost=getPurchaseCost(definition.money);
         cards.appendChild(createManagementCard(
           supportUnitIconPath(definition,icon),
-          `${definition.name} · €${window.ECONOMY.formatMoney(definition.money)}`,
+          `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`,
           `Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · 30 days`,
-          'Recruit',treasury.total(me)<definition.money,
+          'Recruit',treasury.total(me)<cost,
           {action:'management-recruit-support',unitId,category},
-          definition.sprite?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:null
+          definition.sprite?`../construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:null
         ));
       });
       section.appendChild(cards);
@@ -286,7 +299,7 @@ function renderManagementConstruction(){
   construction.stateOptions.forEach(option=>{
     const icon=CONSTRUCTION_ICONS[option.id];
     const card=createManagementCard(
-      icon?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
+      icon?`../construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
       `${option.name} · €${window.ECONOMY.formatMoney(option.cost)}`,
       constructionOptionDetails(option),
       option.disabled?'Max level':'Build',
@@ -325,7 +338,7 @@ function renderManagementConstruction(){
       const icon=CONSTRUCTION_ICONS[option.id];
       const coastalDisabled=option.coastalRequired&&!selectedCity.coastal;
       const card=createManagementCard(
-        icon?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
+        icon?`../construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:'',
         `${option.name} · €${window.ECONOMY.formatMoney(option.cost)} · ${selectedCity.name}`,
         constructionOptionDetails(option,coastalDisabled),
         coastalDisabled?'Coastal only':option.disabled?'Max level':'Build',
@@ -405,7 +418,7 @@ function renderManagementMilitary(){
     const definition=GROUND_UNITS[troop.type];
     if(!definition)return;
     const card=createManagementCard(
-      `/troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
+      `../troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
       `${definition.name} ×${getTroopCount(troop)}`,
       `${R[regionId].name} · Health ${Math.ceil(getTroopHealth(troop))}/${Math.ceil(getTroopMaxHealth(troop))} · Attack ${definition.attack} · Defence ${definition.defence}${definition.airRange?` · Air attack ${definition.airAttack} · Anti-air range ${definition.airRange}`:''}`,
       selectedTroopIds.has(troop.id)?'Selected':'Select',
@@ -441,7 +454,7 @@ function renderManagementMilitary(){
           `${R[unit.homeRegionId].name} · Health ${Math.ceil(unit.health)}/${category==='aircraft'?definitions[unit.type].AirMaxHealth:definitions[unit.type].maxHealth} · ${unit.grounded||unit.dockedPortId?'At base':unit.attack||unit.attackRegionId?'Attacking':unit.target||unit.route?.length?'Moving':'Ready'}${category==='ship'&&definitions[unit.type].airRange?` · Anti-air range ${definitions[unit.type].airRange}`:''}`,
           isSelected?'Selected':'Select',false,
           {action:'management-select-support',category,unitId:unit.id},
-          definitions[unit.type].sprite?`/construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:null
+          definitions[unit.type].sprite?`../construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:null
         );
         card.classList.toggle('selected',isSelected);
         card.querySelector('button').setAttribute('aria-pressed',String(isSelected));
@@ -529,7 +542,7 @@ managementPanelContent.addEventListener('click',event=>{
   if(action==='management-recruit-unit'){
     const unit=GROUND_UNITS[button.dataset.unitId];
     if(!unit)return;
-    const cost=button.dataset.unitId==='infantry'?getInfantryRecruitmentCost(sel,unit.money):unit.money;
+    const cost=button.dataset.unitId==='infantry'?getInfantryRecruitmentCost(sel,unit.money):getPurchaseCost(unit.money);
     const manpowerCost=Math.max(0,Math.floor(unit.manpower||0));
     if(treasury.total(me)<cost||getAvailableManpower()<manpowerCost){
       managementPanelStatus.textContent='Not enough money or manpower.';
@@ -721,6 +734,12 @@ window.addEventListener('message',event=>{
       return;
     }
     laws.taxation=value;
+  }else if(event.data.category==='corporateTax'){
+    if(!CORPORATE_TAX_LEVELS.includes(value)){
+      console.error(`Laws screen requested invalid corporate tax level "${event.data.value}".`);
+      return;
+    }
+    laws.corporateTax=value;
   }else{
     console.error(`Laws screen requested unknown category "${event.data.category}".`);
     return;
@@ -728,6 +747,8 @@ window.addEventListener('message',event=>{
   postLawsState();
   postTimeState();
   updateConstructionInterface();
+  postControlState();
+  refreshManagementPanel();
 });
 GameTime.onDay(date=>{
   const hasConstruction=constructionQueue.length>0;
@@ -887,6 +908,13 @@ function postControlState(){
     ownerId:owner[sel],
     ownerName:nationName(owner[sel]),
     recruitmentCost:owner[sel]===me?getInfantryRecruitmentCost(sel):null,
+    recruitmentPrices:owner[sel]===me?{
+      ground:Object.fromEntries(Object.entries(GROUND_UNITS).map(([id,unit])=>
+        [id,id==='infantry'?getInfantryRecruitmentCost(sel,unit.money):getPurchaseCost(unit.money)])),
+      aircraft:Object.fromEntries(Object.entries(AIR_UNITS).map(([id,unit])=>[id,getPurchaseCost(unit.money)])),
+      ship:Object.fromEntries(Object.entries(NAVAL_ASSETS).map(([id,unit])=>[id,getPurchaseCost(unit.money)])),
+      infantryOriginal:getPurchaseCost(GROUND_UNITS.infantry.money)
+    }:null,
     availableManpower:owner[sel]===me?getAvailableManpower():0,
     enemyRegions:owner[sel]!==me?getEnemyRegions(owner[sel]):[],
     enemyTreasury,
@@ -1248,7 +1276,7 @@ window.addEventListener('message',event=>{
       return;
     }
     const recruitmentCost=event.data.unitId==='infantry'
-      ?getInfantryRecruitmentCost(sel,unit.money):unit.money;
+      ?getInfantryRecruitmentCost(sel,unit.money):getPurchaseCost(unit.money);
     if(treasury.total(me)<recruitmentCost){
       controlPanel.contentWindow.postMessage({
         type:'recruitment-result',

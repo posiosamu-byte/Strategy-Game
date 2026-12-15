@@ -35,8 +35,7 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
   updateWarWidget();
   postControlState();
   postTroopInterfaceState();
-  if(activeManagementTab==='military'&&!managementPanel.hidden)renderManagementMilitary();
-  if(activeManagementTab==='recruit'&&!managementPanel.hidden)renderManagementRecruitment();
+  refreshManagementPanel();
   if(updateLabels){
     updateLabelTerritories();
     layoutLabels();
@@ -157,6 +156,7 @@ function resetGame(){
   });
   laws.conscription=3;
   laws.taxation=20;
+  laws.corporateTax=0;
   manpowerSpent=0;
   initializeTroopGarrisons();
   updateControlledPopulations(true);

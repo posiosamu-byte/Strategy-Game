@@ -186,12 +186,12 @@
         const portrait = document.createElement('div');
         portrait.className = 'portrait';
         const image = document.createElement('img');
-        image.src = `/troops/unit_sprite/${definition.sprite || 'infantry.png'}?v=unit-sprites`;
+        image.src = `../troops/unit_sprite/${definition.sprite || 'infantry.png'}?v=unit-sprites`;
         image.alt = '';
         image.onerror = () => {
           if (image.dataset.fallback !== 'infantry') {
             image.dataset.fallback = 'infantry';
-            image.src = '/troops/unit_sprite/infantry.png?v=unit-sprites';
+            image.src = '../troops/unit_sprite/infantry.png?v=unit-sprites';
           }
         };
         portrait.appendChild(image);

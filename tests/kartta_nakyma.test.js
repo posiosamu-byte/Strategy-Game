@@ -300,8 +300,8 @@ test('completed aircraft and ships render at their bases and scale with the map'
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].attributes.role",ctx),'button');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].dataset.kind",ctx),'aircraft');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].selected",ctx),true);
-  assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[2].attributes.href",ctx),'/troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
-  assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[2].attributes.href",ctx),'/troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
+  assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
+  assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[4].attributes.width",ctx),'13.5');
   assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[4].attributes.width",ctx),'4.5');
   vm.runInContext("aircraft[0].target={x:70,y:80}; ships[0].route=[{x:20,y:30},{x:40,y:50}]; renderSupportMarkers()",ctx);
@@ -317,7 +317,7 @@ test('completed aircraft and ships render at their bases and scale with the map'
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[4].attributes.width",ctx),'4.5');
   assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[4].attributes.width",ctx),'0');
   assert.equal(vm.runInContext("layers['aircraft-range'].children.at(-1).attributes.r",ctx),'120');
-  assert.equal(vm.runInContext("layers['missile-layer'].children[0].children[0].attributes.href",ctx),'/troops/unit_sprite/missile.png');
+  assert.equal(vm.runInContext("layers['missile-layer'].children[0].children[0].attributes.href",ctx),'../troops/unit_sprite/missile.png');
   assert.equal(vm.runInContext("layers['missile-layer'].children[0].attributes.transform",ctx),'translate(30 20) rotate(0) scale(1)');
   vm.runInContext("selectedShipIds.add(3); ships[0].x=45; renderSupportMarkers()",ctx);
   assert.equal(vm.runInContext("layers['ship-range'].children[1].attributes.cx",ctx),'45');

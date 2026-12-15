@@ -260,7 +260,7 @@ function renderTroopMarkers(){
     image.setAttribute('width','14');
     image.setAttribute('height','14');
     const sprite=GROUND_UNITS[type].sprite||'infantry.png';
-    image.setAttribute('href',`/troops/unit_sprite/${sprite}?v=unit-sprites`);
+    image.setAttribute('href',`../troops/unit_sprite/${sprite}?v=unit-sprites`);
     image.setAttribute('preserveAspectRatio','xMidYMid meet');
     const healthTrack=document.createElementNS(svgNamespace,'rect');
     healthTrack.classList.add('troop-health-track');
@@ -406,7 +406,7 @@ function renderSupportMarkers(){
         icon.classList.add('support-sprite');
         icon.setAttribute('x','-7');icon.setAttribute('y','-7');
         icon.setAttribute('width','14');icon.setAttribute('height','14');
-        icon.setAttribute('href',`/troops/unit_sprite/${encodeURIComponent(definitions[unit.type].sprite)}?v=unit-sprites`);
+        icon.setAttribute('href',`../troops/unit_sprite/${encodeURIComponent(definitions[unit.type].sprite)}?v=unit-sprites`);
         marker.appendChild(icon);
       }else{
         const icon=document.createElementNS(svgNamespace,'path');
@@ -497,7 +497,7 @@ function renderSupportMarkers(){
     marker.classList.add('support-missile');
     marker.dataset.index=String(index);
     const image=document.createElementNS(svgNamespace,'image');
-    image.setAttribute('href','/troops/unit_sprite/missile.png');
+    image.setAttribute('href','../troops/unit_sprite/missile.png');
     image.setAttribute('x','-16');image.setAttribute('y','-16');
     image.setAttribute('width','32');image.setAttribute('height','32');
     marker.appendChild(image);
@@ -708,13 +708,14 @@ function finishConstructionPlacement(point){
       cancelConstructionPlacement();
       return;
     }
-    if(!treasury.spend(me,CONSTRUCTION_MOVE_COST)){
-      reportConstructionResult(false,'Not enough money to move this building (€500k).');
+    const cost=getPurchaseCost(CONSTRUCTION_MOVE_COST);
+    if(!treasury.spend(me,cost)){
+      reportConstructionResult(false,`Not enough money to move this building (€${window.ECONOMY.formatMoney(cost)}).`);
       return;
     }
     constructionPositions.set(key,position);
     syncConstructionMarker(regionId,buildingId,cityId);
-    reportConstructionResult(true,`${CONSTRUCTION_TYPES[buildingId].name} moved for €500k.`);
+    reportConstructionResult(true,`${CONSTRUCTION_TYPES[buildingId].name} moved for €${window.ECONOMY.formatMoney(cost)}.`);
     postEconomyState();
     postControlState();
   }
@@ -796,7 +797,9 @@ function updateConstructionInterface(){
   sell.textContent=purchases&&purchases.length
     ?`Sell one level · ${money(Math.floor(purchases[purchases.length-1].cost*0.4))}`
     :'Sell one level';
-  $('construction-move').disabled=!controlled||treasury.total(me)<CONSTRUCTION_MOVE_COST;
+  const moveCost=getPurchaseCost(CONSTRUCTION_MOVE_COST);
+  $('construction-move').disabled=!controlled||treasury.total(me)<moveCost;
+  $('construction-move').textContent=`Move · ${money(moveCost)}`;
   $('construction-availability').textContent=!controlled?'You can only upgrade buildings in your territory.'
     :option.disabled?'':treasury.total(me)<option.cost?'Not enough money for the next upgrade.':'';
 }

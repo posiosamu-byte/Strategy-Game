@@ -810,7 +810,7 @@ select {
 #laws-card {
   position: relative;
   width: min(680px, 100%);
-  height: min(620px, 100%);
+  height: min(780px, 100%);
   overflow: hidden;
   border: 1px solid var(--edge);
   border-radius: 12px;

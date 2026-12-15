@@ -137,7 +137,7 @@
     if(owner[regionId]!==nationId||getRegionRecruitmentQueue(regionId).length>0)return false;
     const definition=GROUND_UNITS[unitId];
     if(!definition)return false;
-    const cost=unitId==='infantry'?250000:definition.money;
+    const cost=getPurchaseCost(definition.money,nationId);
     if(!Number.isSafeInteger(treasury.total(nationId))||treasury.total(nationId)<cost)return false;
     if(!treasury.spend(nationId,cost))return false;
     return Boolean(startTroopRecruitment(regionId,unitId,cost));
