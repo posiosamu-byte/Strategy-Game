@@ -228,6 +228,8 @@ test('a retreating defender cannot continue a battle already queued from its old
 
 test('peace transfers relocate defenders outside all claimed states and remove them only on full annexation', () => {
   const ctx=captureGame();
+  const diplomacy=fs.readFileSync(path.join(__dirname,'..','src','modules','diplomatia.js'),'utf8');
+  const transfer=diplomacy.slice(diplomacy.indexOf('function transferWarGoalRegions('),diplomacy.indexOf('function getAIBorderWarGoal('));
   vm.runInContext(`
     const activeWarWidgetNation='enemy',peaceOptions={hidden:false};
     const activeWars=new Map([['enemy',{goal:{annexFully:false,regionIds:new Set(['enemy','claimed'])}}]]);
@@ -236,6 +238,7 @@ test('peace transfers relocate defenders outside all claimed states and remove t
     const calculateSurrenderProgress=()=>100,getWarGoal=()=>null;
     const forceDemands={addEventListener(_,fn){this.click=fn;}};
     window.POPULATION_DATA={updateControlledPopulations:()=>{}};
+    ${transfer}
     ${section("forceDemands.addEventListener('click'", 'function postControlState(')}
     const defender={id:2,count:2,health:150,movement:{fromRegionId:'enemy'}};
     troopsByRegion.get('enemy').push(defender);

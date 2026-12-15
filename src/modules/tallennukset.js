@@ -1,3 +1,11 @@
+function serializeSavedWarGoal(goal){
+  return goal===null?null:{...goal,regionIds:[...goal.regionIds]};
+}
+
+function restoreSavedWarGoal(goal){
+  return goal===null?null:{...goal,regionIds:new Set(goal.regionIds)};
+}
+
 function gameSaveState(){
   const clone=value=>JSON.parse(JSON.stringify(value));
   return {
@@ -44,11 +52,14 @@ function gameSaveState(){
         defender:war.defender,
         attackers:[...war.attackers],
         defenders:[...war.defenders],
-        goal:war.goal===undefined?null:clone(war.goal),
-        days:war.days
+        goal:war.goal==null?null:serializeSavedWarGoal(war.goal),
+        days:war.days,
+        attackerRegions:[...war.attackerRegions],
+        defenderRegions:[...war.defenderRegions]
       })),
-      justifiedWarGoals:[...justifiedWarGoals.entries()].map(([id,goal])=>[id,clone(goal)]),
-      warGoalJustifications:[...warGoalJustifications.entries()].map(([id,goal])=>[id,clone(goal)]),
+      justifiedWarGoals:[...justifiedWarGoals.entries()].map(([id,goal])=>[id,serializeSavedWarGoal(goal)]),
+      warGoalJustifications:[...warGoalJustifications.entries()].map(([id,goal])=>[id,serializeSavedWarGoal(goal)]),
+      aiWarJustifications:[...aiWarJustifications.entries()].map(([id,goal])=>[id,{...goal}]),
       warCasualties:[...warCasualties.entries()],
       formables:{
         sovietUnionFormed,germanReichFormed,czechoslovakiaFormed,
@@ -78,6 +89,9 @@ function validateGameSave(saved){
   const isPairs=entries=>Array.isArray(entries)
     &&entries.every(entry=>Array.isArray(entry)&&entry.length===2);
   const regionSet=new Set(ids),nationSet=new Set(nationIds),ownerIds=new Set(Object.keys(owner));
+  const isRegionList=value=>Array.isArray(value)&&value.every(id=>regionSet.has(id));
+  const isWarGoal=goal=>goal!==null&&typeof goal==='object'
+    &&isRegionList(goal.regionIds)&&typeof goal.annexFully==='boolean';
   if(!data.time||!Number.isSafeInteger(data.time.timestamp)
     ||![1,2,5].includes(data.time.speed)||typeof data.time.paused!=='boolean'
     ||!Number.isFinite(data.time.dayProgress)||data.time.dayProgress<0||data.time.dayProgress>=1
@@ -105,6 +119,7 @@ function validateGameSave(saved){
     ||!Array.isArray(data.constructionPositions)||!Array.isArray(data.constructionPurchases)
     ||!Array.isArray(data.constructionIncome)||!Array.isArray(data.justifiedWarGoals)
     ||!Array.isArray(data.warGoalJustifications)||!Array.isArray(data.supportBuildingDamage)
+    ||(data.aiWarJustifications!==undefined&&!isPairs(data.aiWarJustifications))
     ||!Array.isArray(data.supportMissiles)||!Array.isArray(data.aiEconomy)
     ||!data.aiMilitary||!Array.isArray(data.aiMilitary.frontlines)
     ||!Array.isArray(data.aiMilitary.processedPeaceMonths)
@@ -128,14 +143,25 @@ function validateGameSave(saved){
     ||data.entrenchment.some(([,value])=>!Number.isFinite(value)||value<0||value>1.5)
     ||data.warCasualties.some(([,value])=>!Number.isFinite(value)||value<0)
     ||!Number.isFinite(data.manpowerSpent)||data.manpowerSpent<0
-    ||![1,3,5,10,20,40].includes(data.laws?.conscription)
-    ||![10,15,20,25,30,40].includes(data.laws?.taxation)
+    ||!CONSCRIPTION_LEVELS.has(data.laws?.conscription)
+    ||!TAXATION_REVENUE_PER_100K.has(data.laws?.taxation)
+    ||!CORPORATE_TAX_LEVELS.includes(data.laws?.corporateTax===undefined?0:data.laws.corporateTax)
     ||![data.nextIds.troop,data.nextIds.aircraft,data.nextIds.ship,data.nextIds.construction]
       .every(value=>Number.isSafeInteger(value)&&value>0)
     ||data.wars.some(war=>!nationSet.has(war.attacker)||!nationSet.has(war.defender)
       ||!Array.isArray(war.attackers)||!Array.isArray(war.defenders)
       ||war.attackers.some(id=>!nationSet.has(id))||war.defenders.some(id=>!nationSet.has(id))
+      ||(war.goal!==null&&!isWarGoal(war.goal))
+      ||(war.attackerRegions!==undefined&&!isRegionList(war.attackerRegions))
+      ||(war.defenderRegions!==undefined&&!isRegionList(war.defenderRegions))
       ||!Number.isSafeInteger(war.days)||war.days<0)
+    ||[data.justifiedWarGoals,data.warGoalJustifications].some(entries=>
+      entries.some(([id,goal])=>!nationSet.has(id)||!isWarGoal(goal)))
+    ||(data.aiWarJustifications||[]).some(([id,goal])=>!nationSet.has(id)
+      ||id===saved.playerId||!goal||!nationSet.has(goal.defender)||goal.defender===id
+      ||typeof goal.annexFully!=='boolean'||!Number.isSafeInteger(goal.remainingDays)
+      ||goal.remainingDays<1||goal.remainingDays>90)
+    ||new Set((data.aiWarJustifications||[]).map(([id])=>id)).size!==(data.aiWarJustifications||[]).length
     ||data.alliances.length!==nationIds.length
     ||data.alliances.some(([id,partners])=>!nationSet.has(id)||!Array.isArray(partners)
       ||partners.some(partner=>!nationSet.has(partner)))
@@ -180,6 +206,7 @@ function restoreGameSave(saved){
   (data.loanInterest||[]).forEach(([id,balance])=>loanInterestBalances.set(id,balance));
   laws.conscription=data.laws.conscription;
   laws.taxation=data.laws.taxation;
+  laws.corporateTax=data.laws.corporateTax===undefined?0:data.laws.corporateTax;
   manpowerSpent=data.manpowerSpent;
 
   troopsByRegion.forEach(troops=>troops.length=0);
@@ -222,13 +249,20 @@ function restoreGameSave(saved){
   worldWars.clear();
   activeWars.clear();
   data.wars.forEach(savedWar=>{
+    if(savedWar.attackerRegions===undefined||savedWar.defenderRegions===undefined){
+      console.warn('Saved war predates territory tracking; current territory will be used as its baseline.');
+    }
     const war={
       attacker:savedWar.attacker,
       defender:savedWar.defender,
       attackers:new Set(savedWar.attackers),
       defenders:new Set(savedWar.defenders),
-      goal:savedWar.goal,
-      days:savedWar.days
+      goal:restoreSavedWarGoal(savedWar.goal),
+      days:savedWar.days,
+      attackerRegions:new Set(savedWar.attackerRegions
+        ||savedWar.attackers.flatMap(id=>[...regionIdsByOwner.get(id)])),
+      defenderRegions:new Set(savedWar.defenderRegions
+        ||savedWar.defenders.flatMap(id=>[...regionIdsByOwner.get(id)]))
     };
     worldWars.add(war);
     if(war.attackers.has(me)){
@@ -238,9 +272,11 @@ function restoreGameSave(saved){
     }
   });
   justifiedWarGoals.clear();
-  data.justifiedWarGoals.forEach(([id,goal])=>justifiedWarGoals.set(id,goal));
+  data.justifiedWarGoals.forEach(([id,goal])=>justifiedWarGoals.set(id,restoreSavedWarGoal(goal)));
   warGoalJustifications.clear();
-  data.warGoalJustifications.forEach(([id,goal])=>warGoalJustifications.set(id,goal));
+  data.warGoalJustifications.forEach(([id,goal])=>warGoalJustifications.set(id,restoreSavedWarGoal(goal)));
+  aiWarJustifications.clear();
+  (data.aiWarJustifications||[]).forEach(([id,goal])=>aiWarJustifications.set(id,goal));
   warCasualties.clear();
   data.warCasualties.forEach(([id,value])=>warCasualties.set(id,value));
 

@@ -60,7 +60,7 @@ function handleGameMenuKey(event){
     return;
   }
   if(pendingConstructionPlacement||!constructionOverlay.hidden||!managementPanel.hidden
-    ||!troopInterfaceOverlay.hidden||!lawsOverlay.hidden||!economyOverlay.hidden
+    ||!troopInterfaceOverlay.hidden||!lawsOverlay.hidden||!rankingsOverlay.hidden||!economyOverlay.hidden
     ||supportOrdersActive)return;
   if(!peaceOptions.hidden){
     event.preventDefault();

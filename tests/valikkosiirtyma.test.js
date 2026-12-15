@@ -91,7 +91,7 @@ test('campaign loads after fading to black and zooms only after fading out', () 
   assert.equal(vm.runInContext("transitionScreen.classList.contains('active')", ctx), true);
 
   vm.runInContext("transitionScreen.dispatch('transitionend', {propertyName:'opacity'})", ctx);
-  assert.equal(vm.runInContext('game.src', ctx), 'map/kartta.html?country=fi&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map&hud=manpower&income=balanced&prices=discount');
+  assert.equal(vm.runInContext('game.src', ctx), 'map/kartta.html?country=fi&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map&hud=manpower&income=balanced&prices=discount&rankings=1&ai-war-goals=1');
   assert.equal(vm.runInContext('messages.length', ctx), 0);
 
   vm.runInContext(`

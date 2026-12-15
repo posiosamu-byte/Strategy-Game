@@ -30,6 +30,9 @@ account or sign in to save; the main menu's **Manage saves** lists, loads and
 deletes your campaigns. Accounts can hold up to 20 saves. Passwords are
 server-side scrypt hashes and sessions use HTTP-only, same-site cookies.
 Use HTTPS when exposing the service beyond a trusted local network.
+Older saves with unsupported conscription levels or lost war-goal selections
+cannot be loaded. For older wars without territory history, the current
+territory becomes the baseline for white-peace decisions.
 Captured states immediately take their new owner's map color. Country labels
 follow their remaining territory and disappear once no states remain.
 
@@ -46,8 +49,22 @@ allies would conflict with existing alliances or wars.
 
 AI nations can form alliances and start wars against their neighbours, including
 other AI nations. Each year there is a 25% chance of one AI alliance attempt and
-a 20% chance of one AI war attempt; conflicting attempts may fail. AI-only wars
-end in peace after four years, retaining territories captured during the war.
+a 20% chance of one AI war-justification attempt. An AI can justify against only
+one neighbour at a time; it spends 90 days preparing and chooses either all of
+that neighbour's border states or full annexation. An AI attacker enforces its
+goal once the defender reaches 80% surrender. After one year, a primary AI
+combatant that has not lost more starting states to the enemy than its side has
+captured makes white peace. White peace retains occupied territory. Defending AIs
+do not enforce territorial demands.
+
+## Country rankings
+
+Open Country rankings below the national flag to compare all nations. Sort by
+controlled population, monthly net income, completed building levels, annualized
+gross GDP (12 times current monthly income before upkeep), or ground units,
+including transported troops. Construction and recruitment still in progress
+are excluded. Rankings update while open; income is an estimate based on current
+laws and assets, not a record of past payments.
 
 ## Economy
 

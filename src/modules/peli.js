@@ -36,6 +36,7 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
   postControlState();
   postTroopInterfaceState();
   refreshManagementPanel();
+  if(typeof scheduleRankingsRefresh==='function')scheduleRankingsRefresh();
   if(updateLabels){
     updateLabelTerritories();
     layoutLabels();

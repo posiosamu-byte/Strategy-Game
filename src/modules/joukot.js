@@ -40,27 +40,27 @@ function getNationCities(nationId){
     return cityNationId===nationId;
   });
 }
-function calculateSurrenderProgress(nationId){
+function calculateSurrenderProgress(nationId,captors=new Set([me])){
   const cities=getNationCities(nationId);
   if(!cities.length)return 0;
   let progress=0;
   const capital=cities.find(city=>city.capital);
   if(capital){
     const capitalRegion=cityRegionByName.get(capital.city);
-    if(capitalRegion&&owner[capitalRegion]===me)progress+=50;
+    if(capitalRegion&&captors.has(owner[capitalRegion]))progress+=50;
   }
   const nonCapitalCities=cities.filter(city=>!city.capital);
   if(nonCapitalCities.length){
     const cityShare=50/nonCapitalCities.length;
     nonCapitalCities.forEach(city=>{
       const regionId=cityRegionByName.get(city.city);
-      if(regionId&&owner[regionId]===me)progress+=cityShare;
+      if(regionId&&captors.has(owner[regionId]))progress+=cityShare;
     });
   }else if(!capital&&cities.length){
     const cityShare=100/cities.length;
     cities.forEach(city=>{
       const regionId=cityRegionByName.get(city.city);
-      if(regionId&&owner[regionId]===me)progress+=cityShare;
+      if(regionId&&captors.has(owner[regionId]))progress+=cityShare;
     });
   }
   return Math.min(100,Math.round(progress));

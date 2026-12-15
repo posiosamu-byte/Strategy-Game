@@ -8,6 +8,7 @@ const source = fs.readFileSync(
   path.join(__dirname, '..', 'src', 'modules', 'tallennukset.js'),
   'utf8'
 ).replace(/\r\n/g, '\n');
+const helpers = source.slice(0, source.indexOf('function gameSaveState(){'));
 const gameStateStart = source.indexOf('function gameSaveState(){');
 const gameStateEnd = source.indexOf('\nfunction validateGameSave(', gameStateStart);
 const start = source.indexOf('function validateGameSave(saved){');
@@ -24,6 +25,9 @@ function createValidator() {
     const owner = {region1:'de', de:'de', fr:'fr'};
     const CITIES = [{id:'city1'}];
     const treasury = {accounts:new Map([['account1', {}]])};
+    const CONSCRIPTION_LEVELS=new Map([[1,0],[2,0],[3,0],[5,0],[10,0],[15,0]]);
+    const TAXATION_REVENUE_PER_100K=new Map([[10,0],[15,0],[20,0],[25,0],[30,0],[40,0]]);
+    const CORPORATE_TAX_LEVELS=[0,...TAXATION_REVENUE_PER_100K.keys()];
     ${source.slice(start, end)}
   `, context);
   return saved => {
@@ -116,11 +120,12 @@ test('campaign snapshots preserve unpaid loan interest', () => {
     const entrenchmentByRegion=new Map(),frontlineAssignments=new Map();
     const frontlineEnabledEnemyId=null,autoAdvanceEnabled=false;
     const alliances=new Map(),worldWars=new Set(),justifiedWarGoals=new Map();
-    const warGoalJustifications=new Map(),warCasualties=new Map();
+    const warGoalJustifications=new Map(),aiWarJustifications=new Map(),warCasualties=new Map();
     const sovietUnionFormed=false,germanReichFormed=false,czechoslovakiaFormed=false;
     const yugoslaviaFormed=false,yugoslaviaPlayerId=null,nordicUnionFormed=false,nordicUnionPlayerId=null;
     const supportBuildingDamage=new Map(),supportMissiles=[],vb={x:0,y:0,w:1,h:1};
     const sel=null,selectedCityId=null;
+    ${helpers}
     ${source.slice(gameStateStart,gameStateEnd)}
     const snapshot=gameSaveState();
   `, context);
@@ -128,6 +133,83 @@ test('campaign snapshots preserve unpaid loan interest', () => {
     JSON.parse(vm.runInContext('JSON.stringify(snapshot.data.loanInterest)', context)),
     [['de', 2000], ['fr', 0]]
   );
+});
+
+test('campaign saves round-trip tax, war goals, territory baselines and AI justifications', () => {
+  const context = vm.createContext({console});
+  const restoreEnd = source.indexOf('\nfunction postSaveManagerMessage(', end);
+  assert.ok(restoreEnd > end);
+  vm.runInContext(`
+    let me='de',manpowerSpent=0,frontlineEnabledEnemyId=null,autoAdvanceEnabled=false;
+    let nextTroopId=1,nextAircraftId=1,nextShipId=1,nextConstructionId=1;
+    let sovietUnionFormed=false,germanReichFormed=false,czechoslovakiaFormed=false;
+    let yugoslaviaFormed=false,yugoslaviaPlayerId=null,nordicUnionFormed=false,nordicUnionPlayerId=null;
+    let sel=null,selectedCityId=null,supportOrdersActive=false;
+    const CONSCRIPTION_LEVELS=new Map([[1,0],[2,0],[3,0],[5,0],[10,0],[15,0]]);
+    const TAXATION_REVENUE_PER_100K=new Map([[10,0],[15,0],[20,0],[25,0],[30,0],[40,0]]);
+    const CORPORATE_TAX_LEVELS=[0,...TAXATION_REVENUE_PER_100K.keys()];
+    const nationIds=['de','fr'],ids=['region1'],N={de:{population:1,populationChangePercent:0},fr:{population:1,populationChangePercent:0}};
+    const owner={region1:'fr',de:'de',fr:'fr'};
+    const regionIdsByOwner=new Map([['de',new Set()],['fr',new Set(['region1'])]]);
+    const CITIES=[{id:'city1',population:1}];
+    const treasury={accounts:new Map([['account1',{id:'account1',balance:1}]])};
+    const loanBalances=new Map([['de',0],['fr',0]]),loanInterestBalances=new Map([['de',0],['fr',0]]);
+    const laws={conscription:2,taxation:20,corporateTax:25};
+    const troopsByRegion=new Map([['region1',[]]]),troopMovements=new Map(),aircraft=[],ships=[];
+    const troopRecruitmentQueue=[],constructionQueue=[],regionBuildings=new Map([['region1',{}]]);
+    const cityBuildings=new Map([['city1',{}]]),constructionPositions=new Map(),constructionPurchases=new Map(),constructionIncome=new Map();
+    const entrenchmentByRegion=new Map([['region1',0]]),frontlineAssignments=new Map();
+    const alliances=new Map([['de',new Set()],['fr',new Set()]]),activeWars=new Map();
+    const goal={regionIds:new Set(['region1']),annexFully:false};
+    const worldWars=new Set([{attacker:'de',defender:'fr',attackers:new Set(['de']),defenders:new Set(['fr']),
+      goal,days:23,attackerRegions:new Set(),defenderRegions:new Set(['region1'])}]);
+    const justifiedWarGoals=new Map([['fr',goal]]),warGoalJustifications=new Map([['fr',{...goal,remainingDays:10}]]);
+    const aiWarJustifications=new Map([['fr',{defender:'de',annexFully:true,remainingDays:45}]]);
+    const warCasualties=new Map([['de',0],['fr',0]]);
+    const supportBuildingDamage=new Map(),supportMissiles=[],vb={x:0,y:0,w:1,h:1};
+    const selectedAircraftIds=new Set(),selectedShipIds=new Set(),selectedTroopIds=new Set();
+    const regions=new Set(['region1']),cityById=new Map();
+    const GameTime={state:{timestamp:1,speed:1,paused:false},getDayProgress:()=>0,restore:()=>{}};
+    const window={POPULATION_DATA:{getSaveState:()=>[['de',1]],restoreSaveState:()=>{}},
+      AI_ECONOMY:{getSaveState:()=>[],restoreSaveState:()=>{}},
+      AI_MILITARY:{getSaveState:()=>({frontlines:[],processedPeaceMonths:[]}),restoreSaveState:()=>{}}};
+    function render(){} function apply(){} function updateNationFlag(){} function updateWarWidget(){}
+    ${source.slice(0,restoreEnd)}
+    const saved=JSON.parse(JSON.stringify(gameSaveState()));
+    laws.corporateTax=0; aiWarJustifications.clear(); worldWars.clear();
+    restoreGameSave(saved);
+  `, context);
+  assert.equal(vm.runInContext('laws.corporateTax', context), 25);
+  assert.equal(vm.runInContext("aiWarJustifications.get('fr').remainingDays", context), 45);
+  assert.equal(vm.runInContext("[...worldWars][0].goal.regionIds.has('region1')", context), true);
+  assert.equal(vm.runInContext("[...worldWars][0].defenderRegions.has('region1')", context), true);
+  assert.equal(vm.runInContext("justifiedWarGoals.get('fr').regionIds.has('region1')", context), true);
+  assert.equal(vm.runInContext("warGoalJustifications.get('fr').regionIds.has('region1')", context), true);
+  vm.runInContext(`
+    delete saved.data.wars[0].attackerRegions;
+    delete saved.data.wars[0].defenderRegions;
+    delete saved.data.aiWarJustifications;
+    delete saved.data.laws.corporateTax;
+    restoreGameSave(saved);
+  `, context);
+  assert.equal(vm.runInContext('laws.corporateTax', context), 0);
+  assert.equal(vm.runInContext('aiWarJustifications.size', context), 0);
+  assert.equal(vm.runInContext("[...worldWars][0].defenderRegions.has('region1')", context), true);
+});
+
+test('validates new law levels and rejects malformed saved diplomacy', () => {
+  const saved = validSave();
+  saved.data.laws = {conscription: 2, taxation: 20, corporateTax: 25};
+  saved.data.aiWarJustifications = [['fr', {defender: 'de', annexFully: false, remainingDays: 42}]];
+  assert.doesNotThrow(() => createValidator()(saved));
+  saved.data.justifiedWarGoals = [['fr', {regionIds: {}, annexFully: false}]];
+  assert.throws(() => createValidator()(saved), /invalid values/);
+  saved.data.justifiedWarGoals = [];
+  saved.data.aiWarJustifications[0][1].remainingDays = 0;
+  assert.throws(() => createValidator()(saved), /invalid values/);
+  saved.data.aiWarJustifications = [];
+  saved.data.laws.conscription = 40;
+  assert.throws(() => createValidator()(saved), /invalid values/);
 });
 
 test('accepts negative treasury balances and validates saved loan balances', () => {

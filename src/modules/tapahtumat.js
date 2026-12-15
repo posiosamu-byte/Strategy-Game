@@ -1001,6 +1001,7 @@ GameTime.onDay(processSupportAI);
 GameTime.onDay(processSupportUnits);
 GameTime.onDay(processEntrenchment);
 GameTime.onDay(processWarGoalJustifications);
+GameTime.onDay(processWorldDiplomacy);
 setInterval(()=>{
   const menuOpen=!$('game-menu').hidden;
   if(GameTime.tick(menuOpen))postTimeState();
@@ -1100,16 +1101,11 @@ forceDemands.addEventListener('click',()=>{
   const enemyId=activeWarWidgetNation;
   const war=activeWars.get(enemyId);
   const goal=war?.goal||getWarGoal(enemyId);
-  const claimedRegions=goal
-    ?(goal.annexFully?[...regionIdsByOwner.get(enemyId)]:[...goal.regionIds])
-    :[];
   if(!endWorldWar(war?.war)){
     console.error('Cannot enforce demands: the war is no longer active.');
     return;
   }
-  const transferredRegions=new Set(claimedRegions);
-  claimedRegions.forEach(regionId=>setRegionOwner(regionId,me,transferredRegions));
-  window.POPULATION_DATA.updateControlledPopulations(owner);
+  const claimedRegions=transferWarGoalRegions(me,enemyId,goal);
   peaceOptions.hidden=true;
   render({regionIds:claimedRegions,updateBorders:true,updateLabels:true});
 });
