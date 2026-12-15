@@ -3,14 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Europe | Main Menu</title>
+  <title>Warfront | Main Menu</title>
   <style>
     :root {
       color-scheme: dark;
-      --line: #77868b;
       --text: #f0eee3;
-      --muted: #b7c3c4;
-      --copper: #dbb484;
     }
 
     * { box-sizing: border-box; }
@@ -28,10 +25,8 @@
       content: "";
       position: fixed;
       z-index: 0;
-      inset: -12px;
-      background: url("Menu_kuvat/Flag_Map_of_Europe.jpg") center / cover no-repeat;
-      filter: grayscale(.55) blur(2px);
-      transform: scale(1.02);
+      inset: 0;
+      background: url("Menu_kuvat/mainmenu_backroundmenu.webp") center / cover no-repeat;
       pointer-events: none;
     }
 
@@ -40,10 +35,7 @@
       position: fixed;
       z-index: 1;
       inset: 0;
-      background:
-        linear-gradient(90deg, rgba(8, 20, 25, .9), rgba(11, 24, 28, .67)),
-        repeating-linear-gradient(0deg, transparent 0 59px, rgba(194, 214, 212, .05) 60px),
-        repeating-linear-gradient(90deg, transparent 0 59px, rgba(194, 214, 212, .05) 60px);
+      background: linear-gradient(180deg, rgba(14, 12, 9, .55), rgba(14, 12, 9, .12) 48%, rgba(14, 12, 9, .35));
       pointer-events: none;
     }
 
@@ -53,134 +45,92 @@
       display: grid;
       width: 100%;
       min-height: 100vh;
+      min-height: 100svh;
       place-items: center;
-      padding: 32px 20px;
+      padding: 24px 20px;
     }
-
-    .menu-panel {
-      position: relative;
-      width: min(580px, 100%);
-      padding: clamp(36px, 7vw, 58px);
-      border: 1px solid var(--line);
-      background:
-        repeating-linear-gradient(115deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 5px),
-        linear-gradient(145deg, rgba(45, 65, 69, .97), rgba(17, 29, 33, .98));
-      box-shadow: inset 0 0 0 5px #17272c, inset 0 0 0 6px #93a2a263,
-        0 25px 70px #000b;
-      text-align: center;
-    }
-
-    .menu-panel::before,
-    .menu-panel::after {
-      content: "";
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      pointer-events: none;
-    }
-
-    .menu-panel::before {
-      top: 13px;
-      left: 13px;
-      border-top: 2px solid var(--copper);
-      border-left: 2px solid var(--copper);
-    }
-
-    .menu-panel::after {
-      right: 13px;
-      bottom: 13px;
-      border-right: 2px solid var(--copper);
-      border-bottom: 2px solid var(--copper);
-    }
-
-    .insignia {
-      display: grid;
-      width: 48px;
-      height: 48px;
-      margin: 0 auto 24px;
-      place-items: center;
-      border: 1px solid #c6a579;
-      background: #263b3d;
-      box-shadow: inset 0 0 0 3px #16272b, 0 3px 8px #0008;
-      color: var(--copper);
-      font-size: 20px;
-      transform: rotate(45deg);
-    }
-
-    .insignia span { transform: rotate(-45deg); }
 
     .brand {
-      margin: 0 0 10px;
-      color: #f2ead8;
+      position: absolute;
+      top: clamp(8px, 3vh, 32px);
+      width: min(1500px, 96%);
+      margin: 0;
+    }
+
+    .brand svg {
+      display: block;
+      width: 100%;
+      max-height: 30vh;
+      overflow: visible;
+      stroke-linejoin: round;
+      paint-order: stroke fill;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: clamp(48px, 7vw, 82px);
-      font-weight: 500;
-      line-height: 1;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-      text-shadow: 0 3px 12px #000b;
-    }
-
-    .subtitle {
-      margin: 0 0 25px;
-      color: var(--muted);
-      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-      font-size: 12px;
+      font-size: 172px;
       font-weight: 700;
-      letter-spacing: .25em;
-      text-transform: uppercase;
+      letter-spacing: 8px;
+      filter: drop-shadow(0 3px 1px #20252b) drop-shadow(0 6px 10px #000b);
     }
 
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 0 0 25px;
-      color: var(--copper);
-      font-size: 11px;
+    .brand-depth {
+      fill: #41474e;
+      stroke: #181c20;
+      stroke-width: 8px;
+      transform: translateY(7px);
     }
 
-    .divider::before,
-    .divider::after {
-      content: "";
-      flex: 1;
+    .brand-face {
+      fill: url(#brand-metal);
+      stroke: #e8ebee;
+      stroke-width: 1.5px;
+    }
+
+    .brand-ornament {
+      fill: url(#ornament-metal);
+      stroke: #30363c;
+      stroke-width: 2px;
+      filter: drop-shadow(0 2px 2px #000b);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
       height: 1px;
-      background: linear-gradient(90deg, transparent, #bba178);
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
-    .divider::after { transform: rotate(180deg); }
-
-    .description {
-      margin: 0 auto 28px;
-      max-width: 340px;
-      color: var(--muted);
-      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .country-button {
+    .country-button,
+    .manage-button {
       display: flex;
       width: 100%;
-      min-height: 58px;
+      min-height: 68px;
       align-items: center;
       justify-content: center;
-      border: 1px solid #e0c49c;
-      background: linear-gradient(#e4d0ad, #bc9a6d 48%, #9f7d54 51%, #c3a378);
-      box-shadow: inset 0 0 0 2px #6c523b80, 0 4px 12px #0009;
-      color: #182024;
+      padding: 14px 20px;
+      border: 1px solid #e8edf0;
+      background: linear-gradient(180deg, #f8fafb 0%, #c2c8ce 16%, #929ba3 45%, #dce1e4 51%, #afb6bc 78%, #737d86 100%);
+      box-shadow: inset 0 1px 0 #fff, inset 0 0 0 3px #555e66, inset 0 0 0 4px #e0e5e8,
+        0 3px 0 #2a3035, 0 7px 16px #000b;
+      color: #20252a;
       cursor: pointer;
-      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-      font-size: 13px;
-      font-weight: 800;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 15px;
+      font-weight: 700;
       letter-spacing: .1em;
       text-decoration: none;
       text-transform: uppercase;
+      text-shadow: 0 1px #fff9;
       transition: transform .15s ease, filter .15s ease;
     }
 
     .country-button:hover,
-    .country-button:focus-visible {
+    .country-button:focus-visible,
+    .manage-button:hover,
+    .manage-button:focus-visible {
       transform: translateY(-2px);
       filter: brightness(1.12);
       outline: 2px solid #ffffff;
@@ -189,33 +139,39 @@
 
     .menu-actions {
       display: grid;
-      gap: 10px;
+      gap: 14px;
+      width: min(440px, 100%);
+      text-align: center;
+      transform: translateY(clamp(20px, 6vh, 70px));
     }
 
     .manage-button {
-      display: block;
-      padding: 12px;
-      border: 1px solid #77868b;
-      background: #17272c;
-      color: var(--text);
-      cursor: pointer;
-      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: .08em;
-      text-decoration: none;
-      text-transform: uppercase;
+      background: linear-gradient(180deg, #edf0f2 0%, #b3bac0 16%, #838c95 45%, #ccd2d6 51%, #9da6ad 78%, #68727b 100%);
     }
 
-    .manage-button:hover,
-    .manage-button:focus-visible {
-      outline: 2px solid #fff;
-      outline-offset: 3px;
-      filter: brightness(1.2);
+    @supports (background-clip: text) or (-webkit-background-clip: text) {
+      .menu-actions span {
+        color: transparent;
+        background: linear-gradient(180deg, #171c20 0%, #4f5961 45%, #171c20 58%, #343c43 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        text-shadow: none;
+      }
+    }
+
+    @media (max-height: 450px) {
+      .menu {
+        grid-template-rows: auto 1fr;
+        gap: 16px;
+      }
+
+      .brand { position: static; }
+      .brand svg { max-height: 28vh; }
+      .menu-actions { transform: none; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .country-button { transition: none; }
+      .country-button, .manage-button { transition: none; }
     }
 
   </style>
@@ -224,17 +180,40 @@
 </head>
 <body>
   <main class="menu">
-    <section class="menu-panel" aria-label="Main menu">
-      <div class="insignia" aria-hidden="true"><span>✦</span></div>
-      <h1 class="brand">Europe</h1>
-      <p class="subtitle">Strategy command</p>
-      <div class="divider" aria-hidden="true">◆</div>
-      <p class="description">Choose a nation and lead it through a changing world.</p>
-      <div class="menu-actions">
-        <a class="country-button" href="valikko.html">Go to country choosing</a>
-        <a class="manage-button" href="tallennukset.html">Manage saves</a>
-      </div>
-    </section>
+    <h1 class="brand">
+      <span class="sr-only">Warfront</span>
+      <svg viewBox="0 0 1200 300" aria-hidden="true">
+        <defs>
+          <path id="brand-curve" d="M 30 245 Q 600 125 1170 245"></path>
+          <linearGradient id="brand-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0" stop-color="#ffffff"></stop>
+            <stop offset=".18" stop-color="#d8dde1"></stop>
+            <stop offset=".43" stop-color="#78838c"></stop>
+            <stop offset=".49" stop-color="#f0f3f5"></stop>
+            <stop offset=".58" stop-color="#b9c1c7"></stop>
+            <stop offset=".82" stop-color="#7e8992"></stop>
+            <stop offset="1" stop-color="#dce2e6"></stop>
+          </linearGradient>
+          <linearGradient id="ornament-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0" stop-color="#ffffff"></stop>
+            <stop offset=".45" stop-color="#939da5"></stop>
+            <stop offset=".55" stop-color="#e4e9ec"></stop>
+            <stop offset="1" stop-color="#6e7881"></stop>
+          </linearGradient>
+        </defs>
+        <text class="brand-depth" text-anchor="middle"><textPath href="#brand-curve" startOffset="50%" textLength="1080" lengthAdjust="spacingAndGlyphs">WARFRONT</textPath></text>
+        <text class="brand-face" text-anchor="middle"><textPath href="#brand-curve" startOffset="50%" textLength="1080" lengthAdjust="spacingAndGlyphs">WARFRONT</textPath></text>
+        <g class="brand-ornament">
+          <path d="M 370 279 H 550 L 540 283 H 380 Z M 650 279 H 830 L 820 283 H 660 Z"></path>
+          <path d="M 600 271 l 10 10 -10 10 -10 -10 Z"></path>
+          <path d="M 570 278 l 4 3 -4 3 -4 -3 Z M 630 278 l 4 3 -4 3 -4 -3 Z"></path>
+        </g>
+      </svg>
+    </h1>
+    <nav class="menu-actions" aria-label="Main menu">
+      <a class="country-button" href="valikko.html"><span>Go to country choosing</span></a>
+      <a class="manage-button" href="tallennukset.html"><span>Manage saves</span></a>
+    </nav>
   </main>
 
 </body>

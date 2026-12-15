@@ -1,4 +1,4 @@
-# Strategy-Game
+# Warfront
 
 ## Run locally
 
@@ -9,8 +9,8 @@ docker compose up
 ```
 
 Then open [http://localhost:8082](http://localhost:8082). The root page opens the
-nation-selection menu; choose a nation and select **Start campaign** to load the
-map.
+main menu; select **Go to country choosing**, choose a nation and select
+**Start campaign** to load the map.
 Starting a campaign fades the menu to the map, then zooms toward the selected
 nation, including when reduced motion is enabled. Dragging or zooming manually
 stops the automatic camera movement.
