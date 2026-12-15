@@ -41,8 +41,22 @@ allies would conflict with existing alliances or wars.
 
 AI nations can form alliances and start wars against their neighbours, including
 other AI nations. Each year there is a 25% chance of one AI alliance attempt and
-a 20% chance of one AI war attempt; conflicting attempts may fail. AI-only wars
-end in peace after four years, retaining territories captured during the war.
+a 20% chance of one AI war-justification attempt. An AI can justify against only
+one neighbour at a time; it spends 90 days preparing and chooses either all of
+that neighbour's border states or full annexation. An AI attacker enforces its
+goal once the defender reaches 80% surrender. After one year, a primary AI
+combatant that has not lost more starting states to the enemy than its side has
+captured makes white peace. White peace retains occupied territory. Defending AIs
+do not enforce territorial demands.
+
+## Country rankings
+
+Open Country rankings below the national flag to compare all nations. Sort by
+controlled population, monthly net income, completed building levels, annualized
+gross GDP (12 times current monthly income before upkeep), or ground units,
+including transported troops. Construction and recruitment still in progress
+are excluded. Rankings update while open; income is an estimate based on current
+laws and assets, not a record of past payments.
 
 ## Economy
 

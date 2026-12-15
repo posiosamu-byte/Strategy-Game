@@ -594,13 +594,32 @@ select {
   pointer-events: none;
 }
 
-#nation-gui {
-  position: static;
+#nation-hud {
   flex: 0 0 150px;
   width: 150px;
+  pointer-events: auto;
+}
+
+#nation-gui {
+  position: static;
+  width: 150px;
   height: 118px;
+  display: block;
   border: 0;
   background: transparent;
+  pointer-events: auto;
+}
+
+#rankings-open {
+  width: 100%;
+  margin-top: 5px;
+  padding: 6px;
+  border: 1px solid #a69263;
+  border-radius: 4px;
+  background: #172019;
+  color: #e8d8ae;
+  font: 700 12px Georgia, "Times New Roman", serif;
+  cursor: pointer;
   pointer-events: auto;
 }
 
@@ -796,6 +815,45 @@ select {
 #laws-overlay[hidden] {
   display: none;
 }
+
+#rankings-overlay[hidden] { display: none; }
+#rankings-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  padding: 20px calc(20px + var(--control-panel-width)) 20px 20px;
+  background: rgba(5, 8, 12, .76);
+}
+#rankings-card {
+  width: min(1050px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+}
+#rankings-card h2 { margin: 0 80px 8px 0; }
+#rankings-card p { color: var(--mute); line-height: 1.4; }
+#rankings-close { float: right; }
+#rankings-categories { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+#rankings-card button {
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  background: #26313b;
+  color: #fff2d2;
+  cursor: pointer;
+}
+#rankings-categories button[aria-pressed="true"] { background: #796138; color: white; }
+#rankings-table-wrap { overflow-x: auto; }
+#rankings-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#rankings-card th, #rankings-card td { padding: 8px; border-bottom: 1px solid var(--edge); text-align: right; white-space: nowrap; }
+#rankings-card th:nth-child(2), #rankings-card td:nth-child(2) { text-align: left; }
+#rankings-card tr.player-ranking { background: rgba(166, 146, 99, .2); }
 
 #laws-overlay {
   position: fixed;
@@ -1118,4 +1176,5 @@ select {
     padding-bottom: calc(18px + 42vh);
   }
   #laws-overlay { padding-bottom: calc(20px + 42vh); }
+  #rankings-overlay { padding-bottom: calc(20px + 42vh); }
 }

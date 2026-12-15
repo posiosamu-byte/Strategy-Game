@@ -709,7 +709,7 @@
           () => failCampaign('The map could not be loaded. Please try again.'),
           15000
         );
-        game.src = `map/kartta.html?country=${encodeURIComponent(selectedCountry)}&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map&hud=manpower&income=balanced&prices=discount`;
+        game.src = `map/kartta.html?country=${encodeURIComponent(selectedCountry)}&v=military-ui&panel=decisions&cursor=crosshair&troops=expanded&popups=map&hud=manpower&income=balanced&prices=discount&rankings=1&ai-war-goals=1`;
       }
       transitionScreen.addEventListener('transitionend', onFadeIn);
       transitionScreen.classList.add('active');

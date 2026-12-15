@@ -35,7 +35,7 @@ function createGameMenu() {
     let isMapPreview = false, pendingConstructionPlacement = null, supportOrdersActive = false;
     const constructionOverlay = new Element(), managementPanel = new Element();
     const troopInterfaceOverlay = new Element();
-    const lawsOverlay = new Element(), peaceOptions = new Element();
+    const lawsOverlay = new Element(), rankingsOverlay = new Element(), peaceOptions = new Element();
     document.activeElement = new Element();
     const originalFocus = document.activeElement;
     ${source}
@@ -71,6 +71,12 @@ test('Escape works from a game iframe but leaves existing panels to their handle
   vm.runInContext("key(child, 'Escape'); peaceOptions.hidden=false; key(document, 'Escape')", ctx);
   assert.equal(vm.runInContext('peaceOptions.hidden && gameMenu.hidden', ctx), true);
   vm.runInContext("isMapPreview=true; key(document, 'Escape')", ctx);
+  assert.equal(vm.runInContext('gameMenu.hidden', ctx), true);
+});
+
+test('Escape leaves the country rankings to their close handler', () => {
+  const ctx = createGameMenu();
+  vm.runInContext("rankingsOverlay.hidden=false; key(document, 'Escape')", ctx);
   assert.equal(vm.runInContext('gameMenu.hidden', ctx), true);
 });
 

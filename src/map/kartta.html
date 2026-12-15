@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="../tyylit.css?v=mgmt-fix1">
+<link rel="stylesheet" href="../tyylit.css?v=rankings1">
 <link rel="stylesheet" href="../kayttoliittyma_teema.css?v=escape-menu">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
@@ -29,6 +29,7 @@
 
   html.map-preview-mode #stage { height: 100%; }
   html.map-preview-mode #control-panel,
+  html.map-preview-mode #nation-hud,
   html.map-preview-mode #nation-gui,
   html.map-preview-mode #zoom,
   html.map-preview-mode #cities,
@@ -5058,7 +5059,10 @@
   <button id="construction-placement-cancel" type="button">Cancel</button>
 </div>
 <div id="top-hud">
-  <iframe id="nation-gui" src="../nation_control/valtio_nakyma.html?v=manpower-hud" title="Controlled nation flag"></iframe>
+  <div id="nation-hud">
+    <iframe id="nation-gui" src="../nation_control/valtio_nakyma.html?v=manpower-hud" title="Controlled nation flag"></iframe>
+    <button id="rankings-open" type="button" aria-haspopup="dialog">Country rankings</button>
+  </div>
   <iframe id="time-gui" src="../time/aikapalkki.html?v=manpower-hud" title="Game date, money, population and speed"></iframe>
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
@@ -5166,6 +5170,26 @@
     <iframe id="laws-frame" src="../nation_control/lait.html?v=mgmt-fix1" title="National laws"></iframe>
   </section>
 </div>
+<div id="rankings-overlay" hidden>
+  <section id="rankings-card" role="dialog" aria-modal="true" aria-labelledby="rankings-title">
+    <button id="rankings-close" type="button">Close</button>
+    <h2 id="rankings-title">Country rankings</h2>
+    <p>Income is monthly after upkeep. GDP is annualized gross income before upkeep. Buildings count completed levels; troops count ground units, including transported units.</p>
+    <div id="rankings-categories" aria-label="Rank countries by">
+      <button type="button" data-ranking="population" aria-pressed="true">Population</button>
+      <button type="button" data-ranking="income" aria-pressed="false">Income</button>
+      <button type="button" data-ranking="buildings" aria-pressed="false">Buildings</button>
+      <button type="button" data-ranking="gdp" aria-pressed="false">GDP</button>
+      <button type="button" data-ranking="troops" aria-pressed="false">Troops</button>
+    </div>
+    <div id="rankings-table-wrap">
+      <table>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Country</th><th scope="col">Population</th><th scope="col">Income / month</th><th scope="col">Buildings</th><th scope="col">GDP / year</th><th scope="col">Troops</th></tr></thead>
+        <tbody id="rankings-body"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
 <div id="game-menu" hidden>
   <section id="game-menu-card" role="dialog" aria-modal="true" aria-labelledby="game-menu-title" aria-describedby="game-menu-description">
     <p class="game-menu-kicker">Nation command</p>
@@ -5190,15 +5214,16 @@
 <script src="../troops/ilmavoimat.js?v=transport-ships" defer></script>
 <script src="../troops/merireititys.js?v=naval-range" defer></script>
 <script src="../modules/ydin.js?v=coastline" defer></script>
-<script src="../modules/joukot.js?v=slower-movement" defer></script>
-<script src="../modules/diplomatia.js?v=alliances" defer></script>
+<script src="../modules/joukot.js?v=ai-war-goals" defer></script>
+<script src="../modules/diplomatia.js?v=ai-war-goals" defer></script>
 <script src="../modules/talous.js?v=slower-movement" defer></script>
 <script src="../modules/tukijarjestelma.js?v=support-combat" defer></script>
-<script src="../modules/tapahtumat.js?v=mgmt-fix1" defer></script>
+<script src="../modules/tapahtumat.js?v=ai-war-goals" defer></script>
 <script src="../modules/piirto.js?v=marker-sizing" defer></script>
-<script src="../modules/peli.js?v=mgmt-fix1" defer></script>
+<script src="../modules/peli.js?v=rankings1" defer></script>
+<script src="../modules/tilastot.js?v=rankings1" defer></script>
 <script src="../modules/kartta.js?v=pointer-recovery" defer></script>
-<script src="../modules/pelivalikko.js?v=1" defer></script>
+<script src="../modules/pelivalikko.js?v=rankings1" defer></script>
 <script src="../ai_nation/tekoaly_talous.js?v=ai-economy" defer></script>
 <script src="../ai_nation/tekoaly_sotavoima.js?v=transport-ships" defer></script>
 <script>

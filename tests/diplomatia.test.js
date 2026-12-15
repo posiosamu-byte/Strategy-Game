@@ -18,11 +18,15 @@ function createDiplomacy(){
       ['b',new Set(['p','a','c'])],['c',new Set(['a','b'])]
     ]);
     const activeWars=new Map(),justifiedWarGoals=new Map(),warGoalJustifications=new Map();
-    const calls=[],window={AI_MILITARY:{aiFrontlines:new Map(),
+    const calls=[],window={POPULATION_DATA:{updateControlledPopulations:()=>calls.push(['population'])},AI_MILITARY:{aiFrontlines:new Map(),
       onAttack:(nation,enemy)=>{calls.push(['attack',nation,enemy]);window.AI_MILITARY.aiFrontlines.set(nation,enemy);},
       endWar:(nation,enemy)=>{calls.push(['end',nation,enemy]);window.AI_MILITARY.aiFrontlines.delete(nation);window.AI_MILITARY.aiFrontlines.delete(enemy);}
     }};
-    const GameTime={onDay:fn=>{GameTime.update=fn;}};
+    const GameTime={listeners:[],onDay:fn=>GameTime.listeners.push(fn)};
+    const peaceOptions={hidden:true};
+    let surrenderProgress=0;
+    const calculateSurrenderProgress=(id,captors)=>surrenderProgress;
+    const setRegionOwner=(id,next)=>{regionIdsByOwner.get(owner[id]).delete(id);owner[id]=next;regionIdsByOwner.get(next).add(id);};
     const nationName=id=>id,showBattleMessage=()=>{},render=()=>{};
     ${source}
   `,ctx);
@@ -86,19 +90,130 @@ test('wars cannot be started against allies or pull an attacker’s ally into th
   assert.equal(vm.runInContext('worldWars.size',ctx),0);
 });
 
-test('AI declares wars on other AI nations and settles AI-only wars after four years',()=>{
+test('AI justifies one neighbour for 90 days before declaring with a border-state goal',()=>{
   const ctx=createDiplomacy();
   vm.runInContext(`
     offerAlliance('player','a');
-    const values=[0.9,0,0];
+    const values=[0.9,0,0,0.9];
     Math.random=()=>values.shift();
     processWorldDiplomacy(new Date('2024-01-01T00:00:00Z'));
-    const war=[...worldWars][0];
   `,ctx);
+  assert.equal(vm.runInContext('worldWars.size',ctx),0);
+  assert.equal(vm.runInContext("aiWarJustifications.get('a').defender",ctx),'b');
+  assert.equal(vm.runInContext("startAIWarJustification('a','c',true)",ctx),false);
+  vm.runInContext("for(let i=0;i<89;i++)processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'))",ctx);
+  assert.equal(vm.runInContext('worldWars.size',ctx),0);
+  vm.runInContext("processWorldDiplomacy(new Date('2024-02-02T00:00:00Z')); const war=[...worldWars][0]",ctx);
   assert.equal(vm.runInContext('worldWars.size',ctx),1);
   assert.equal(vm.runInContext('war.attacker',ctx),'a');
   assert.equal(vm.runInContext('war.defender',ctx),'b');
+  assert.equal(vm.runInContext('war.goal.annexFully',ctx),false);
+  assert.deepEqual(Array.from(vm.runInContext('war.goal.regionIds',ctx)),['b']);
   assert.equal(vm.runInContext('activeWars.size',ctx),0);
-  vm.runInContext("war.days=1459; processWorldDiplomacy(new Date('2024-01-02T00:00:00Z'))",ctx);
+});
+
+test('AI justification is cancelled if war or loss of the border invalidates its target',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext("startAIWarJustification('a','b',true)",ctx);
+  assert.equal(vm.runInContext("offerAlliance('a','b').success",ctx),false);
+  vm.runInContext("neighborsByRegion.get('a').delete('b'); processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'))",ctx);
+  assert.equal(vm.runInContext('aiWarJustifications.size',ctx),0);
+  vm.runInContext("neighborsByRegion.get('a').add('b'); startAIWarJustification('a','b',true); startWorldWar('player','a'); processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'))",ctx);
+  assert.equal(vm.runInContext('aiWarJustifications.size',ctx),0);
+  vm.runInContext("startAIWarJustification('b','c',true); resetDiplomacy()",ctx);
+  assert.equal(vm.runInContext('aiWarJustifications.size',ctx),0);
+});
+
+test('AI annexation goal is chosen at justification and claims every neighbouring state',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext(`
+    owner.b2='b';owner.b3='b';regionIdsByOwner.get('b').add('b2');regionIdsByOwner.get('b').add('b3');
+    neighborsByRegion.get('a').add('b2');
+    startAIWarJustification('a','b',true);
+    for(let i=0;i<90;i++)processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'));
+    const war=[...worldWars][0];
+  `,ctx);
+  assert.equal(vm.runInContext('war.goal.annexFully',ctx),true);
+  assert.deepEqual(Array.from(vm.runInContext('war.goal.regionIds',ctx)),['b','b2']);
+});
+
+test('AI enforces border or annexation demands at surrender threshold without taking third-party land',()=>{
+  for(const annex of [false,true]){
+    const ctx=createDiplomacy();
+    vm.runInContext(`
+      owner.extra='b'; owner.third='c';
+      regionIdsByOwner.get('b').add('extra');regionIdsByOwner.get('c').add('third');
+      const goal={annexFully:${annex},regionIds:new Set(['b','third'])};
+      const war=startWorldWar('a','b',goal).war;
+      surrenderProgress=79;
+      processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'));
+    `,ctx);
+    assert.equal(vm.runInContext('worldWars.has(war)',ctx),true);
+    vm.runInContext("surrenderProgress=80; processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'))",ctx);
+    assert.equal(vm.runInContext('worldWars.size',ctx),0);
+    assert.equal(vm.runInContext('owner.b',ctx),'a');
+    assert.equal(vm.runInContext('owner.extra',ctx),annex?'a':'b');
+    assert.equal(vm.runInContext('owner.third',ctx),'c');
+    assert.equal(vm.runInContext("calls.some(call=>call[0]==='population')",ctx),true);
+  }
+});
+
+test('after a year AI white-peaces only when its side is not losing territory',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext(`
+    owner.a2='a';regionIdsByOwner.get('a').add('a2');
+    owner.p2='player';regionIdsByOwner.get('player').add('p2');
+    const war=startWorldWar('a','player',{annexFully:true,regionIds:new Set(['p'])}).war;
+    setRegionOwner('a2','player');
+    war.days=364;
+    processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'));
+  `,ctx);
+  assert.equal(vm.runInContext('worldWars.has(war)',ctx),true);
+  vm.runInContext("setRegionOwner('p','a'); processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'))",ctx);
   assert.equal(vm.runInContext('worldWars.size',ctx),0);
+  assert.equal(vm.runInContext('owner.a2',ctx),'player');
+  assert.equal(vm.runInContext('owner.p',ctx),'a');
+});
+
+test('defending AI makes white peace at one year when it is not losing, without enforcing demands',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext(`
+    const war=startWorldWar('player','a',{annexFully:true,regionIds:new Set(['a'])}).war;
+    war.days=363;
+    processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'));
+  `,ctx);
+  assert.equal(vm.runInContext('worldWars.has(war)',ctx),true);
+  vm.runInContext("processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'))",ctx);
+  assert.equal(vm.runInContext('worldWars.size',ctx),0);
+  assert.equal(vm.runInContext('owner.a',ctx),'a');
+});
+
+test('AI checks surrender after that day’s combat',()=>{
+  const ctx=createDiplomacy();
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
+  const registrations=events.slice(events.indexOf('GameTime.onDay(processTroopMovements);'),events.indexOf('setInterval(()=>{'));
+  vm.runInContext(`
+    const processTroopMovements=()=>{surrenderProgress=80};
+    const processSupportAI=()=>{},processSupportUnits=()=>{},processEntrenchment=()=>{},processWarGoalJustifications=()=>{};
+    ${registrations}
+    const war=startWorldWar('a','b',{annexFully:true,regionIds:new Set(['b'])}).war;
+    GameTime.listeners.forEach(fn=>fn(new Date('2024-02-02T00:00:00Z')));
+  `,ctx);
+  assert.equal(vm.runInContext('worldWars.has(war)',ctx),false);
+  assert.equal(vm.runInContext('owner.b',ctx),'a');
+});
+
+test('surrender progress counts only the specified captors and keeps the player default',()=>{
+  const troops=fs.readFileSync(path.join(__dirname,'..','src','modules','joukot.js'),'utf8');
+  const progress=troops.slice(troops.indexOf('function calculateSurrenderProgress('),troops.indexOf('function calculateNationLossProgress('));
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const me='player',owner={capital:'a',first:'ally',second:'player'};
+    const cities=[{city:'Capital',capital:true},{city:'First'},{city:'Second'}];
+    const getNationCities=()=>cities;
+    const cityRegionByName=new Map([['Capital','capital'],['First','first'],['Second','second']]);
+    ${progress}
+  `,ctx);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('b',new Set(['a','ally']))",ctx),75);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('b')",ctx),25);
 });

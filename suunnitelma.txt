@@ -15,4 +15,6 @@ STRATEGY GAME SUUNNITELMA
 13. AI diplomatia
 14. Optimisaatio
 15. Loppu parannukset ja lisäykset
-16. Esitys
+16. Extra jutut kun on aikaa
+17. Esitys
+

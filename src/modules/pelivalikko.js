@@ -51,7 +51,7 @@ function handleGameMenuKey(event){
     return;
   }
   if(pendingConstructionPlacement||!constructionOverlay.hidden||!managementPanel.hidden
-    ||!troopInterfaceOverlay.hidden||!lawsOverlay.hidden
+    ||!troopInterfaceOverlay.hidden||!lawsOverlay.hidden||!rankingsOverlay.hidden
     ||supportOrdersActive)return;
   if(!peaceOptions.hidden){
     event.preventDefault();
