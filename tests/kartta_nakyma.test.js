@@ -253,6 +253,13 @@ test('frontline troop markers show manpower on both sides and move toward their 
   `,ctx);
   assert.equal(vm.runInContext("troopLayer.children.filter(marker=>marker.dataset.renderRegion==='ally').length",ctx),2);
   assert.match(vm.runInContext("troopLayer.children[1].attributes['aria-label']",ctx),/marching from Ally to Enemy/);
+  vm.runInContext("troopsByRegion.get('ally')[1].movement.battling=true; renderTroopMarkers()",ctx);
+  assert.equal(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='3').classes.has('battling')",ctx),true);
+  assert.match(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='3').attributes['aria-label']",ctx),/in battle/);
+  assert.equal(vm.runInContext(
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.some(child=>child.classes.has('troop-battle-indicator'))",
+    ctx
+  ),true);
 });
 
 test('completed aircraft and ships render at their bases and scale with the map', () => {

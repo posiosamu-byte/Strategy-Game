@@ -19,6 +19,7 @@ function section(start, end) {
 function createBattleContext() {
   const ctx = vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
+    ${section('const COMBAT_DAMAGE_RATE=', 'const edges=')}
     const GROUND_UNITS={
       infantry:{attack:100,defence:150,maxHealth:1200,manpower:10000}
     };
@@ -36,15 +37,13 @@ function createGroundBalanceContext() {
   const definitions = fs.readFileSync(path.join(__dirname, '..', 'src', 'troops', 'joukot.js'), 'utf8');
   vm.runInContext(`
     ${definitions}
+    ${section('const COMBAT_DAMAGE_RATE=', 'const edges=')}
     let nextTroopId=1;
     const troopMovements=new Map(),warCasualties=new Map();
     ${section('function createTroop(', 'function getGarrisonSize(')}
     ${section('function getTroopSpeed(', 'let combatToastTimer')}
     function attackWith(type) {
       return resolveTroopBattleRound([createTroop(type)], [createTroop('infantry')]).attackDamage;
-    }
-    function incomingDamage(type) {
-      return resolveTroopBattleRound([createTroop('infantry')], [createTroop(type)]).attackDamage;
     }
     function damageFractionAgainst(type) {
       const defender=createTroop(type);
@@ -59,7 +58,7 @@ test('artillery hits harder than tanks but takes a larger share of damage', () =
   const ctx = createGroundBalanceContext();
   assert.ok(vm.runInContext("attackWith('artillery') > attackWith('tank')", ctx));
   assert.ok(vm.runInContext("damageFractionAgainst('artillery') > damageFractionAgainst('tank')", ctx));
-  assert.ok(vm.runInContext("incomingDamage('artillery') > incomingDamage('infantry')", ctx));
+  assert.ok(vm.runInContext("damageFractionAgainst('artillery') > damageFractionAgainst('infantry')", ctx));
 });
 
 test('self-propelled artillery trades firepower for mobility and protection', () => {
@@ -71,21 +70,37 @@ test('self-propelled artillery trades firepower for mobility and protection', ()
 
 test('regular infantry holds off attacks better than specialized infantry', () => {
   const ctx = createGroundBalanceContext();
-  assert.ok(vm.runInContext("incomingDamage('infantry') < incomingDamage('paratrooper')", ctx));
-  assert.ok(vm.runInContext("incomingDamage('infantry') < incomingDamage('motorized')", ctx));
+  assert.ok(vm.runInContext("damageFractionAgainst('infantry') < damageFractionAgainst('paratrooper')", ctx));
+  assert.ok(vm.runInContext("damageFractionAgainst('infantry') < damageFractionAgainst('motorized')", ctx));
 });
 
 test('national event modifiers affect only the intended combatant', () => {
   const ctx = createGroundBalanceContext();
   const attack = "resolveTroopBattleRound([createTroop('infantry')],[createTroop('infantry')],0,0,'player','enemy').attackDamage";
+  const defence = "resolveTroopBattleRound([createTroop('infantry')],[createTroop('infantry')],0,0,'player','enemy').defenceDamage";
   const base = vm.runInContext(attack, ctx);
+  const baseDefence = vm.runInContext(defence, ctx);
   ctx.getEventModifier=(nation,key)=>nation==='player'&&key==='attack'?1.1:1;
   assert.ok(vm.runInContext(attack, ctx)>base);
   ctx.getEventModifier=(nation,key)=>nation==='enemy'&&key==='defence'?1.1:1;
   assert.ok(vm.runInContext(attack, ctx)<base);
+  ctx.getEventModifier=(nation,key)=>nation==='enemy'&&key==='attack'?1.1:1;
+  assert.ok(vm.runInContext(defence, ctx)>baseDefence);
+  ctx.getEventModifier=(nation,key)=>nation==='player'&&key==='defence'?1.1:1;
+  assert.ok(vm.runInContext(defence, ctx)<baseDefence);
 });
 
-test('ground defence is weaker and troop markers have a smaller on-screen target', () => {
+test('frontline infantry protects lower-exposure artillery', () => {
+  const ctx = createGroundBalanceContext();
+  const damage = vm.runInContext(`
+    const infantry=createTroop('infantry'),artillery=createTroop('artillery');
+    applyStackDamage([infantry,artillery],300);
+    [1-infantry.health/infantry.maxHealth,1-artillery.health/artillery.maxHealth];
+  `,ctx);
+  assert.ok(damage[0]>damage[1]);
+});
+
+test('defenders gain a defence advantage and troop markers have a smaller on-screen target', () => {
   const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'piirto.js'), 'utf8');
   assert.match(rendering, /28\/\(17\*screenScale\)/);
 
@@ -96,13 +111,11 @@ test('ground defence is weaker and troop markers have a smaller on-screen target
     resolveTroopBattleRound(attackers,defenders,0,0);
   `, ctx);
 
-  const oldAttackDamage=100*0.3*(100/(100+(150*2*1.06)));
-  const oldDefenceDamage=(125*1.06)*0.3*((125*1.06)/((125*1.06)+100));
-  assert.ok(result.attackDamage > oldAttackDamage);
-  assert.ok(result.defenceDamage < oldDefenceDamage);
+  assert.ok(result.attackDamage>0);
+  assert.ok(result.defenceDamage>result.attackDamage);
 });
 
-test('defensive bonuses and the entrenchment cap use 1.1', () => {
+test('entrenchment increases defence only and is capped', () => {
   const ctx = createBattleContext();
   const result = vm.runInContext(`
     function battle(entrenchment) {
@@ -112,13 +125,12 @@ test('defensive bonuses and the entrenchment cap use 1.1', () => {
         0,entrenchment
       );
     }
-    [battle(0),battle(0.5),battle(1.1),battle(1.5)];
+    [battle(0),battle(0.5),battle(1),battle(1.5)];
   `, ctx);
-  const damage = (attack, defence) => attack * 0.3 * attack / (attack + defence);
-  for (const [index, entrenchment] of [0, 0.5, 1.1, 1.1].entries()) {
-    const bonus = 1 + entrenchment + 0.05;
-    assert.ok(Math.abs(result[index].attackDamage - damage(200, 150 * 1.1 * bonus)) < 1e-10);
-    assert.ok(Math.abs(result[index].defenceDamage - damage(100 * 1.1 * bonus, 300)) < 1e-10);
+  for (const [index, entrenchment] of [0, 0.5, 1, 1].entries()) {
+    const defence=150*1.3*(1+0.4*entrenchment);
+    assert.ok(Math.abs(result[index].attackDamage - 1200*0.075*200/(200+defence)) < 1e-10);
+    assert.ok(Math.abs(result[index].defenceDamage - 2400*0.075*100/(100+300)) < 1e-10);
   }
 });
 

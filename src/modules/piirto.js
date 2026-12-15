@@ -238,9 +238,9 @@ function renderTroopMarkers(){
       ?` marching from ${R[sourceRegionId].name} to ${R[destinationRegionId].name}`
       :` in ${R[sourceRegionId].name}`}${frontlineEnemyId
         ?` · ${frontlineManpowerFormatter.format(group.manpower)} manpower on frontline`
-        :''}`);
+        :''}${group.battling?' · in battle':''}`);
     const title=document.createElementNS(svgNamespace,'title');
-    title.textContent=`${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} ${marching?'marching from':'stationed in'} ${R[sourceRegionId].name}`;
+    title.textContent=`${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} ${marching?'marching from':'stationed in'} ${R[sourceRegionId].name}${group.battling?' · In battle':''}`;
     const hitArea=document.createElementNS(svgNamespace,'rect');
     hitArea.classList.add('troop-hit-area');
     hitArea.setAttribute('x','-13');
@@ -284,6 +284,19 @@ function renderTroopMarkers(){
       quantity.setAttribute('y','-5');
       quantity.textContent=String(count);
       marker.appendChild(quantity);
+    }
+    if(group.battling){
+      const battleBackground=document.createElementNS(svgNamespace,'circle');
+      battleBackground.classList.add('troop-battle-background');
+      battleBackground.setAttribute('cx','9');
+      battleBackground.setAttribute('cy','7');
+      battleBackground.setAttribute('r','4');
+      const battleIndicator=document.createElementNS(svgNamespace,'text');
+      battleIndicator.classList.add('troop-battle-indicator');
+      battleIndicator.setAttribute('x','9');
+      battleIndicator.setAttribute('y','7');
+      battleIndicator.textContent='⚔';
+      marker.append(battleBackground,battleIndicator);
     }
     if(frontlineEnemyId){
       const manpowerBackground=document.createElementNS(svgNamespace,'rect');

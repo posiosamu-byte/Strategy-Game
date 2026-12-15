@@ -5257,17 +5257,19 @@
   <section id="rankings-card" role="dialog" aria-modal="true" aria-labelledby="rankings-title">
     <button id="rankings-close" type="button">Close</button>
     <h2 id="rankings-title">Country rankings</h2>
-    <p>Income is monthly after upkeep. GDP is annualized gross income before upkeep. Buildings count completed levels; troops count ground units, including transported units.</p>
+    <p>Income is monthly after upkeep. GDP is annualized gross income before upkeep. Buildings count completed levels; troops include transported ground units. Aircraft and ships count owned units.</p>
     <div id="rankings-categories" aria-label="Rank countries by">
       <button type="button" data-ranking="population" aria-pressed="true">Population</button>
       <button type="button" data-ranking="income" aria-pressed="false">Income</button>
       <button type="button" data-ranking="buildings" aria-pressed="false">Buildings</button>
       <button type="button" data-ranking="gdp" aria-pressed="false">GDP</button>
       <button type="button" data-ranking="troops" aria-pressed="false">Troops</button>
+      <button type="button" data-ranking="aircraft" aria-pressed="false">Aircraft</button>
+      <button type="button" data-ranking="ships" aria-pressed="false">Ships</button>
     </div>
     <div id="rankings-table-wrap">
       <table>
-        <thead><tr><th scope="col">Rank</th><th scope="col">Country</th><th scope="col">Population</th><th scope="col">Income / month</th><th scope="col">Buildings</th><th scope="col">GDP / year</th><th scope="col">Troops</th></tr></thead>
+        <thead><tr><th scope="col">Rank</th><th scope="col">Country</th><th scope="col">Population</th><th scope="col">Income / month</th><th scope="col">Buildings</th><th scope="col">GDP / year</th><th scope="col">Troops</th><th scope="col">Aircraft</th><th scope="col">Ships</th></tr></thead>
         <tbody id="rankings-body"></tbody>
       </table>
     </div>
@@ -5298,20 +5300,20 @@
 <script src="maatiedot.js" defer></script>
 <script src="../Populaatio/vaesto.js" defer></script>
 <script src="../muodostuvat_valtiot.js" defer></script>
-<script src="../troops/joukot.js?v=unit-sprites" defer></script>
-<script src="../troops/laivasto.js?v=transport-ships" defer></script>
-<script src="../troops/ilmavoimat.js?v=transport-ships" defer></script>
+<script src="../troops/joukot.js?v=events-combat-merge1" defer></script>
+<script src="../troops/laivasto.js?v=events-combat-merge1" defer></script>
+<script src="../troops/ilmavoimat.js?v=air-rework" defer></script>
 <script src="../troops/merireititys.js?v=naval-range" defer></script>
-<script src="../modules/ydin.js?v=coastline" defer></script>
-<script src="../modules/joukot.js?v=events1" defer></script>
+<script src="../modules/ydin.js?v=events-combat-merge1" defer></script>
+<script src="../modules/joukot.js?v=events-combat-merge1" defer></script>
 <script src="../modules/diplomatia.js?v=ai-war-goals" defer></script>
-<script src="../modules/talous.js?v=events1" defer></script>
+<script src="../modules/talous.js?v=events-combat-merge1" defer></script>
 <script src="../modules/satunnaistapahtumat.js?v=5" defer></script>
-<script src="../modules/tukijarjestelma.js?v=support-combat" defer></script>
-<script src="../modules/tapahtumat.js?v=events1" defer></script>
-<script src="../modules/piirto.js?v=events1" defer></script>
+<script src="../modules/tukijarjestelma.js?v=events-combat-merge1" defer></script>
+<script src="../modules/tapahtumat.js?v=events-combat-merge1" defer></script>
+<script src="../modules/piirto.js?v=events-combat-merge1" defer></script>
 <script src="../modules/peli.js?v=events1" defer></script>
-<script src="../modules/tilastot.js?v=rankings1" defer></script>
+<script src="../modules/tilastot.js?v=events-combat-merge1" defer></script>
 <script src="../modules/kartta.js?v=pointer-recovery" defer></script>
 <script src="../modules/pelivalikko.js?v=merge1" defer></script>
 <script src="../ai_nation/tekoaly_talous.js?v=ai-economy" defer></script>

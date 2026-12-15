@@ -441,6 +441,21 @@ select {
   stroke-width: 2.5;
 }
 
+.troop-marker .troop-battle-background {
+  fill: #dc2626;
+  stroke: #fff;
+  stroke-width: .8;
+  pointer-events: none;
+}
+
+.troop-marker .troop-battle-indicator {
+  fill: #fff;
+  font: 700 5px/1 system-ui, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
 .troop-marker.enemy .troop-tile {
   fill: #ffd8d8;
   stroke: #8f2626;

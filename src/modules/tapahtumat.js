@@ -495,7 +495,7 @@ function renderManagementMilitary(){
         const card=createManagementCard(
           supportUnitIconPath(definitions[unit.type],icon),
           `${definitions[unit.type].name} #${unit.id}`,
-          `${R[unit.homeRegionId].name} · Health ${Math.ceil(unit.health)}/${category==='aircraft'?definitions[unit.type].AirMaxHealth:definitions[unit.type].maxHealth} · ${unit.grounded||unit.dockedPortId?'At base':unit.attack||unit.attackRegionId?'Attacking':unit.target||unit.route?.length?'Moving':'Ready'}${category==='ship'&&definitions[unit.type].airRange?` · Anti-air range ${definitions[unit.type].airRange}`:''}`,
+          `${R[unit.homeRegionId].name} · Health ${Math.ceil(unit.health)}/${category==='aircraft'?definitions[unit.type].AirMaxHealth:definitions[unit.type].maxHealth} · ${unit.grounded||unit.dockedPortId?'At base':unit.attack||unit.attackRegionId?'Attacking':unit.target||unit.route?.length?'Moving':'Ready'}${category==='aircraft'&&definitions[unit.type].endurance?` · Fuel ${Math.ceil(Number.isFinite(unit.fuel)?unit.fuel:definitions[unit.type].endurance)}/${definitions[unit.type].endurance}`:''}${category==='ship'&&definitions[unit.type].airRange?` · Anti-air range ${definitions[unit.type].airRange}`:''}`,
           isSelected?'Selected':'Select',false,
           {action:'management-select-support',category,unitId:unit.id},
           definitions[unit.type].sprite?`../construction icons/${encodeURIComponent(icon)}?v=unit-sprites`:null

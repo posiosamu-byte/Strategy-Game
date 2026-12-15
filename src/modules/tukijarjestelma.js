@@ -7,6 +7,125 @@ const supportMissiles=[];
 const SUPPORT_MISSILE_SPEED=40;
 const SUPPORT_MISSILE_RELOAD_DAYS=5;
 const SUPPORT_MISSILE_DAMAGE_MULTIPLIER=2;
+const AIR_COVER_RANGE=150;          // enemy fighters this close to a bombing target contest the air
+const AIR_COVER_PENALTY_PER_FIGHTER=0.15;
+const AIR_COVER_MIN_MULTIPLIER=0.5;
+const AIR_FUEL_RESERVE_DAYS=2;      // aircraft head home when fuel only covers the trip back plus this margin
+const AIRFIELD_STRIKE_DAMAGE=0.25;  // share of max health grounded aircraft lose per airport level destroyed
+const AIRFIELD_REPAIR_GROUNDED=0.04;
+const AIRFIELD_REPAIR_AT_BASE=0.02;
+const AI_AIR_ROSTER=['Fighter','Bomber','Fighter','GroundAttack','Stealth_Fighter'];
+
+function aircraftReload(plane){
+  return AIR_UNITS[plane.type].reload||SUPPORT_MISSILE_RELOAD_DAYS;
+}
+
+// Point at 90% of missile range from the target, on the line from the plane to the target.
+function airApproachPoint(plane,target){
+  const range=AIR_UNITS[plane.type].range;
+  const dx=target.x-plane.x,dy=target.y-plane.y,distance=Math.hypot(dx,dy);
+  if(distance<=range||distance===0)return null;
+  const standoff=range*0.9;
+  return {x:target.x-dx/distance*standoff,y:target.y-dy/distance*standoff,chase:true};
+}
+
+// Enemy fighters near the target (or allied fighters of the target owner) weaken air strikes on ground targets.
+function airCoverMultiplier(defenderId,point){
+  let fighters=0;
+  aircraft.forEach(plane=>{
+    if(plane.grounded||!AIR_UNITS[plane.type].AirAttack)return;
+    if(plane.ownerId!==defenderId&&!friendlyNations(defenderId,plane.ownerId))return;
+    if(Math.hypot(plane.x-point.x,plane.y-point.y)<=AIR_COVER_RANGE)fighters++;
+  });
+  return Math.max(AIR_COVER_MIN_MULTIPLIER,1-AIR_COVER_PENALTY_PER_FIGHTER*fighters);
+}
+
+function removeAircraft(plane){
+  const index=aircraft.indexOf(plane);
+  if(index<0)return;
+  const cargo=(plane.cargo||[]).reduce((sum,troop)=>sum+getStackManpower([troop]),0);
+  warCasualties.set(plane.ownerId,(warCasualties.get(plane.ownerId)||0)+AIR_UNITS[plane.type].manpower+cargo);
+  aircraft.splice(index,1);
+  selectedAircraftIds.delete(plane.id);
+  if(!selectedAircraftIds.size&&!selectedShipIds.size)supportOrdersActive=false;
+}
+
+// Nearest usable airport for an emergency return. Prefers the home base when fuel allows it.
+function findAircraftReturnAirport(plane){
+  const definition=AIR_UNITS[plane.type];
+  const usable=city=>owner[city.regionId]===plane.ownerId&&cityBuildings.get(city.id)?.airport>0;
+  const distance=city=>Math.hypot(city.x-plane.x,city.y-plane.y);
+  const home=cityById.get(plane.baseCityId);
+  if(home&&usable(home)&&distance(home)/definition.speed+AIR_FUEL_RESERVE_DAYS<=plane.fuel)return home;
+  let best=null;
+  CITIES.forEach(city=>{
+    if(usable(city)&&(!best||distance(city)<distance(best)))best=city;
+  });
+  return best;
+}
+
+// Refuels and repairs aircraft that are grounded at, or parked on, their own airport.
+function serviceAircraft(plane){
+  const definition=AIR_UNITS[plane.type];
+  const base=supportBase(plane);
+  if(!base||owner[base.regionId]!==plane.ownerId
+    ||!recruitmentFacilityAvailable(base.regionId,'aircraft',plane.baseCityId)
+    ||!(plane.grounded||Math.hypot(plane.x-base.x,plane.y-base.y)<1))return false;
+  let changed=false;
+  if(definition.endurance&&plane.fuel!==definition.endurance){plane.fuel=definition.endurance;changed=true;}
+  if(plane.health<definition.AirMaxHealth){
+    const rate=plane.grounded?AIRFIELD_REPAIR_GROUNDED:AIRFIELD_REPAIR_AT_BASE;
+    plane.health=Math.min(definition.AirMaxHealth,plane.health+definition.AirMaxHealth*rate);
+    changed=true;
+  }
+  return changed;
+}
+
+// Burns a day of fuel for an airborne aircraft away from base. Returns 'lost' if it crashed.
+function burnAircraftFuel(plane){
+  const definition=AIR_UNITS[plane.type];
+  if(!definition.endurance)return 'ok';
+  if(!Number.isFinite(plane.fuel))plane.fuel=definition.endurance;
+  const base=supportBase(plane);
+  if(base&&!plane.target&&Math.hypot(plane.x-base.x,plane.y-base.y)<1)return 'ok';
+  plane.fuel=Math.max(0,plane.fuel-1);
+  if(plane.returnCityId){
+    if(plane.fuel<=0&&plane.target){
+      if(plane.ownerId===me)showBattleMessage(null,`${definition.name} #${plane.id} ran out of fuel and crashed.`);
+      removeAircraft(plane);
+      return 'lost';
+    }
+    return 'ok';
+  }
+  const airport=findAircraftReturnAirport(plane);
+  if(!airport){
+    if(plane.fuel<=0){
+      if(plane.ownerId===me)showBattleMessage(null,`${definition.name} #${plane.id} ran out of fuel with no airport to land at.`);
+      removeAircraft(plane);
+      return 'lost';
+    }
+    return 'ok';
+  }
+  const needed=Math.hypot(airport.x-plane.x,airport.y-plane.y)/definition.speed;
+  if(plane.fuel<=needed+AIR_FUEL_RESERVE_DAYS){
+    plane.attack=null;
+    plane.target={x:airport.x,y:airport.y};
+    plane.returnCityId=airport.id;
+    if(plane.ownerId===me)showBattleMessage(null,`${definition.name} #${plane.id} is low on fuel and returning to ${airport.city}.`);
+  }
+  return 'ok';
+}
+
+function damageGroundedAircraft(baseId,ownerId,fraction,destroyAll=false){
+  let destroyed=0;
+  for(let index=aircraft.length-1;index>=0;index--){
+    const plane=aircraft[index];
+    if(plane.ownerId!==ownerId||!plane.grounded||plane.baseCityId!==baseId)continue;
+    plane.health-=destroyAll?plane.health:AIR_UNITS[plane.type].AirMaxHealth*fraction;
+    if(plane.health<=0){removeAircraft(plane);destroyed++;}
+  }
+  if(destroyed&&ownerId===me)showBattleMessage(null,`${destroyed} aircraft were destroyed on the ground.`);
+}
 
 function supportBase(unit){
   if(unit.baseCityId.startsWith('region:')){
@@ -121,15 +240,18 @@ function orderSupportAttack(plane,attack){
   if(plane.grounded)return {success:false,message:'Deploy the aircraft before attacking.'};
   if(attack.kind==='aircraft'?!definition.AirAttack:!definition.attack)
     return {success:false,message:'This aircraft cannot attack that target.'};
-  const order={...attack,attacker:plane.ownerId};
+  const order={...attack,attacker:plane.ownerId,chase:true};
   const target=supportTarget(order);
   if(!target)return {success:false,message:'Choose an available enemy target during a war.'};
-  if(Math.hypot(target.x-plane.x,target.y-plane.y)>definition.range)
-    return {success:false,message:'The target is outside missile range.'};
+  const approach=airApproachPoint(plane,target);
+  if(approach&&!supportInRange(plane,approach,AIR_UNITS))
+    return {success:false,message:'The target is beyond this aircraft’s operating radius.'};
   plane.attack=order;
-  plane.target=null;
+  plane.target=approach;
   plane.returnCityId=null;
-  return {success:true,message:`${definition.name} is firing missiles at the target.`};
+  return {success:true,message:approach
+    ?`${definition.name} is closing in on the target.`
+    :`${definition.name} is firing missiles at the target.`};
 }
 
 function orderSupportBombardment(ship,regionId){
@@ -353,6 +475,12 @@ function processSupportAI(){
     const queued=troopRecruitmentQueue.some(project=>project.nationId===enemyId&&project.category==='aircraft');
     const cities=CITIES.filter(city=>owner[city.regionId]===enemyId);
     let airport=cities.find(city=>cityBuildings.get(city.id).airport>0);
+    // Put aircraft back in the air once they have landed, refuelled and repaired.
+    owned.forEach(plane=>{
+      if(plane.grounded&&plane.health>=AIR_UNITS[plane.type].AirMaxHealth*0.8
+        &&(!AIR_UNITS[plane.type].endurance||plane.fuel>=AIR_UNITS[plane.type].endurance))
+        manageSupportBase(plane,'aircraft',plane.baseCityId,'deploy');
+    });
     if(!airport&&!constructionQueue.some(project=>project.buildingId==='airport'&&owner[project.regionId]===enemyId)){
       const city=cities.find(item=>item.capital)||cities[0];
       const definition=CONSTRUCTION_TYPES.airport;
@@ -365,11 +493,14 @@ function processSupportAI(){
         syncConstructionMarker(city.regionId,'airport',city.id);
       }
     }
-    if(!owned.length&&!queued&&airport){
-      const cost=getPurchaseCost(AIR_UNITS.Fighter.money,enemyId);
-      if(treasury.spend(enemyId,cost)
-        &&!startTroopRecruitment(airport.regionId,'Fighter',cost,'aircraft',airport.id))
-        throw new Error(`Failed to queue an AI fighter for ${enemyId}.`);
+    // Air force grows with the size of the nation and mixes fighters with strike aircraft.
+    const desiredAircraft=Math.min(AI_AIR_ROSTER.length,1+Math.floor(cities.length/3));
+    if(owned.length<desiredAircraft&&!queued&&airport){
+      const unitId=AI_AIR_ROSTER[owned.length%AI_AIR_ROSTER.length];
+      const cost=getPurchaseCost(AIR_UNITS[unitId].money,enemyId);
+      if(treasury.total(enemyId)>=cost*2&&treasury.spend(enemyId,cost)
+        &&!startTroopRecruitment(airport.regionId,unitId,cost,'aircraft',airport.id))
+        throw new Error(`Failed to queue an AI ${unitId} for ${enemyId}.`);
     }
     const ownedShips=ships.filter(ship=>ship.ownerId===enemyId);
     const queuedShip=troopRecruitmentQueue.some(project=>
@@ -422,6 +553,17 @@ function processSupportAI(){
         orderSupportAttack(plane,{kind:'aircraft',id:airTarget.id,ownerId:airTarget.ownerId});
         continue;
       }
+      if(plane.type==='Bomber'){
+        const airfield=CITIES.filter(city=>supportEnemies(enemyId,owner[city.regionId])
+          &&cityBuildings.get(city.id).airport>0
+          &&constructionPositions.has(constructionMarkerKey(city.regionId,'airport',city.id)))
+          .map(city=>({city,position:constructionPositions.get(constructionMarkerKey(city.regionId,'airport',city.id))}))
+          .filter(({position})=>Math.hypot(position.x-plane.x,position.y-plane.y)<=AIR_UNITS[plane.type].range)
+          .sort((a,b)=>Math.hypot(a.position.x-plane.x,a.position.y-plane.y)
+            -Math.hypot(b.position.x-plane.x,b.position.y-plane.y))[0];
+        if(airfield&&orderSupportAttack(plane,{kind:'building',regionId:airfield.city.regionId,buildingId:'airport',
+          cityId:airfield.city.id,ownerId:owner[airfield.city.regionId]}).success)continue;
+      }
       const targets=[...troopsByRegion].filter(([regionId,units])=>supportEnemies(enemyId,owner[regionId])&&units.length)
         .sort(([a],[b])=>Math.hypot(R[a].lp[0]-plane.x,R[a].lp[1]-plane.y)
           -Math.hypot(R[b].lp[0]-plane.x,R[b].lp[1]-plane.y));
@@ -445,8 +587,9 @@ function processSupportAI(){
   }
 }
 
-function fireSupportMissile(from,target,attack,power){
+function fireSupportMissile(from,target,attack,power,air=false){
   supportMissiles.push({
+    air,
     x:from.x,y:from.y,
     angle:Math.atan2(target.y-from.y,target.x-from.x)*180/Math.PI,
     attack:{...attack},power
@@ -471,6 +614,8 @@ function damageSupportBuilding(target,attack,damage){
   while(accumulated>=2000&&target.buildings[attack.buildingId]>0){
     accumulated-=2000;
     target.buildings[attack.buildingId]--;
+    if(attack.buildingId==='airport'&&attack.cityId&&target.buildings.airport>0)
+      damageGroundedAircraft(attack.cityId,attack.ownerId,AIRFIELD_STRIKE_DAMAGE);
     const purchases=constructionPurchases.get(target.key);
     if(purchases?.length){
       purchases.pop();
@@ -481,6 +626,8 @@ function damageSupportBuilding(target,attack,damage){
     supportBuildingDamage.set(target.key,accumulated);
   }else{
     supportBuildingDamage.delete(target.key);
+    if(attack.buildingId==='airport'&&attack.cityId)
+      damageGroundedAircraft(attack.cityId,attack.ownerId,1,true);
     if(attack.buildingId==='airport'||attack.buildingId==='port'){
       releaseSupportFacility(attack.buildingId==='airport'?'aircraft':'ship',
         attack.cityId||`region:${attack.regionId}`,attack.ownerId);
@@ -509,10 +656,12 @@ function processSupportMissiles(){
       missile.angle=Math.atan2(dy,dx)*180/Math.PI;
     }else{
       supportMissiles.splice(index,1);
+      const cover=missile.air&&(attack.kind==='troops'||attack.kind==='building')
+        ?airCoverMultiplier(attack.ownerId,target):1;
       if(attack.kind==='troops'){
-        damageSupportTroops(target.units,missile.power*SUPPORT_MISSILE_DAMAGE_MULTIPLIER,attack.ownerId);
+        damageSupportTroops(target.units,missile.power*SUPPORT_MISSILE_DAMAGE_MULTIPLIER*cover,attack.ownerId);
       }else if(attack.kind==='building'){
-        damageSupportBuilding(target,attack,missile.power*SUPPORT_MISSILE_DAMAGE_MULTIPLIER);
+        damageSupportBuilding(target,attack,missile.power*SUPPORT_MISSILE_DAMAGE_MULTIPLIER*cover);
       }else{
         const defence=attack.kind==='aircraft'?AIR_UNITS[target.unit.type].AirDefence:NAVAL_ASSETS[target.unit.type].defence;
         const damage=Math.max(1,missile.power*missile.power/(missile.power+defence))*SUPPORT_MISSILE_DAMAGE_MULTIPLIER;
@@ -626,7 +775,9 @@ function processSupportUnits(){
   for(const plane of [...aircraft]){
     if(!aircraft.includes(plane))continue;
     if(plane.missileCooldown>0)plane.missileCooldown--;
+    if(serviceAircraft(plane))changed=true;
     if(plane.grounded)continue;
+    if(burnAircraftFuel(plane)==='lost'){changed=true;continue;}
     if(plane.target){
       const distance=Math.hypot(plane.target.x-plane.x,plane.target.y-plane.y);
       const speed=AIR_UNITS[plane.type].speed;
@@ -643,21 +794,35 @@ function processSupportUnits(){
       }
       changed=true;
     }
+    if(plane.grounded)continue;
+    const definition=AIR_UNITS[plane.type];
+    // Armed fighters engage hostile aircraft in range on their own, which also covers retaliation.
+    if(!plane.attack&&definition.AirAttack&&!plane.returnCityId){
+      const hostile=nearestHostileAircraft(plane.ownerId,plane,definition.range);
+      if(hostile)plane.attack={kind:'aircraft',id:hostile.id,ownerId:hostile.ownerId,attacker:plane.ownerId,auto:true};
+    }
     if(!plane.attack)continue;
+    const quiet=Boolean(plane.attack.auto);
     const target=supportTarget(plane.attack);
     if(!target){
-      if(plane.ownerId===me)showBattleMessage(null,'Air attack stopped: the target is no longer available.');
+      if(plane.ownerId===me&&!quiet)showBattleMessage(null,'Air attack stopped: the target is no longer available.');
+      if(plane.target?.chase)plane.target=null;
       plane.attack=null;changed=true;continue;
     }
-    if(Math.hypot(target.x-plane.x,target.y-plane.y)>AIR_UNITS[plane.type].range){
-      if(plane.ownerId===me)showBattleMessage(null,'Air attack stopped: the target left missile range.');
+    if(Math.hypot(target.x-plane.x,target.y-plane.y)>definition.range){
+      const approach=plane.attack.chase&&!plane.returnCityId?airApproachPoint(plane,target):null;
+      if(approach&&supportInRange(plane,approach,AIR_UNITS)){
+        plane.target=approach;changed=true;continue;
+      }
+      if(plane.ownerId===me&&!quiet)showBattleMessage(null,'Air attack stopped: the target is beyond this aircraft’s operating radius.');
+      if(plane.target?.chase)plane.target=null;
       plane.attack=null;changed=true;continue;
     }
+    if(plane.target?.chase)plane.target=null;
     if(plane.missileCooldown>0)continue;
-    const definition=AIR_UNITS[plane.type];
     const power=plane.attack.kind==='aircraft'?definition.AirAttack:definition.attack;
-    fireSupportMissile(plane,target,plane.attack,power);
-    plane.missileCooldown=SUPPORT_MISSILE_RELOAD_DAYS;
+    fireSupportMissile(plane,target,plane.attack,power,true);
+    plane.missileCooldown=aircraftReload(plane);
     changed=true;
   }
   if(processAntiAirFire())changed=true;

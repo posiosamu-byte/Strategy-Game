@@ -48,7 +48,7 @@ function createRankings() {
     const aircraft=[{ownerId:'a',cargo:[{count:2}]}];
     const ships=[{ownerId:'b',cargo:[{count:4}]}];
     const getTroopCount=troop=>troop.count;
-    for(const category of ['population','income','buildings','gdp','troops']){
+    for(const category of ['population','income','buildings','gdp','troops','aircraft','ships']){
       const button=new Element();button.dataset.ranking=category;
       elements['rankings-categories'].children.push(button);
     }
@@ -66,15 +66,19 @@ test('rankings use current ownership, completed levels, net income, gross GDP an
   const ctx = createRankings();
   const rows = JSON.parse(vm.runInContext('JSON.stringify(collectCountryRankings())', ctx));
   assert.deepEqual(rows, [
-    {id:'a',name:'Alpha',population:100,income:-200,gdp:8400,buildings:4,troops:5},
-    {id:'b',name:'Beta',population:200,income:300,gdp:3600,buildings:4,troops:6}
+    {id:'a',name:'Alpha',population:100,income:-200,gdp:8400,buildings:4,troops:5,aircraft:1,ships:0},
+    {id:'b',name:'Beta',population:200,income:300,gdp:3600,buildings:4,troops:6,aircraft:0,ships:1}
   ]);
   vm.runInContext("regionIdsByOwner.get('a').delete('r1'); regionIdsByOwner.get('b').add('r1')", ctx);
   const changed = JSON.parse(vm.runInContext('JSON.stringify(collectCountryRankings())', ctx));
   assert.equal(changed[0].buildings, 0);
   assert.equal(changed[0].troops, 2);
+  assert.equal(changed[0].aircraft, 1);
+  assert.equal(changed[0].ships, 0);
   assert.equal(changed[1].buildings, 8);
   assert.equal(changed[1].troops, 9);
+  assert.equal(changed[1].aircraft, 0);
+  assert.equal(changed[1].ships, 1);
 });
 
 test('ranking categories sort and refresh while open, and Escape closes the screen', () => {
@@ -89,6 +93,11 @@ test('ranking categories sort and refresh while open, and Escape closes the scre
   assert.deepEqual(Array.from(vm.runInContext('names()', ctx)), ['Alpha','Beta']);
   vm.runInContext("choose('troops')", ctx);
   assert.deepEqual(Array.from(vm.runInContext('names()', ctx)), ['Beta','Alpha']);
+  vm.runInContext("choose('aircraft')", ctx);
+  assert.deepEqual(Array.from(vm.runInContext('names()', ctx)), ['Alpha','Beta']);
+  vm.runInContext("choose('ships')", ctx);
+  assert.deepEqual(Array.from(vm.runInContext('names()', ctx)), ['Beta','Alpha']);
+  vm.runInContext("choose('troops')", ctx);
   vm.runInContext('troopsByRegion.get("r1")[0].count=10; callbacks[0](); callbacks[0](); frames.shift()()', ctx);
   assert.deepEqual(Array.from(vm.runInContext('names()', ctx)), ['Alpha','Beta']);
   assert.equal(vm.runInContext('frames.length', ctx), 0);

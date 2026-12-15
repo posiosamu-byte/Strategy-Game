@@ -4,10 +4,11 @@ function getTaxManpowerPenalty(){
   return Math.max(0,levels.indexOf(laws.taxation)-levels.indexOf(15));
 }
 function getPurchaseCost(baseCost,nationId=me){
+  const PURCHASE_COST_MULTIPLIER=1.5;
   const corporateTax=nationId===me?laws.corporateTax:0;
   const level=CORPORATE_TAX_LEVELS.indexOf(corporateTax);
   if(level<0)throw new Error(`Invalid corporate tax level "${corporateTax}".`);
-  return Math.round(baseCost*2*(100+level*5)/100);
+  return Math.round(baseCost*2*PURCHASE_COST_MULTIPLIER*(100+level*5)/100);
 }
 function getControlledPopulation(){
   return Math.max(0,Math.floor(N[me].population||0));
@@ -47,10 +48,14 @@ function getAvailableManpower(){
     },0);
   return Math.max(0,getManpowerCapacity()-calculateManpowerUsed()-manpowerSpent-queuedManpower);
 }
+// AI armies do not track manpower, so they heal for free at a reduced rate.
+const AI_REGEN_RATE_MULTIPLIER=0.5;
 function processTroopRegeneration(){
   let changed=false;
   troopsByRegion.forEach((troops,regionId)=>{
-    if(owner[regionId]!==me)return;
+    const regionOwner=owner[regionId];
+    if(!regionOwner)return;
+    const isPlayer=regionOwner===me;
     troops.forEach(troop=>{
       const definition=GROUND_UNITS[troop.type];
       const movement=troopMovements.get(troop.id);
@@ -58,6 +63,11 @@ function processTroopRegeneration(){
       const maxHealth=getTroopMaxHealth(troop);
       const health=getTroopHealth(troop);
       if(health<=0||health>=maxHealth)return;
+      if(!isPlayer){
+        troop.health=Math.min(maxHealth,health+maxHealth*REGEN_HEALTH_PER_DAY*AI_REGEN_RATE_MULTIPLIER);
+        changed=true;
+        return;
+      }
       const manpowerPerHealth=definition.manpower/definition.maxHealth;
       const available=getAvailableManpower();
       const heal=Math.min(
@@ -252,7 +262,7 @@ function advanceTroopRecruitment(){
           homeRegionId:project.regionId,baseX:base.x,baseY:base.y,
           x:launch?launch.x:base.x,y:launch?launch.y:base.y};
         if(category==='aircraft')aircraft.push({id:nextAircraftId++,...unit,
-          health:AIR_UNITS[project.unitId].AirMaxHealth,target:null,attack:null,returnCityId:null,grounded:false,cargo:[]});
+          health:AIR_UNITS[project.unitId].AirMaxHealth,fuel:AIR_UNITS[project.unitId].endurance,target:null,attack:null,returnCityId:null,grounded:false,cargo:[]});
         else ships.push({id:nextShipId++,...unit,health:NAVAL_ASSETS[project.unitId].maxHealth,
           route:[],dockedPortId:null,returningPortId:null,attackRegionId:null,attackOwnerId:null,cargo:[],landingRegionId:null});
       }
@@ -265,6 +275,7 @@ function advanceTroopRecruitment(){
   return changed;
 }
 function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false,includeBreakdown=false){
+  const TAXATION_REVENUE_MULTIPLIER=3;
   const credits=new Map();
   const ownedCities=[];
   const incomeParts=[];
@@ -327,7 +338,8 @@ function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false,inclu
   const population=ownedCities.reduce((sum,city)=>sum+city.population,0);
   const taxation=nationId===me?laws.taxation:20;
   const conscription=nationId===me?laws.conscription:3;
-  const tax=Math.floor(population/100000)*11*TAXATION_REVENUE_PER_100K.get(taxation);
+  const tax=Math.floor(population/100000)*11*TAXATION_REVENUE_PER_100K.get(taxation)
+    *TAXATION_REVENUE_MULTIPLIER;
   if(includeBreakdown&&tax)sourceParts.push({key:'tax',label:'Taxes',amount:tax});
   if(trackConstructionIncome)incomeParts.push({key:null,amount:tax});
   if(tax){

@@ -1,5 +1,17 @@
 // Joukkomoduuli: reitit, liikekäskyt, taistelut ja rajojen naapuruus.
 // Rajat: jokainen naapuriparin yhteinen reuna on oma polku. Reuna näkyy vain, kun omistajat eroavat.
+// ---- Combat balance constants ----
+// Share of the target stack's maximum health lost per day at 100% attack effectiveness.
+const COMBAT_DAMAGE_RATE=0.075;
+// Flat defence multiplier for the defending side.
+const DEFENDER_DEFENCE_BONUS=1.3;
+// Extra defence multiplier at full entrenchment (entrenchment 1.0 = 20 days dug in). Applies to defence only.
+const ENTRENCHMENT_DEFENCE_BONUS=0.4;
+// A stack withdraws (attackers) or retreats (defenders) when its average health falls to this ratio.
+const COMBAT_RETREAT_THRESHOLD=0.3;
+// Emergency garrisons that appear in an empty city region start at this share of full health.
+const MILITIA_HEALTH_RATIO=0.4;
+
 const edges=borderElements.map(el=>({el,a:el.dataset.a,b:el.dataset.b}));
 const edgesByRegion=new Map(ids.map(id=>[id,[]]));
 const neighborsByRegion=new Map(ids.map(id=>[id,new Set()]));
@@ -181,19 +193,39 @@ function getStackCombatPower(troops,stat){
     return total+(Number(definition[stat])||0)*(maxHealth/definition.maxHealth)*healthRatio;
   },0);
 }
+function getStackExposure(troop){
+  const definition=GROUND_UNITS[troop.type];
+  return definition&&Number.isFinite(definition.exposure)&&definition.exposure>0?definition.exposure:1;
+}
+function getStackMaxHealth(troops){
+  return troops.reduce((total,troop)=>total+getTroopMaxHealth(troop),0);
+}
+function getStackHealthRatio(troops){
+  const maxHealth=getStackMaxHealth(troops);
+  if(maxHealth<=0)return 0;
+  return troops.reduce((total,troop)=>total+getTroopHealth(troop),0)/maxHealth;
+}
+// Damage is shared out by health x exposure, so units behind the line (low exposure) are hit less
+// until the front units are dead. Damage a unit cannot absorb is passed on to the others.
 function applyStackDamage(troops,damage){
   let remaining=Math.max(0,damage);
-  const living=troops.filter(troop=>getTroopHealth(troop)>0);
-  const totalHealth=living.reduce((total,troop)=>total+getTroopHealth(troop),0);
-  if(totalHealth<=0)return;
-  living.forEach(troop=>{
-    if(remaining<=0)return;
-    const health=getTroopHealth(troop);
-    const share=Math.min(health,damage*(health/totalHealth));
-    troop.health=Math.max(0,health-share);
-    remaining-=share;
+  const touched=new Set();
+  for(let pass=0;pass<5&&remaining>0.5;pass++){
+    const living=troops.filter(troop=>getTroopHealth(troop)>0);
+    const totalWeight=living.reduce((total,troop)=>total+getTroopHealth(troop)*getStackExposure(troop),0);
+    if(totalWeight<=0)break;
+    const budget=remaining;
+    living.forEach(troop=>{
+      const health=getTroopHealth(troop);
+      const share=Math.min(health,budget*(health*getStackExposure(troop)/totalWeight));
+      troop.health=Math.max(0,health-share);
+      remaining-=share;
+      touched.add(troop);
+    });
+  }
+  touched.forEach(troop=>{
     const definition=GROUND_UNITS[troop.type];
-    troop.count=Math.max(0,Math.ceil(troop.health/definition.maxHealth));
+    troop.count=Math.max(0,Math.ceil(getTroopHealth(troop)/definition.maxHealth));
     if(!troop.count){
       troop.health=0;
       troopMovements.delete(troop.id);
@@ -207,7 +239,7 @@ function removeDestroyedTroops(troops){
 }
 function isTroopBelowCombatThreshold(troop){
   const maxHealth=getTroopMaxHealth(troop);
-  return maxHealth>0&&getTroopHealth(troop)<=maxHealth*0.1;
+  return maxHealth>0&&getTroopHealth(troop)<=maxHealth*COMBAT_RETREAT_THRESHOLD;
 }
 function getStackManpower(troops){
   return troops.reduce((total,troop)=>{
@@ -218,20 +250,20 @@ function getStackManpower(troops){
   },0);
 }
 function resolveTroopBattleRound(attackers,defenders,battleDays=0,regionEntrenchment=0,attackerNationId=null,defenderNationId=null){
+  // battleDays is kept for call compatibility: the defender no longer gains a bonus for a long battle.
   const attackerManpowerBefore=getStackManpower(attackers);
   const defenderManpowerBefore=getStackManpower(defenders);
+  const entrenchmentBonus=1+ENTRENCHMENT_DEFENCE_BONUS*Math.min(1,Math.max(0,regionEntrenchment));
   const attackPower=getStackCombatPower(attackers,'attack')*getEventModifier(attackerNationId,'attack');
-  const attackerUnits=getStackUnitCount(attackers);
-  const defenderUnits=getStackUnitCount(defenders);
-  const parityBonus=attackerUnits>0&&defenderUnits>0&&attackerUnits>=defenderUnits*0.8
-    &&attackerUnits<=defenderUnits*1.2?1.8:1.1;
-  const entrenchmentBonus=1+Math.min(1.1,regionEntrenchment)
-    +Math.min(0.65,(Math.max(0,battleDays)+1)*0.05);
-  const defencePower=getStackCombatPower(defenders,'defence')*getEventModifier(defenderNationId,'defence')*parityBonus*entrenchmentBonus;
-  const defenderAttackPower=getStackCombatPower(defenders,'attack')*getEventModifier(defenderNationId,'attack')*1.1*entrenchmentBonus;
+  const defencePower=getStackCombatPower(defenders,'defence')*getEventModifier(defenderNationId,'defence')*DEFENDER_DEFENCE_BONUS*entrenchmentBonus;
+  const defenderAttackPower=getStackCombatPower(defenders,'attack')*getEventModifier(defenderNationId,'attack');
   const attackerDefencePower=getStackCombatPower(attackers,'defence')*getEventModifier(attackerNationId,'defence');
-  const attackDamage=attackPower*0.3*(attackPower/(attackPower+defencePower||1));
-  const defenceDamage=defenderAttackPower*0.3*(defenderAttackPower/(defenderAttackPower+attackerDefencePower||1));
+  // Effectiveness is each side's attack against the other side's defence, from 0 to 1.
+  // Damage depends on that ratio and not on raw army size, so large and small battles last equally long.
+  const attackerEffect=attackPower+defencePower>0?attackPower/(attackPower+defencePower):0;
+  const defenderEffect=defenderAttackPower+attackerDefencePower>0?defenderAttackPower/(defenderAttackPower+attackerDefencePower):0;
+  const attackDamage=getStackMaxHealth(defenders)*COMBAT_DAMAGE_RATE*attackerEffect;
+  const defenceDamage=getStackMaxHealth(attackers)*COMBAT_DAMAGE_RATE*defenderEffect;
   applyStackDamage(defenders,attackDamage);
   applyStackDamage(attackers,defenceDamage);
   if(attackerNationId&&warCasualties.has(attackerNationId)){
@@ -242,9 +274,11 @@ function resolveTroopBattleRound(attackers,defenders,battleDays=0,regionEntrench
     const lost=Math.max(0,defenderManpowerBefore-getStackManpower(defenders));
     warCasualties.set(defenderNationId,warCasualties.get(defenderNationId)+lost);
   }
+  // Both sides break on the average health of the whole stack, not on a single weak unit.
+  const defendersBroken=getStackHealthRatio(defenders)<=COMBAT_RETREAT_THRESHOLD;
   return {
-    attackerWithdraw:attackers.some(isTroopBelowCombatThreshold),
-    defendersRetreating:defenders.filter(isTroopBelowCombatThreshold),
+    attackerWithdraw:getStackHealthRatio(attackers)<=COMBAT_RETREAT_THRESHOLD,
+    defendersRetreating:defendersBroken?defenders.filter(troop=>getTroopHealth(troop)>0):[],
     attackDamage,
     defenceDamage
   };
@@ -262,7 +296,11 @@ function ensureEnemyDefenders(regionId){
   if(!defenders.length){
     const defenderOwner=owner[regionId];
     const garrisonSize=getGarrisonSize(regionId,defenderOwner);
-    if(garrisonSize>0)defenders.push(createTroop('infantry',garrisonSize));
+    if(garrisonSize>0){
+      const militia=createTroop('infantry',garrisonSize);
+      militia.health=militia.maxHealth*MILITIA_HEALTH_RATIO;
+      defenders.push(militia);
+    }
   }
   return defenders;
 }
@@ -485,7 +523,7 @@ function processTroopMovements(){
           troopMovements.delete(troop.id);
           delete troop.movement;
         });
-        showBattleMessage(destinationId,`Attackers withdrew from ${R[destinationId].name} at 10% strength.`);
+        showBattleMessage(destinationId,`Attackers withdrew from ${R[destinationId].name} at ${Math.round(COMBAT_RETREAT_THRESHOLD*100)}% strength.`);
       }else if(!defenders.length){
         if(captureBattledRegion(destinationId,attackEntries,formerOwner))capturedRegions.add(destinationId);
       }

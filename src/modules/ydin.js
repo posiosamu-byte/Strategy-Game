@@ -267,7 +267,7 @@ const CORPORATE_TAX_LEVELS=Object.freeze([0,...TAXATION_REVENUE_PER_100K.keys()]
 const laws={conscription:3,taxation:20,corporateTax:0};
 // Käytetty miesvoima parannettaessa täyttyy uudelleen vain asevelvollisuuslain muuttuessa.
 let manpowerSpent=0;
-const REGEN_HEALTH_PER_DAY=0.03;
+const REGEN_HEALTH_PER_DAY=0.015;
 const activeWars=new Map();
 const justifiedWarGoals=new Map();
 const warGoalJustifications=new Map();

@@ -266,13 +266,13 @@ test('each ship type travels at half its former daily speed',()=>{
 
 test('AI builds an airport and queues an affordable fighter through normal recruitment',()=>{
   const ctx=createGame();
-  vm.runInContext("aircraft.splice(1,1); processSupportAI()",ctx);
+  vm.runInContext("purchaseMultiplier=1.5; treasury.balance=3300; aircraft.splice(1,1); processSupportAI()",ctx);
   assert.equal(vm.runInContext('constructionQueue.length',ctx),1);
-  assert.equal(vm.runInContext('treasury.balance',ctx),1400);
+  assert.equal(vm.runInContext('treasury.balance',ctx),2400);
   vm.runInContext("cityBuildings.get('enemy-base').airport=1; processSupportAI(); processSupportAI()",ctx);
   assert.equal(vm.runInContext('troopRecruitmentQueue.length',ctx),1);
   assert.equal(vm.runInContext('troopRecruitmentQueue[0].unitId',ctx),'Fighter');
-  assert.equal(vm.runInContext('treasury.balance',ctx),600);
+  assert.equal(vm.runInContext('treasury.balance',ctx),1200);
 });
 
 test('AI construction and support recruitment charge adjusted purchase prices',()=>{
