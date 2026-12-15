@@ -78,6 +78,7 @@ function createMenu(origin = 'http://localhost') {
     game.focus = () => { game.focused = true; };
     game.contentWindow = {postMessage: (message, origin) => messages.push({message, origin})};
     const selectedCountry = 'fi';
+    let pendingSaveState = null;
     ${source.slice(start, end)}
   `, context);
   return context;
@@ -141,6 +142,24 @@ test('campaign startup supports file URLs with an opaque origin', () => {
   `, ctx);
   assert.equal(vm.runInContext('menu.hidden', ctx), true);
   assert.equal(vm.runInContext('messages[0].origin', ctx), '*');
+});
+
+test('a saved campaign is restored before the map is shown', () => {
+  const ctx = createMenu();
+  vm.runInContext(`
+    pendingSaveState = {version:1, playerId:'fi', savedAt:1, data:{version:1}};
+    startButton.dispatch('click');
+    transitionScreen.dispatch('transitionend', {propertyName:'opacity'});
+    window.dispatch('message', {source:game.contentWindow,data:{type:'campaign-map-ready'}});
+  `, ctx);
+  assert.equal(vm.runInContext('messages.length', ctx), 1);
+  assert.equal(vm.runInContext('messages[0].message.type', ctx), 'restore-game');
+  assert.equal(vm.runInContext('menu.hidden', ctx), undefined);
+  vm.runInContext(`
+    window.dispatch('message', {source:game.contentWindow,data:{type:'game-state-restored'}});
+  `, ctx);
+  assert.equal(vm.runInContext('menu.hidden', ctx), true);
+  assert.equal(vm.runInContext('messages.length', ctx), 1);
 });
 
 test('country overview updates from starting game data when the selection changes', () => {

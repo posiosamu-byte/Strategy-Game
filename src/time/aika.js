@@ -8,6 +8,18 @@ const GameTime = (() => {
     state,
     onDay(fn) { listeners.push(fn); },
     getDayProgress() { return carry / DAY_MS; },
+    restore(saved) {
+      if (!saved || !Number.isSafeInteger(saved.timestamp)
+        || ![1, 2, 5].includes(saved.speed) || typeof saved.paused !== 'boolean'
+        || !Number.isFinite(saved.dayProgress) || saved.dayProgress < 0 || saved.dayProgress >= 1) {
+        throw new Error('Invalid saved game time.');
+      }
+      state.timestamp = saved.timestamp;
+      state.speed = saved.speed;
+      state.paused = saved.paused;
+      carry = saved.dayProgress * DAY_MS;
+      last = performance.now();
+    },
     // Ajan pysäyttäminen jäädyttää kellon muuttamatta pelaajan taukoasetusta.
     tick(blocked = false) {
       const now = performance.now(), dt = now - last;

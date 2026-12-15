@@ -44,9 +44,34 @@
     .topbar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-start;
+      gap: 18px;
       padding-bottom: 16px;
       border-bottom: 1px solid var(--line);
+    }
+
+    .main-menu-link {
+      display: inline-flex;
+      min-height: 36px;
+      align-items: center;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: rgba(18, 25, 19, .8);
+      color: #e2d2aa;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-decoration: none;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .main-menu-link:hover,
+    .main-menu-link:focus-visible {
+      border-color: var(--accent);
+      outline: 2px solid #fff;
+      outline-offset: 2px;
     }
 
     .brand {
@@ -452,6 +477,7 @@
 <body>
   <main class="menu" id="menu">
     <header class="topbar">
+      <a class="main-menu-link" href="paa_valikko.html">← Back to main menu</a>
       <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> Europe</div>
     </header>
 
@@ -532,6 +558,8 @@
     const game = document.getElementById('game');
     const menu = document.getElementById('menu');
     const transitionScreen = document.getElementById('transition-screen');
+    const loadSaveId = new URLSearchParams(window.location.search).get('loadSave');
+    let pendingSaveState = null;
     const playableCountries = Object.entries(countries)
       .sort(([, a], [, b]) => a.name.localeCompare(b.name));
     const numberFormatter = new Intl.NumberFormat('en-US');
@@ -683,8 +711,23 @@
         transitionScreen.classList.remove('active');
       }
       function onMapReady(event) {
-        if (event.source !== game.contentWindow || event.data?.type !== 'campaign-map-ready') return;
-        showCampaign();
+        if (event.source !== game.contentWindow) return;
+        if (event.data?.type === 'game-state-restored') {
+          pendingSaveState = null;
+          showCampaign();
+          return;
+        }
+        if (event.data?.type === 'game-state-restore-failed') {
+          failCampaign(event.data.message || 'The saved campaign could not be loaded.');
+          return;
+        }
+        if (event.data?.type !== 'campaign-map-ready') return;
+        if (pendingSaveState) {
+          const targetOrigin = window.location.origin === 'null' ? '*' : window.location.origin;
+          game.contentWindow.postMessage({ type: 'restore-game', gameState: pendingSaveState }, targetOrigin);
+        } else {
+          showCampaign();
+        }
       }
       function onFadeOut(event) {
         if (event.target !== transitionScreen || event.propertyName !== 'opacity') return;
@@ -716,6 +759,23 @@
     });
 
     selectCountry(selectedCountry);
+    if (loadSaveId) {
+      status.textContent = 'Loading saved campaign…';
+      fetch(`/api/saves/${encodeURIComponent(loadSaveId)}`, { credentials: 'same-origin' })
+        .then(async response => {
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Could not load the saved campaign.');
+          if (!countries[result.save.countryId]) throw new Error('The saved campaign has an unknown nation.');
+          pendingSaveState = result.save.gameState;
+          selectCountry(result.save.countryId);
+          status.textContent = `Loading ${result.save.name}…`;
+          startButton.click();
+        })
+        .catch(error => {
+          status.textContent = error.message;
+          console.error('Could not load the saved campaign:', error);
+        });
+    }
   </script>
 </body>
 </html>

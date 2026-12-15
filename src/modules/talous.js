@@ -86,25 +86,40 @@ function processEntrenchment(){
   });
   return changed;
 }
-function calculateTroopUpkeep(nationId){
+function calculateTroopUpkeep(nationId,upkeepSources=null){
   let upkeep=0;
+  const addUpkeep=(key,label,amount)=>{
+    upkeep+=amount;
+    if(!upkeepSources||!amount)return;
+    const source=upkeepSources.get(key)||{label,amount:0};
+    source.amount+=amount;
+    upkeepSources.set(key,source);
+  };
+  const addCargoUpkeep=troop=>{
+    const definition=GROUND_UNITS[troop.type];
+    if(definition&&Number.isFinite(definition.upkeep)){
+      addUpkeep(`ground:${troop.type}`,definition.name,definition.upkeep*getTroopCount(troop));
+    }
+  };
   troopsByRegion.forEach((troops,regionId)=>{
     if(owner[regionId]!==nationId)return;
     troops.forEach(troop=>{
       const definition=GROUND_UNITS[troop.type];
       if(!definition||!Number.isFinite(definition.upkeep))return;
-      upkeep+=definition.upkeep*getTroopCount(troop);
+      addCargoUpkeep(troop);
     });
   });
   aircraft.forEach(unit=>{
     if(unit.ownerId!==nationId)return;
-    upkeep+=AIR_UNITS[unit.type].upkeep;
-    (unit.cargo||[]).forEach(troop=>{upkeep+=GROUND_UNITS[troop.type].upkeep*getTroopCount(troop);});
+    const definition=AIR_UNITS[unit.type];
+    addUpkeep(`aircraft:${unit.type}`,definition.name,definition.upkeep);
+    (unit.cargo||[]).forEach(addCargoUpkeep);
   });
   ships.forEach(unit=>{
     if(unit.ownerId!==nationId)return;
-    upkeep+=NAVAL_ASSETS[unit.type].upkeep;
-    (unit.cargo||[]).forEach(troop=>{upkeep+=GROUND_UNITS[troop.type].upkeep*getTroopCount(troop);});
+    const definition=NAVAL_ASSETS[unit.type];
+    addUpkeep(`ship:${unit.type}`,definition.name,definition.upkeep);
+    (unit.cargo||[]).forEach(addCargoUpkeep);
   });
   return Math.max(0,upkeep);
 }
@@ -242,16 +257,40 @@ function advanceTroopRecruitment(){
   });
   return changed;
 }
-function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false){
+function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false,includeBreakdown=false){
   const credits=new Map();
   const ownedCities=[];
   const incomeParts=[];
+  const sourceParts=[];
   const corporateTax=nationId===me?laws.corporateTax:0;
   for(const regionId of regionIdsByOwner.get(nationId)){
     const cities=citiesByRegion.get(regionId);
     const baseIncome=cities.reduce((sum,city)=>sum+(city.capital?2000:1000),0);
     const regionIncome=getRegionMonthlyIncome(regionId,baseIncome);
+    if(includeBreakdown){
+      const sources=[{key:'base',label:'Base income',amount:baseIncome}];
+      let directBuildingIncome=0;
+      const addIncomeSources=buildings=>{
+        Object.entries(buildings).forEach(([buildingId,level])=>{
+          const amount=level*(CONSTRUCTION_TYPES[buildingId].monthlyIncome||0);
+          if(!amount)return;
+          directBuildingIncome+=amount;
+          sources.push({key:buildingId,label:CONSTRUCTION_TYPES[buildingId].name,amount});
+        });
+      };
+      addIncomeSources(regionBuildings.get(regionId));
+      cities.forEach(city=>addIncomeSources(cityBuildings.get(city.id)));
+      const developmentBonus=regionIncome-baseIncome-directBuildingIncome;
+      if(developmentBonus>0){
+        sources.push({key:'development',label:'Development bonus',amount:developmentBonus});
+      }
+      const sourceShares=window.ECONOMY.allocate(regionIncome,sources.map(source=>source.amount));
+      sources.forEach((source,index)=>{
+        if(sourceShares[index])sourceParts.push({...source,amount:sourceShares[index]});
+      });
+    }
     const corporateRevenue=Math.round(getRegionMonthlyIncome(regionId,0)*corporateTax/100);
+    if(includeBreakdown&&corporateRevenue)sourceParts.push({key:'corporateTax',label:'Corporate tax',amount:corporateRevenue});
     if(trackConstructionIncome){
       const parts=[{key:null,amount:baseIncome}];
       const addBuildings=(buildings,cityId)=>{
@@ -282,6 +321,7 @@ function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false){
   const taxation=nationId===me?laws.taxation:20;
   const conscription=nationId===me?laws.conscription:3;
   const tax=Math.floor(population/100000)*11*TAXATION_REVENUE_PER_100K.get(taxation);
+  if(includeBreakdown&&tax)sourceParts.push({key:'tax',label:'Taxes',amount:tax});
   if(trackConstructionIncome)incomeParts.push({key:null,amount:tax});
   if(tax){
     const shares=window.ECONOMY.allocate(tax,ownedCities.map(city=>city.population));
@@ -289,9 +329,21 @@ function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false){
   }
   const rawIncome=[...credits.values()].reduce((sum,value)=>sum+value,0);
   const income=Math.round(rawIncome*(1-CONSCRIPTION_LEVELS.get(conscription)/100));
+  const incomeSourceTotals=new Map();
+  if(includeBreakdown){
+    const sourceShares=window.ECONOMY.allocate(income,sourceParts.map(source=>source.amount));
+    sourceParts.forEach((source,index)=>{
+      const amount=sourceShares[index];
+      if(!amount)return;
+      const item=incomeSourceTotals.get(source.key)||{label:source.label,amount:0};
+      item.amount+=amount;
+      incomeSourceTotals.set(source.key,item);
+    });
+  }
   const adjusted=window.ECONOMY.allocate(income,[...credits.values()]);
   [...credits.keys()].forEach((id,index)=>credits.set(id,adjusted[index]));
-  const upkeep=calculateTroopUpkeep(nationId);
+  const upkeepSources=includeBreakdown?new Map():null;
+  const upkeep=calculateTroopUpkeep(nationId,upkeepSources);
   const constructionCredits=new Map();
   if(trackConstructionIncome){
     const shares=window.ECONOMY.allocate(income,incomeParts.map(part=>part.amount));
@@ -299,7 +351,13 @@ function calculateMonthlyEconomy(nationId=me,trackConstructionIncome=false){
       if(part.key)constructionCredits.set(part.key,shares[index]);
     });
   }
-  return {income,upkeep,netIncome:income-upkeep,credits,constructionCredits};
+  return {
+    income,upkeep,netIncome:income-upkeep,credits,constructionCredits,
+    incomeSources:includeBreakdown
+      ?[...incomeSourceTotals.values()].sort((a,b)=>b.amount-a.amount):[],
+    upkeepSources:includeBreakdown
+      ?[...upkeepSources.values()].sort((a,b)=>b.amount-a.amount):[]
+  };
 }
 function postLawsState(){
   if(!lawsFrame.contentWindow)return;
@@ -353,6 +411,66 @@ function getHospitalDeathReductions(){
 function hasCityBuilding(regionId,buildingId){
   return citiesByRegion.get(regionId).some(city=>cityBuildings.get(city.id)[buildingId]>0);
 }
+function getBankLoanData(nationId,cityId){
+  const city=cityById.get(cityId);
+  const bankLevel=city?cityBuildings.get(cityId).bank:0;
+  const balance=loanBalances.get(nationId)||0;
+  const interestBalance=loanInterestBalances.get(nationId)||0;
+  const enabled=Boolean(city&&city.capital&&resolveCityNationId(city.country)===nationId
+    &&owner[city.regionId]===nationId&&bankLevel>0);
+  const limit=enabled?bankLevel*LOAN_LIMIT_PER_BANK_LEVEL:0;
+  const cash=treasury.total(nationId);
+  return {
+    enabled,
+    bankLevel,
+    balance,
+    interestBalance,
+    nextInterest:Math.round(balance*LOAN_MONTHLY_INTEREST_RATE),
+    limit,
+    available:Math.max(0,limit-balance),
+    maxRepayment:Math.min(balance,Math.max(0,cash)),
+    interestRate:LOAN_MONTHLY_INTEREST_RATE
+  };
+}
+function takeBankLoan(nationId,cityId,amount){
+  const loan=getBankLoanData(nationId,cityId);
+  if(!loan.enabled)return {success:false,message:'Loans are only available at an owned capital bank.'};
+  if(!Number.isSafeInteger(amount)||amount<=0)return {success:false,message:'Enter a valid loan amount.'};
+  if(amount>loan.available)return {success:false,message:'The loan exceeds the bank credit limit.'};
+  const updatedBalance=loan.balance+amount;
+  if(!Number.isSafeInteger(updatedBalance))throw new Error('Bank loan exceeds the safe integer limit.');
+  treasury.credit(new Map([[cityId,amount]]));
+  loanBalances.set(nationId,updatedBalance);
+  return {success:true,message:`Borrowed €${window.ECONOMY.formatMoney(amount)}.`};
+}
+function repayBankLoan(nationId,cityId,amount){
+  const loan=getBankLoanData(nationId,cityId);
+  if(!loan.enabled)return {success:false,message:'Repayment is only available at an owned capital bank.'};
+  if(!Number.isSafeInteger(amount)||amount<=0)return {success:false,message:'Enter a valid repayment amount.'};
+  if(amount>loan.balance)return {success:false,message:'Repayment exceeds the outstanding loan.'};
+  if(amount>loan.maxRepayment)return {success:false,message:'Not enough available money to make this repayment.'};
+  if(!treasury.spend(nationId,amount))return {success:false,message:'Not enough available money to make this repayment.'};
+  loanBalances.set(nationId,loan.balance-amount);
+  loanInterestBalances.set(nationId,loan.interestBalance-Math.min(amount,loan.interestBalance));
+  return {success:true,message:`Repaid €${window.ECONOMY.formatMoney(amount)}.`};
+}
+function accrueBankLoanInterest(){
+  loanBalances.forEach((balance,nationId)=>{
+    if(balance<=0)return;
+    const interest=Math.round(balance*LOAN_MONTHLY_INTEREST_RATE);
+    const updatedBalance=balance+interest;
+    const updatedInterest=(loanInterestBalances.get(nationId)||0)+interest;
+    if(!Number.isSafeInteger(updatedBalance)||!Number.isSafeInteger(updatedInterest)){
+      throw new Error(`Bank loan exceeds the safe integer limit for "${nationId}".`);
+    }
+    loanBalances.set(nationId,updatedBalance);
+    loanInterestBalances.set(nationId,updatedInterest);
+  });
+}
+function getNationalBankData(nationId=me){
+  const city=CITIES.find(item=>item.capital&&resolveCityNationId(item.country)===nationId);
+  return {city:city||null,loan:getBankLoanData(nationId,city?city.id:null)};
+}
 function getConstructionOption(regionId,buildingId,cityId=null){
   const definition=CONSTRUCTION_TYPES[buildingId];
   if(!definition)return null;
@@ -396,6 +514,7 @@ function getConstructionData(regionId){
       population:city.population,
       treasury:treasury.accounts.get(city.id).balance,
       coastal:supportPortAvailable(regionId,city),
+      capital:city.capital,
       selected:city.id===selectedCityId,
       buildings:{...cityBuildings.get(city.id)},
       options:['commercial','bank','hospital','airport','port']
@@ -534,15 +653,18 @@ function advanceConstruction(){
       &&activeConstruction.buildingId===project.buildingId&&activeConstruction.cityId===project.cityId){
       $('construction-notice').textContent=`${CONSTRUCTION_TYPES[project.buildingId].name} upgrade completed.`;
     }
-    reportConstructionResult(true,`${CONSTRUCTION_TYPES[project.buildingId].name} completed.`);
+    if(!project.nationId||project.nationId===me){
+      reportConstructionResult(true,`${CONSTRUCTION_TYPES[project.buildingId].name} completed.`);
+    }
   }
 }
 function resetConstruction(){
   regionBuildings.forEach(buildings=>{
     Object.keys(buildings).forEach(id=>{ buildings[id]=0; });
   });
-  cityBuildings.forEach(buildings=>{
+  cityBuildings.forEach((buildings,cityId)=>{
     Object.keys(buildings).forEach(id=>{ buildings[id]=0; });
+    if(cityById.get(cityId).capital)buildings.bank=1;
   });
   constructionQueue.length=0;
   if(typeof troopRecruitmentQueue!=='undefined')troopRecruitmentQueue.length=0;

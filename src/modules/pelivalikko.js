@@ -1,6 +1,9 @@
 // Pelivalikko käsittelee maan valinnan ja siirtymisen kartalle.
 const gameMenu=$('game-menu');
-const gameMenuButtons=[$('game-menu-resume'),$('game-menu-reset'),$('game-menu-main')];
+const saveManagerOverlay=$('save-manager-overlay');
+const gameMenuButtons=[
+  $('game-menu-resume'),$('game-menu-save'),$('game-menu-reset'),$('game-menu-main')
+];
 let gameMenuPreviousFocus=null;
 
 function closeGameMenu(){
@@ -15,10 +18,10 @@ function openGameMenu(){
 }
 
 gameMenuButtons[0].addEventListener('click',closeGameMenu);
-gameMenuButtons[1].addEventListener('click',()=>{
+gameMenuButtons[2].addEventListener('click',()=>{
   window.top.location.href=new URL('../valikko.html',window.location.href).href;
 });
-gameMenuButtons[2].addEventListener('click',()=>{
+gameMenuButtons[3].addEventListener('click',()=>{
   window.top.location.href=new URL('../paa_valikko.html',window.location.href).href;
 });
 gameMenu.addEventListener('click',event=>{
@@ -45,13 +48,19 @@ function handleGameMenuKey(event){
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
     return;
   }
+  if(!saveManagerOverlay.hidden){
+    event.preventDefault();
+    saveManagerOverlay.hidden=true;
+    $('game-menu-save').focus();
+    return;
+  }
   if(!gameMenu.hidden){
     event.preventDefault();
     closeGameMenu();
     return;
   }
   if(pendingConstructionPlacement||!constructionOverlay.hidden||!managementPanel.hidden
-    ||!troopInterfaceOverlay.hidden||!lawsOverlay.hidden
+    ||!troopInterfaceOverlay.hidden||!lawsOverlay.hidden||!economyOverlay.hidden
     ||supportOrdersActive)return;
   if(!peaceOptions.hidden){
     event.preventDefault();
