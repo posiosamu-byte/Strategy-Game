@@ -1008,6 +1008,35 @@ select {
 
 .game-menu-hint { margin: 0; line-height: 1.5; }
 
+#save-manager-overlay[hidden] { display: none; }
+
+#save-manager-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 31;
+  display: grid;
+  place-items: center;
+  padding: 18px calc(18px + var(--control-panel-width));
+  background: rgba(5, 8, 12, .82);
+}
+
+#save-manager-card {
+  width: min(860px, 100%);
+  height: min(760px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: 5px;
+  background: var(--ui-panel);
+  box-shadow: var(--ui-inset);
+}
+
+#save-manager-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
 #management-panel-card {
   position: relative;
   width: min(760px, 100%);
@@ -1120,6 +1149,164 @@ select {
   border-top: 1px solid var(--edge);
 }
 
+#economy-overlay[hidden] { display: none; }
+
+#economy-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  display: grid;
+  place-items: center;
+  padding: 18px calc(18px + var(--control-panel-width));
+  background: rgba(5, 8, 12, .78);
+}
+
+#economy-card {
+  position: relative;
+  width: min(820px, 100%);
+  max-height: min(800px, 100%);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+#economy-close {
+  float: right;
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+
+#economy-title { margin: 0 84px 12px 0; }
+#economy-status { min-height: 20px; margin: 0 0 10px; color: var(--ui-muted); }
+
+.economy-summary,
+.economy-loan-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.economy-summary article,
+.economy-loan-summary p {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .035);
+}
+
+.economy-summary span,
+.economy-loan-summary p {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+.economy-summary strong,
+.economy-loan-summary strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.economy-breakdowns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.economy-breakdowns h3,
+#economy-loan-section h3 { margin: 0 0 8px; }
+
+.economy-breakdown-list {
+  display: grid;
+  gap: 5px;
+}
+
+.economy-breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--edge);
+  font-variant-numeric: tabular-nums;
+}
+
+.economy-breakdown-row strong { white-space: nowrap; }
+.economy-breakdown-empty { margin: 0; color: var(--ui-muted); }
+
+#economy-loan-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+
+#economy-loan-bank { color: var(--ui-muted); }
+.economy-loan-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.economy-loan-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.economy-loan-controls article {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+
+.economy-loan-controls label { color: var(--ui-muted); font-size: 12px; }
+
+.economy-amount-stepper {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  gap: 6px;
+}
+
+.economy-amount-stepper input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, .2);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+#economy-overlay button {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--btn);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+#economy-overlay button:disabled { opacity: .45; cursor: not-allowed; }
+#economy-overlay button:hover:not(:disabled) { filter: brightness(1.15); }
+.economy-loan-controls p { min-height: 42px; margin: 0; color: var(--ui-muted); font-size: 12px; }
+
 .management-construction-section:first-child {
   margin-top: 0;
   padding-top: 0;
@@ -1148,10 +1335,10 @@ select {
   }
 }
 
-:is(#peace-options, #construction-interface, #troop-interface, #management-panel, #game-menu) {
+:is(#peace-options, #construction-interface, #troop-interface, #management-panel, #game-menu, #save-manager-overlay) {
   padding-right: calc(18px + var(--control-panel-width));
 }
-#laws-overlay { padding-right: calc(20px + var(--control-panel-width)); }
+#laws-overlay, #economy-overlay { padding-right: calc(20px + var(--control-panel-width)); }
 
 @media (max-width: 700px) {
   /* Pienillä näytöillä paneeli siirtyy kartan alle vaakasarakkeiden sijaan. */
@@ -1172,9 +1359,13 @@ select {
     flex-wrap: wrap;
   }
 
-  :is(#peace-options, #construction-interface, #troop-interface, #management-panel, #game-menu) {
+  :is(#peace-options, #construction-interface, #troop-interface, #management-panel, #game-menu, #save-manager-overlay) {
     padding-bottom: calc(18px + 42vh);
   }
-  #laws-overlay { padding-bottom: calc(20px + 42vh); }
-  #rankings-overlay { padding-bottom: calc(20px + 42vh); }
+  #laws-overlay, #rankings-overlay, #economy-overlay { padding-bottom: calc(20px + 42vh); }
+  .economy-summary, .economy-loan-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .economy-breakdowns, .economy-loan-controls { grid-template-columns: minmax(0, 1fr); }
 }

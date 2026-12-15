@@ -16,6 +16,9 @@
     #time-panel section { min-width: 0; display: flex; flex-direction: column; gap: 5px;
       padding: 6px 7px; border: 1px solid #716343; background: linear-gradient(145deg, #303b2b, #18221b);
       box-shadow: inset 0 0 0 2px #131c15, 0 2px 4px #0007; }
+    #money-panel { cursor: pointer; transition: border-color .15s, filter .15s; }
+    #money-panel:hover, #money-panel:focus-visible { border-color: #e4ce96; filter: brightness(1.12); }
+    #money-panel:focus-visible { outline: 2px solid #e4ce96; outline-offset: 1px; }
     .hud-heading { display: flex; align-items: center; gap: 5px; min-width: 0; color: #d7bc7c; }
     .hud-heading svg { flex: 0 0 19px; width: 19px; height: 19px; padding: 2px;
       border: 1px solid #8e7c51; background: #1a241b; stroke: #e4ce96; }
@@ -75,7 +78,8 @@
         <button data-speed="5">5×</button>
       </div>
     </section>
-    <section id="money-panel" aria-label="Treasury">
+    <section id="money-panel" role="button" tabindex="0" aria-haspopup="dialog"
+      aria-label="Open detailed money, budget and loan information">
       <div class="hud-heading"><svg viewBox="0 0 20 20" fill="none" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M12.5 7.3c-.7-.7-1.5-1-2.5-1-2 0-3.3 1.5-3.3 3.7s1.3 3.7 3.3 3.7c1 0 1.8-.3 2.5-1M5.5 9h5m-5 2h5"/></svg><span id="money-label">Money</span></div>
       <p id="money-total"><span aria-hidden="true">€</span><span id="money-value">0</span></p>
       <p id="monthly-economy">
@@ -108,6 +112,7 @@
     const manpowerEl = document.getElementById('manpower-value');
     const pauseBtn = document.getElementById('pause');
     const speedBtns = [...document.querySelectorAll('[data-speed]')];
+    const moneyPanel = document.getElementById('money-panel');
     const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const formatMoney = window.ECONOMY.formatMoney;
     const populationFormatter = new Intl.NumberFormat('en-US');
@@ -118,14 +123,28 @@
     });
 
     function send(payload) { window.parent.postMessage({ type: 'time-control', ...payload }, '*'); }
+    function openMoneyDetails() {
+      window.parent.postMessage({ type: 'economy-details-open' }, '*');
+    }
     pauseBtn.addEventListener('click', () => send({ action: 'toggle' }));
     speedBtns.forEach(b => b.addEventListener('click', () => send({ action: 'speed', speed: Number(b.dataset.speed) })));
+    moneyPanel.addEventListener('click', openMoneyDetails);
+    moneyPanel.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openMoneyDetails();
+      }
+    });
 
     window.addEventListener('message', event => {
+      if (event.source === window.parent && event.data && event.data.type === 'economy-details-closed') {
+        moneyPanel.focus();
+        return;
+      }
       const d = event.data;
       if (event.source !== window.parent || !d || d.type !== 'time-state') return;
       if (!Number.isFinite(d.timestamp)) { console.error('Received invalid game time.'); return; }
-      if (!Number.isSafeInteger(d.money) || d.money < 0
+      if (!Number.isSafeInteger(d.money)
         || !Number.isSafeInteger(d.income) || d.income < 0
         || !Number.isSafeInteger(d.upkeep) || d.upkeep < 0
         || !Number.isSafeInteger(d.netIncome)

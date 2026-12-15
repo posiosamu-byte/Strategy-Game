@@ -6,6 +6,12 @@
     }
   }
 
+  function requireBalance(value) {
+    if (!Number.isSafeInteger(value)) {
+      throw new Error(`Invalid economy balance: ${value}`);
+    }
+  }
+
   function allocate(amount, weights) {
     requireAmount(amount);
     weights.forEach(requireAmount);
@@ -80,15 +86,28 @@
     }
     function total(nationId) {
       const value = owned(nationId).reduce((sum, account) => sum + account.balance, 0);
-      requireAmount(value);
+      requireBalance(value);
       return value;
     }
-    function spend(nationId, amount) {
+    function spend(nationId, amount, allowOverdraft = false) {
       requireAmount(amount);
       const selected = owned(nationId);
-      if (total(nationId) < amount) return false;
-      const shares = allocate(amount, selected.map(account => account.balance));
-      selected.forEach((account, index) => { account.balance -= shares[index]; });
+      if (total(nationId) < amount && !allowOverdraft) return false;
+      const positiveBalances = selected.map(account => Math.max(0, account.balance));
+      const available = positiveBalances.reduce((sum, balance) => sum + balance, 0);
+      requireAmount(available);
+      const paidFromBalances = Math.min(amount, available);
+      const shares = allocate(paidFromBalances, positiveBalances);
+      selected.forEach((account, index) => {
+        account.balance -= shares[index];
+        requireBalance(account.balance);
+      });
+      const deficit = amount - paidFromBalances;
+      if (deficit) {
+        if (!selected.length) throw new Error(`Nation "${nationId}" has no economy accounts.`);
+        requireBalance(selected[0].balance - deficit);
+        selected[0].balance -= deficit;
+      }
       return true;
     }
     function credit(credits) {
@@ -96,7 +115,7 @@
         const account = accounts.get(id);
         if (!account) throw new Error(`Unknown economy account: ${id}`);
         requireAmount(amount);
-        requireAmount(account.balance + amount);
+        requireBalance(account.balance + amount);
       });
       credits.forEach((amount, id) => { accounts.get(id).balance += amount; });
     }

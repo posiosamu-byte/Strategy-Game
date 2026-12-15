@@ -263,6 +263,18 @@
     annualGrowthPercent: ANNUAL_GROWTH_PERCENT,
     birthsPer1000: BIRTHS_PER_1000,
     deathsPer1000: DEATHS_PER_1000,
+    getSaveState() {
+      return [...populationBaselineByNation.entries()];
+    },
+    restoreSaveState(entries) {
+      if (!Array.isArray(entries) || entries.some(([id, value]) =>
+        !Object.prototype.hasOwnProperty.call(POPULATION_BY_NATION, id)
+        || !Number.isSafeInteger(value) || value < 0)) {
+        throw new Error('Invalid saved population baseline.');
+      }
+      populationBaselineByNation.clear();
+      entries.forEach(([id, value]) => populationBaselineByNation.set(id, value));
+    },
     updateControlledPopulations,
     updateDaily(date, regionOwners, regionalGrowthBonusPercent = {}, cityDeathReductionPercent = {}) {
       if (!(date instanceof Date) || !Number.isFinite(date.getTime())) {

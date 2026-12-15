@@ -207,6 +207,7 @@ test('construction cards show per-level income and non-income benefits for state
     ${slice(core,'const CONSTRUCTION_TYPES=','const isMapPreview=')}
     const option=id=>({...CONSTRUCTION_TYPES[id],id,level:0,queued:0,disabled:false});
     const sel='state',managementPanelTitle=new Element(),managementPanelContent=new Element(),managementPanelStatus=new Element();
+    let managementConstructionRenderKey=null;
     const getConstructionData=()=>({treasury:1000000,canBuild:true,
       stateOptions:[option('factory'),option('development'),option('market'),option('mine')],
       cities:[{id:'city',name:'City',population:100,treasury:500,coastal:false,selected:true,
@@ -233,50 +234,102 @@ test('troop recruitment uses one 30-day slot per state and queues later recruits
   assert.ok(economySource.includes('remainingDays:RECRUITMENT_TRAINING_DAYS'));
 });
 
-test('non-player nations receive an immediate capital factory and a quarterly building chance', () => {
+function createAiEconomy() {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_talous.js'),'utf8');
-  assert.ok(aiSource.includes('getOwnedCapitalOrFallback(nationId)'));
-  assert.ok(aiSource.includes('[0,3,6,9]'));
-  assert.ok(!aiSource.includes('nationId===me||N[nationId]?.virtual'));
-  const context=vm.createContext({
-    window:{},
-    Date
-  });
+  const ledgerSource=fs.readFileSync(path.join(__dirname,'..','src','economy','talous.js'),'utf8');
+  const context=vm.createContext({window:{},Date});
   vm.runInContext(`
-    Math.random=()=>0;
+    let randomValues=[];
+    Math.random=()=>randomValues.length?randomValues.shift():0;
     const nationIds=['player','ai'];
-    const ids=['capital','other'];
+    const ids=['capital','player-region'];
     const N={player:{name:'Player',virtual:false},ai:{name:'AI Nation',virtual:false}};
     const me='player';
-    let owner={capital:'ai',other:'ai'};
+    let owner={capital:'ai','player-region':'player'};
     const CITIES=[
-      {country:'AI Nation',city:'Capital',capital:true,regionId:'capital',id:'ai:capital',x:10,y:20},
-      {country:'AI Nation',city:'Other',capital:false,regionId:'other',id:'ai:other',x:30,y:40,coastal:true}
+      {country:'AI Nation',city:'Capital',capital:true,regionId:'capital',id:'ai:capital',population:100000,x:10,y:20,coastal:false},
+      {country:'Player',city:'Player Capital',capital:true,regionId:'player-region',id:'player:capital',population:100000,x:30,y:40,coastal:false}
     ];
-    const R={capital:{lp:[10,20]},other:{lp:[30,40]}};
-    const regionIdsByOwner=new Map([['player',new Set()],['ai',new Set(['capital','other'])]]);
+    const R={capital:{lp:[10,20]},'player-region':{lp:[30,40]}};
+    const regionIdsByOwner=new Map([['player',new Set(['player-region'])],['ai',new Set(['capital'])]]);
     const regionBuildings=new Map([
-      ['capital',{factory:0,farm:0,development:0,market:0,mine:0,solar:0,barracks:0,railway:0,nuclear:0}],
-      ['other',{factory:0,farm:0,development:0,market:0,mine:0,solar:0,barracks:0,railway:0,nuclear:0}]
+      ['capital',{factory:0,farm:0,development:0,market:0,mine:0,solar:0,barracks:0,railway:0,nuclear:0,port:0}],
+      ['player-region',{factory:0,farm:0,development:0,market:0,mine:0,solar:0,barracks:0,railway:0,nuclear:0,port:0}]
     ]);
     const cityBuildings=new Map([
-      ['ai:other',{airport:0,port:0,commercial:0,bank:0,hospital:0}]
+      ['ai:capital',{airport:0,port:0,commercial:0,bank:1,hospital:0}],
+      ['player:capital',{airport:0,port:0,commercial:0,bank:1,hospital:0}]
     ]);
-    const citiesByRegion=new Map([['capital',[]],['other',[CITIES[1]]]]);
+    const citiesByRegion=new Map([['capital',[CITIES[0]]],['player-region',[CITIES[1]]]]);
     const cityById=new Map(CITIES.map(city=>[city.id,city]));
-    const constructionPositions=new Map();
+    const constructionPositions=new Map(),constructionPurchases=new Map(),constructionQueue=[];
+    let nextConstructionId=1,activeConstruction=null;
     const constructionMarkerKey=(regionId,buildingId,cityId)=>JSON.stringify([regionId,buildingId,cityId]);
-    const getConstructionOption=(regionId,buildingId,cityId)=>({
-      id:buildingId,level:0,disabled:false,maxLevel:10,coastalRequired:false
-    });
     const syncConstructionMarker=()=>{};
+    const constructionReports=[];
+    const reportConstructionResult=(...args)=>constructionReports.push(args);
     let registered=null;
     const GameTime={onDay:fn=>{registered=fn;}};
+    ${section(core, 'const CONSTRUCTION_TYPES=', 'const isMapPreview=')}
+    ${ledgerSource}
+    const treasury=window.ECONOMY.createLedger(CITIES,ids,owner);
+    treasury.credit(new Map([['ai:capital',1500000]]));
+    const laws={corporateTax:0};
+    const CORPORATE_TAX_LEVELS=[0,10,15,20,25,30,40];
+    ${section(economy, 'function getPurchaseCost(', 'function getControlledPopulation()')}
+    ${section(economy, 'function getConstructionOption(', 'function getConstructionData(')}
+    ${section(economy, 'function advanceConstruction(){', 'function resetConstruction(){')}
     ${aiSource}
   `,context);
+  return context;
+}
+
+test('AI construction pays the actual upgrade price and follows the construction queue', () => {
+  const context=createAiEconomy();
+  assert.equal(vm.runInContext("regionBuildings.get('capital').factory",context),1);
+  vm.runInContext('randomValues=[0.6,0.1,0]',context);
+  vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,3,1)))",context);
+  assert.equal(vm.runInContext("treasury.total('ai')",context),1200000);
+  assert.equal(vm.runInContext("constructionQueue[0].cost",context),1800000);
+  assert.equal(vm.runInContext("constructionQueue[0].nationId",context),'ai');
   assert.equal(vm.runInContext("regionBuildings.get('capital').factory",context),1);
   vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,3,1)))",context);
-  assert.ok(vm.runInContext("[...regionBuildings.values()].some(buildings=>Object.values(buildings).some(level=>level>0))",context));
+  assert.equal(vm.runInContext('constructionQueue.length',context),1);
+  vm.runInContext("for(let i=0;i<19;i++)advanceConstruction()",context);
+  assert.equal(vm.runInContext("regionBuildings.get('capital').factory",context),1);
+  vm.runInContext('advanceConstruction()',context);
+  assert.equal(vm.runInContext("regionBuildings.get('capital').factory",context),2);
+  assert.equal(vm.runInContext("constructionPurchases.get(constructionMarkerKey('capital','factory',null))[0].cost",context),1800000);
+  assert.equal(vm.runInContext('constructionReports.length',context),0);
+  assert.equal(vm.runInContext("treasury.total('player')",context),1500000);
+});
+
+test('AI only queues affordable buildings and can build after receiving funds', () => {
+  const context=createAiEconomy();
+  vm.runInContext("treasury.spend('ai',3100000,true); randomValues=[0.6,0.1]",context);
+  vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,3,1)))",context);
+  assert.equal(vm.runInContext('constructionQueue.length',context),0);
+  assert.equal(vm.runInContext("treasury.total('ai')",context),-100000);
+  vm.runInContext("treasury.credit(new Map([['ai:capital',200000]])); randomValues=[0.6,0.1]",context);
+  vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,6,1)))",context);
+  assert.equal(vm.runInContext('constructionQueue.length',context),0);
+  assert.equal(vm.runInContext("treasury.total('ai')",context),100000);
+  vm.runInContext("treasury.credit(new Map([['ai:capital',400000]])); randomValues=[0.6,0.9,0]",context);
+  vm.runInContext("window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,9,1)))",context);
+  assert.equal(vm.runInContext('constructionQueue[0].buildingId',context),'farm');
+  assert.equal(vm.runInContext('constructionQueue[0].cost',context),400000);
+  assert.equal(vm.runInContext("treasury.total('ai')",context),100000);
+});
+
+test('AI city buildings are paid for and cancelled if their state changes owner', () => {
+  const context=createAiEconomy();
+  vm.runInContext("randomValues=[0.6,0.9,0]; window.AI_ECONOMY.processQuarter(new Date(Date.UTC(2022,3,1)))",context);
+  assert.equal(vm.runInContext('constructionQueue[0].buildingId',context),'commercial');
+  assert.equal(vm.runInContext('constructionQueue[0].cityId',context),'ai:capital');
+  assert.equal(vm.runInContext("treasury.total('ai')",context),2200000);
+  vm.runInContext("owner.capital='player'; advanceConstruction()",context);
+  assert.equal(vm.runInContext('constructionQueue.length',context),0);
+  assert.equal(vm.runInContext("cityBuildings.get('ai:capital').commercial",context),0);
 });
 
 test('construction markers grow with zoom but keep their chosen coordinates', () => {

@@ -28,14 +28,19 @@ function createGameMenu() {
     }
     const document = new Document(), child = new Document();
     document.frames.push({contentDocument: child});
-    const ids = ['game-menu', 'game-menu-resume', 'game-menu-reset', 'game-menu-main'];
+    const ids = [
+      'game-menu', 'game-menu-resume', 'game-menu-save', 'game-menu-reset',
+      'game-menu-main', 'save-manager-overlay'
+    ];
     const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
+    elements['save-manager-overlay'].hidden = true;
     const $ = id => elements[id];
     const window = {location: {href: 'http://localhost/map/kartta.html?country=de'}, top: {location: {}}};
     let isMapPreview = false, pendingConstructionPlacement = null, supportOrdersActive = false;
     const constructionOverlay = new Element(), managementPanel = new Element();
     const troopInterfaceOverlay = new Element();
-    const lawsOverlay = new Element(), rankingsOverlay = new Element(), peaceOptions = new Element();
+    const lawsOverlay = new Element(), rankingsOverlay = new Element(), economyOverlay = new Element();
+    const peaceOptions = new Element();
     document.activeElement = new Element();
     const originalFocus = document.activeElement;
     ${source}
@@ -54,12 +59,20 @@ test('Escape toggles the menu and restores focus; Tab stays inside', () => {
   assert.equal(vm.runInContext('gameMenu.hidden', ctx), false);
   assert.equal(vm.runInContext('document.activeElement === gameMenuButtons[0]', ctx), true);
   vm.runInContext("key(document, 'Tab', {shiftKey:true})", ctx);
-  assert.equal(vm.runInContext('document.activeElement === gameMenuButtons[2]', ctx), true);
+  assert.equal(vm.runInContext('document.activeElement === gameMenuButtons[3]', ctx), true);
   vm.runInContext("key(document, 'Tab')", ctx);
   assert.equal(vm.runInContext('document.activeElement === gameMenuButtons[0]', ctx), true);
   vm.runInContext("key(document, 'Escape')", ctx);
   assert.equal(vm.runInContext('gameMenu.hidden', ctx), true);
   assert.equal(vm.runInContext('document.activeElement === originalFocus', ctx), true);
+});
+
+test('Escape closes save management before closing the game menu', () => {
+  const ctx = createGameMenu();
+  vm.runInContext("key(document, 'Escape'); saveManagerOverlay.hidden=false; key(document, 'Escape')", ctx);
+  assert.equal(vm.runInContext('saveManagerOverlay.hidden', ctx), true);
+  assert.equal(vm.runInContext('gameMenu.hidden', ctx), false);
+  assert.equal(vm.runInContext('document.activeElement === gameMenuButtons[1]', ctx), true);
 });
 
 test('Escape works from a game iframe but leaves existing panels to their handlers', () => {
@@ -80,11 +93,17 @@ test('Escape leaves the country rankings to their close handler', () => {
   assert.equal(vm.runInContext('gameMenu.hidden', ctx), true);
 });
 
+test('Escape leaves the economy screen to its close handler', () => {
+  const ctx = createGameMenu();
+  vm.runInContext("economyOverlay.hidden=false; key(document, 'Escape')", ctx);
+  assert.equal(vm.runInContext('gameMenu.hidden', ctx), true);
+});
+
 test('reset and main menu navigate the whole campaign to their respective screens', () => {
   const ctx = createGameMenu();
-  vm.runInContext('gameMenuButtons[1].click()', ctx);
-  assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/valikko.html');
   vm.runInContext('gameMenuButtons[2].click()', ctx);
+  assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/valikko.html');
+  vm.runInContext('gameMenuButtons[3].click()', ctx);
   assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/paa_valikko.html');
 });
 
