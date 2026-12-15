@@ -31,6 +31,7 @@ function gameSaveState(){
       loanInterest:[...loanInterestBalances.entries()],
       laws:{...laws},
       manpowerSpent,
+      randomEvents:getRandomEventSave(),
       troops:[...troopsByRegion.entries()].map(([id,troops])=>[id,clone(troops)]),
       aircraft:clone(aircraft),
       ships:clone(ships),
@@ -81,6 +82,7 @@ function validateGameSave(saved){
     throw new Error('This saved game has an unsupported format.');
   }
   const data=saved.data;
+  if(data.randomEvents!==undefined)validateRandomEvents(data.randomEvents);
   const savedLoans=new Map(data.loans||[]);
   const isEntries=(entries,knownIds)=>Array.isArray(entries)
     &&entries.length===knownIds.size
@@ -297,6 +299,7 @@ function restoreGameSave(saved){
   selectedShipIds.clear();
   selectedTroopIds.clear();
   GameTime.restore(data.time);
+  restoreRandomEvents(data.randomEvents);
 
   const selection=data.selection||{};
   if(selection.regionId&&regions.has(selection.regionId)){

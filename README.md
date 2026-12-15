@@ -133,6 +133,10 @@ individually in Military or select a group by clicking its map marker. Aircraft
 and ship markers show a health bar; grouped markers show their combined health.
 Aircraft and ships use their own movement and attack orders; merge and frontline
 orders apply only to ground units.
+Regular infantry has higher defence than airborne or motorized infantry, which
+trade it for deployment options or speed. Artillery hits hardest but has weak
+defence; self-propelled artillery trades firepower for mobility and protection.
+Tanks combine high attack with stronger defence and durability.
 Defending ground troops retreat to friendly territory rather than joining the
 capturing nation. If surrounded, they fight until destroyed. Peace-deal
 territory transfers move surviving troops to remaining friendly states; troops
@@ -140,6 +144,14 @@ with no territory left after full annexation are removed.
 Ground marches and land attacks take three times their former travel time.
 Crossing water or flying ground troops requires a transport ship or aircraft.
 Ships travel at half their former speed.
+The experimental national events cards sit at the bottom right of the map.
+A new event arrives 6–12 calendar months after the previous decision, never on
+the first of a month. The standard option costs the greater of €250,000 or twice
+monthly income, and the stronger option the greater of €750,000 or five times
+monthly income, rounded to the nearest €50,000. Skipping is free. A five-second
+notification announces a new decision; the event can be opened from its card
+and waits until you choose or skip.
+Decisions, temporary effects and the countdown are saved.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
 State income is shared between its cities in proportion to their base and city

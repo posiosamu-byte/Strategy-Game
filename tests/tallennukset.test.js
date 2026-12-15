@@ -99,7 +99,7 @@ test('rejects invalid map bounds before a save can be restored', () => {
 });
 
 test('campaign snapshots preserve unpaid loan interest', () => {
-  const context = vm.createContext({});
+  const context = vm.createContext({getRandomEventSave:()=>undefined});
   vm.runInContext(`
     const me='de';
     const GameTime={state:{timestamp:1,speed:1,paused:false},getDayProgress:()=>0};
@@ -136,7 +136,10 @@ test('campaign snapshots preserve unpaid loan interest', () => {
 });
 
 test('campaign saves round-trip tax, war goals, territory baselines and AI justifications', () => {
-  const context = vm.createContext({console});
+  let eventState={daysUntil:0,pending:{id:'border',costs:[10,30]},
+    active:[{id:'medical',option:1,daysLeft:42}],lastEvent:'medical'};
+  const context = vm.createContext({console,getRandomEventSave:()=>eventState,
+    validateRandomEvents:()=>{},restoreRandomEvents:state=>{eventState=state;}});
   const restoreEnd = source.indexOf('\nfunction postSaveManagerMessage(', end);
   assert.ok(restoreEnd > end);
   vm.runInContext(`
@@ -185,16 +188,22 @@ test('campaign saves round-trip tax, war goals, territory baselines and AI justi
   assert.equal(vm.runInContext("[...worldWars][0].defenderRegions.has('region1')", context), true);
   assert.equal(vm.runInContext("justifiedWarGoals.get('fr').regionIds.has('region1')", context), true);
   assert.equal(vm.runInContext("warGoalJustifications.get('fr').regionIds.has('region1')", context), true);
+  eventState=null;
+  vm.runInContext('restoreGameSave(saved)',context);
+  assert.equal(eventState.pending.id,'border');
+  assert.equal(eventState.active[0].daysLeft,42);
   vm.runInContext(`
     delete saved.data.wars[0].attackerRegions;
     delete saved.data.wars[0].defenderRegions;
     delete saved.data.aiWarJustifications;
     delete saved.data.laws.corporateTax;
+    delete saved.data.randomEvents;
     restoreGameSave(saved);
   `, context);
   assert.equal(vm.runInContext('laws.corporateTax', context), 0);
   assert.equal(vm.runInContext('aiWarJustifications.size', context), 0);
   assert.equal(vm.runInContext("[...worldWars][0].defenderRegions.has('region1')", context), true);
+  assert.equal(eventState,undefined);
 });
 
 test('validates new law levels and rejects malformed saved diplomacy', () => {

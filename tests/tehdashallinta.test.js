@@ -15,7 +15,7 @@ function section(source, start, end) {
 }
 
 function createGame() {
-  const context = vm.createContext({});
+  const context = vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
     class Element {
       constructor() {
@@ -237,7 +237,7 @@ test('troop recruitment uses one 30-day slot per state and queues later recruits
 function createAiEconomy() {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_talous.js'),'utf8');
   const ledgerSource=fs.readFileSync(path.join(__dirname,'..','src','economy','talous.js'),'utf8');
-  const context=vm.createContext({window:{},Date});
+  const context=vm.createContext({window:{},Date,getEventModifier:()=>1});
   vm.runInContext(`
     let randomValues=[];
     Math.random=()=>randomValues.length?randomValues.shift():0;

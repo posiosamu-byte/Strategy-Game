@@ -95,7 +95,7 @@ function moveSelectedTroop(destinationId){
     return false;
   }
   const troop=sourceTroops[troopIndex];
-  const attackDays=enemyCapture?getTroopAttackTravelDays(troop):0;
+  const attackDays=enemyCapture?getTroopAttackTravelDays(troop,owner[troopMoveSelection.fromRegionId]):0;
   const travelSchedule=enemyCapture?{hopDays:[attackDays],totalDays:attackDays}:getTroopTravelSchedule(troop,path);
   const totalDays=travelSchedule.totalDays;
   if(!totalDays){
@@ -125,6 +125,7 @@ function moveSelectedTroop(destinationId){
 
 // Palauttaa kaikki omistukset alkuasentoon.
 function resetGame(){
+  resetRandomEvents();
   troopMoveSelection=null;
   troopMovements.clear();
   selectedTroopIds.clear();

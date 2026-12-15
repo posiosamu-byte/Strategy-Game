@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Europe – strategy map prototype</title>
-<link rel="stylesheet" href="../tyylit.css?v=merge1">
-<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=escape-menu">
+<link rel="stylesheet" href="../tyylit.css?v=events4">
+<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=events4">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -32,6 +32,8 @@
   html.map-preview-mode #nation-hud,
   html.map-preview-mode #nation-gui,
   html.map-preview-mode #zoom,
+  html.map-preview-mode #event-hud,
+  html.map-preview-mode #event-notification,
   html.map-preview-mode #cities,
   html.map-preview-mode #construction-layer,
   html.map-preview-mode #tip,
@@ -5066,11 +5068,37 @@
   <iframe id="time-gui" src="../time/aikapalkki.html?v=manpower-hud" title="Game date, money, population and speed"></iframe>
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
+<div id="event-notification" role="status" aria-live="polite" hidden>
+  <strong>Events</strong>
+  <span>You have a new event decision!</span>
+</div>
+<aside id="event-hud" aria-label="National events">
+  <section class="event-hud-card" aria-labelledby="event-countdown-title">
+    <h2 id="event-countdown-title">Next event</h2>
+    <p id="event-countdown"></p>
+  </section>
+  <section id="event-current" class="event-hud-card" aria-labelledby="event-current-title" tabindex="-1">
+    <h2 id="event-current-title">Current event</h2>
+    <p id="event-current-summary"></p>
+    <ul id="event-current-effects"></ul>
+    <button id="event-open" type="button" aria-haspopup="dialog" hidden>Review event</button>
+  </section>
+</aside>
 </div>
 <iframe id="control-panel" src="../nation_control/ohjaus.html?v=escape-menu&amp;panel=decisions&amp;troops=expanded&amp;war-goals=plain&amp;prices=discount" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="combat-toast" hidden role="status" aria-live="polite"></div>
+<div id="event-overlay" hidden>
+  <section id="event-card" role="dialog" aria-modal="true" aria-labelledby="event-title">
+    <button id="event-close" type="button">Close</button>
+    <h2 id="event-title">National events</h2>
+    <p id="event-description"></p>
+    <div id="event-options"></div>
+    <button id="event-skip" type="button" hidden>Skip event</button>
+    <p id="event-status" role="status" aria-live="polite"></p>
+  </section>
+</div>
 <aside id="war-widget" hidden aria-label="Active war">
   <progress id="war-surrender-progress" max="100" value="0"></progress>
   <button id="war-enemy-button" type="button" aria-haspopup="menu">
@@ -5272,24 +5300,25 @@
 <script src="maatiedot.js" defer></script>
 <script src="../Populaatio/vaesto.js" defer></script>
 <script src="../muodostuvat_valtiot.js" defer></script>
-<script src="../troops/joukot.js?v=naval-rework" defer></script>
+<script src="../troops/joukot.js?v=merge-naval-events1" defer></script>
 <script src="../troops/laivasto.js?v=naval-rework" defer></script>
 <script src="../troops/ilmavoimat.js?v=merge-naval" defer></script>
 <script src="../troops/merireititys.js?v=naval-range" defer></script>
-<script src="../modules/ydin.js?v=coastline" defer></script>
-<script src="../modules/joukot.js?v=combat-rework" defer></script>
+<script src="../modules/ydin.js?v=events-combat-merge1" defer></script>
+<script src="../modules/joukot.js?v=events-combat-merge1" defer></script>
 <script src="../modules/diplomatia.js?v=ai-war-goals" defer></script>
-<script src="../modules/talous.js?v=merge-naval" defer></script>
+<script src="../modules/talous.js?v=merge-naval-events1" defer></script>
+<script src="../modules/satunnaistapahtumat.js?v=5" defer></script>
 <script src="../modules/tukijarjestelma.js?v=naval-rework" defer></script>
-<script src="../modules/tapahtumat.js?v=merge-naval" defer></script>
-<script src="../modules/piirto.js?v=merge-naval" defer></script>
-<script src="../modules/peli.js?v=merge-naval" defer></script>
+<script src="../modules/tapahtumat.js?v=merge-naval-events1" defer></script>
+<script src="../modules/piirto.js?v=merge-naval-events1" defer></script>
+<script src="../modules/peli.js?v=merge-naval-events1" defer></script>
 <script src="../modules/tilastot.js?v=rankings1" defer></script>
 <script src="../modules/kartta.js?v=merge-naval" defer></script>
 <script src="../modules/pelivalikko.js?v=merge1" defer></script>
 <script src="../ai_nation/tekoaly_talous.js?v=ai-economy" defer></script>
-<script src="../ai_nation/tekoaly_sotavoima.js?v=merge-naval" defer></script>
-<script src="../modules/tallennukset.js?v=merge1" defer></script>
+<script src="../ai_nation/tekoaly_sotavoima.js?v=merge-naval-events1" defer></script>
+<script src="../modules/tallennukset.js?v=merge-naval-events1" defer></script>
 <script>
 window.addEventListener('load', () => {
   if (window.parent !== window) window.parent.postMessage({ type: 'campaign-map-ready' }, '*');
