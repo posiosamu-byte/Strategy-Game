@@ -1,0 +1,13 @@
+STRATEGY GAME SUUNNITELMA
+--------------------------------------------
+1. Kartan teko ja siihen kaikki maiden maakunnat
+2. kaupunkient lisäys
+3. liput
+4. maavalinta ja main menu
+5. raha ja aika systeemi
+6. rakennus systeemi
+7. joukot ja muut maantoiminnot
+8. ilma ja merivoimat
+9. ai talous toiminnot
+10. ai joukkotoiminnot
+11. kuvakkeet jookoille ja rakennuksille
