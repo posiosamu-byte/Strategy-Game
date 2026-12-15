@@ -91,6 +91,54 @@ function layoutLabels(){
   });
 }
 
+let frontlineBorderPaths=null;
+const frontlineManpowerFormatter=new Intl.NumberFormat('en-US',{
+  notation:'compact',
+  maximumFractionDigits:1
+});
+function getFrontlineBorderPosition(regionId,enemyId){
+  if(!frontlineBorderPaths){
+    frontlineBorderPaths=new Map();
+    document.querySelectorAll('#borders .b').forEach(path=>{
+      const key=[path.dataset.a,path.dataset.b].sort().join('|');
+      if(!frontlineBorderPaths.has(key))frontlineBorderPaths.set(key,[]);
+      frontlineBorderPaths.get(key).push(path);
+    });
+  }
+  const [regionX,regionY]=R[regionId].lp;
+  let closestPoint=null,bestDistance=Infinity;
+  for(const neighborId of neighborsByRegion.get(regionId)||[]){
+    if(owner[neighborId]!==enemyId)continue;
+    const key=[regionId,neighborId].sort().join('|');
+    for(const path of frontlineBorderPaths.get(key)||[]){
+      const length=path.getTotalLength();
+      const samples=Math.max(1,Math.ceil(length/12));
+      for(let index=0;index<=samples;index++){
+        const point=path.getPointAtLength(length*index/samples);
+        const distance=Math.hypot(point.x-regionX,point.y-regionY);
+        if(distance<bestDistance){
+          bestDistance=distance;
+          closestPoint=point;
+        }
+      }
+    }
+  }
+  if(!closestPoint)return null;
+  return {
+    x:regionX+(closestPoint.x-regionX)*0.82,
+    y:regionY+(closestPoint.y-regionY)*0.82
+  };
+}
+function getEnemyFrontlineTarget(regionId){
+  const enemyId=owner[regionId];
+  for(const neighborId of neighborsByRegion.get(regionId)||[]){
+    if(owner[neighborId]!==me)continue;
+    if((troopsByRegion.get(neighborId)||[])
+      .some(troop=>frontlineAssignments.get(troop.id)===enemyId))return enemyId;
+  }
+  return null;
+}
+
 function renderTroopMarkers(){
   troopLayer.replaceChildren();
   const markerGroups=new Map();
@@ -103,7 +151,13 @@ function renderTroopMarkers(){
       const renderRegionId=unit.movement
         ?(unit.movement.currentRegionId||id)
         :id;
-      const groupKey=`${renderRegionId}|${id}|${unit.type}`;
+      const frontlineEnemyId=troopOwner===me
+        ?frontlineAssignments.get(unit.id)||null
+        :getEnemyFrontlineTarget(renderRegionId);
+      const frontlineBorderOwnerId=frontlineEnemyId
+        ?(troopOwner===me?frontlineEnemyId:me)
+        :null;
+      const groupKey=`${renderRegionId}|${id}|${unit.type}|${frontlineEnemyId||''}`;
       if(!markerGroups.has(groupKey)){
         markerGroups.set(groupKey,{
           renderRegionId,
@@ -114,6 +168,9 @@ function renderTroopMarkers(){
           unitIds:[],
           health:0,
           maxHealth:0,
+          manpower:0,
+          frontlineEnemyId,
+          frontlineBorderOwnerId,
           ownerId:owner[id],
           marching:Boolean(unit.movement)
         });
@@ -123,18 +180,27 @@ function renderTroopMarkers(){
       group.count+=(unit.count||1);
       group.health+=getTroopHealth(unit);
       group.maxHealth+=getTroopMaxHealth(unit);
+      group.manpower+=getStackManpower([unit]);
       group.marching=group.marching||Boolean(unit.movement);
       group.battling=group.battling||Boolean(unit.movement?.battling);
     });
   });
   markerGroups.forEach((group)=>{
-    const {renderRegionId,sourceRegionId,destinationRegionId,type,count,marching}=group;
+    const {
+      renderRegionId,sourceRegionId,destinationRegionId,type,count,marching,
+      frontlineEnemyId,frontlineBorderOwnerId
+    }=group;
     if(!GROUND_UNITS[type]){
       console.error(`Cannot render unknown troop type "${type}".`);
       return;
     }
     const [x,y]=R[renderRegionId].lp;
-    if(!isMapPointInView(x,y))return;
+    const frontlinePosition=frontlineEnemyId
+      ?getFrontlineBorderPosition(renderRegionId,frontlineBorderOwnerId)
+      :null;
+    const markerX=frontlinePosition?.x??x;
+    const markerY=frontlinePosition?.y??y;
+    if(!isMapPointInView(markerX,markerY))return;
     const sameRegionGroups=[...markerGroups.values()].filter(candidate=>candidate.renderRegionId===renderRegionId);
     const index=sameRegionGroups.indexOf(group);
     const offset=(index-(sameRegionGroups.length-1)/2)*19;
@@ -145,10 +211,12 @@ function renderTroopMarkers(){
       const located=findTroopRegion(troopId);
       return located&&located.regionId===sourceRegionId;
     }));
-    marker.setAttribute('transform',`translate(${x+offset} ${y})`);
+    marker.setAttribute('transform',`translate(${markerX+offset} ${markerY})`);
     marker.setAttribute('data-region',sourceRegionId);
     marker.dataset.unitIds=group.unitIds.join(',');
     marker.dataset.renderRegion=renderRegionId;
+    marker.dataset.x=String(markerX);
+    marker.dataset.y=String(markerY);
     marker.dataset.offset=String(offset);
     marker.setAttribute('role','button');
     marker.setAttribute('tabindex','0');
@@ -156,7 +224,9 @@ function renderTroopMarkers(){
     if(group.battling)marker.classList.add('battling');
     marker.setAttribute('aria-label',`Manage ${count} ${GROUND_UNITS[type].name}${count===1?'':' units'}${marching
       ?` marching from ${R[sourceRegionId].name} to ${R[destinationRegionId].name}`
-      :` in ${R[sourceRegionId].name}`}`);
+      :` in ${R[sourceRegionId].name}`}${frontlineEnemyId
+        ?` · ${frontlineManpowerFormatter.format(group.manpower)} manpower on frontline`
+        :''}`);
     const title=document.createElementNS(svgNamespace,'title');
     title.textContent=`${count} ${GROUND_UNITS[type].name}${count===1?'':' units'} ${marching?'marching from':'stationed in'} ${R[sourceRegionId].name}`;
     const hitArea=document.createElementNS(svgNamespace,'rect');
@@ -203,6 +273,21 @@ function renderTroopMarkers(){
       quantity.textContent=String(count);
       marker.appendChild(quantity);
     }
+    if(frontlineEnemyId){
+      const manpowerBackground=document.createElementNS(svgNamespace,'rect');
+      manpowerBackground.classList.add('troop-manpower-background');
+      manpowerBackground.setAttribute('x','-14');
+      manpowerBackground.setAttribute('y','9');
+      manpowerBackground.setAttribute('width','28');
+      manpowerBackground.setAttribute('height','9');
+      manpowerBackground.setAttribute('rx','4.5');
+      const manpowerLabel=document.createElementNS(svgNamespace,'text');
+      manpowerLabel.classList.add('troop-manpower-label');
+      manpowerLabel.setAttribute('x','0');
+      manpowerLabel.setAttribute('y','15.5');
+      manpowerLabel.textContent=frontlineManpowerFormatter.format(group.manpower);
+      marker.append(manpowerBackground,manpowerLabel);
+    }
     troopLayer.appendChild(marker);
   });
   updateTroopMarkerSizes();
@@ -225,7 +310,9 @@ function updateTroopMarkerSizes(){
     });
   }
   troopLayer.querySelectorAll('.troop-marker').forEach(marker=>{
-    const [x,y]=R[marker.dataset.renderRegion].lp;
+    const [regionX,regionY]=R[marker.dataset.renderRegion].lp;
+    const x=marker.dataset.x===undefined?regionX:Number(marker.dataset.x);
+    const y=marker.dataset.y===undefined?regionY:Number(marker.dataset.y);
     const offset=Number(marker.dataset.offset)*scale;
     marker.setAttribute('transform',`translate(${x+offset} ${y}) scale(${scale})`);
   });

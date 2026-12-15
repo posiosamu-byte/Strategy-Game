@@ -473,6 +473,26 @@ select {
   text-anchor: middle;
 }
 
+.troop-marker .troop-manpower-background {
+  fill: #1b4e37;
+  stroke: #fff;
+  stroke-width: .8;
+}
+
+.troop-marker.enemy .troop-manpower-background {
+  fill: #8f2626;
+}
+
+.troop-marker .troop-manpower-label {
+  fill: #fff;
+  stroke: #17201c;
+  stroke-width: .4px;
+  paint-order: stroke;
+  font: 700 5px/1 system-ui, sans-serif;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
 .city-dot {
   display: none;
   fill: #111;

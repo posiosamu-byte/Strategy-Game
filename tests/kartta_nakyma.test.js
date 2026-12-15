@@ -151,6 +151,69 @@ test('troop markers stay compact at close zoom and group offsets scale with them
   assert.match(vm.runInContext('markers[0].transform',ctx),/scale\(0\.164705/);
 });
 
+test('frontline troop markers show manpower on both sides and move toward their shared border', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    class Element {
+      constructor(tagName){
+        this.tagName=tagName;this.children=[];this.attributes={};this.dataset={};
+        this.classes=new Set();this.classList={
+          add:name=>this.classes.add(name),
+          toggle:(name,value)=>value?this.classes.add(name):this.classes.delete(name)
+        };
+      }
+      setAttribute(name,value){this.attributes[name]=value;}
+      append(...children){this.children.push(...children);}
+      appendChild(child){this.children.push(child);}
+    }
+    const border={
+      dataset:{a:'ally',b:'enemy'},
+      getTotalLength:()=>100,
+      getPointAtLength:distance=>({x:50,y:distance-50})
+    };
+    const document={
+      querySelectorAll:()=>[border],
+      createElementNS:(_,tag)=>new Element(tag)
+    };
+    const svgNamespace='svg',me='player';
+    const R={ally:{name:'Ally',lp:[0,0]},enemy:{name:'Enemy',lp:[100,0]}};
+    const owner={ally:'player',enemy:'enemy'};
+    const neighborsByRegion=new Map([['ally',new Set(['enemy'])],['enemy',new Set(['ally'])]]);
+    const frontlineAssignments=new Map([[1,'enemy']]);
+    const troopsByRegion=new Map([
+      ['ally',[{id:1,type:'infantry',count:1,health:10000}]],
+      ['enemy',[{id:2,type:'infantry',count:2,health:20000}]]
+    ]);
+    const selectedTroopIds=new Set();
+    const GROUND_UNITS={infantry:{name:'Infantry',maxHealth:10000,sprite:'infantry.png'}};
+    const troopLayer={
+      children:[],
+      replaceChildren(){this.children=[];},
+      appendChild(marker){this.children.push(marker);}
+    };
+    const isAtWarWith=()=>true,isMapPointInView=()=>true;
+    const getTroopHealth=unit=>unit.health;
+    const getTroopMaxHealth=unit=>unit.count*10000;
+    const getStackManpower=units=>units.reduce((sum,unit)=>
+      sum+unit.count*10000*unit.health/getTroopMaxHealth(unit),0);
+    const updateTroopMarkerSizes=()=>{};
+    ${section('let frontlineBorderPaths=null;', 'let troopMarkerSizeFrame=null;')}
+    renderTroopMarkers();
+  `,ctx);
+  assert.equal(vm.runInContext('troopLayer.children.length',ctx),2);
+  assert.match(vm.runInContext('troopLayer.children[0].attributes.transform',ctx),/^translate\(41 /);
+  assert.match(vm.runInContext('troopLayer.children[1].attributes.transform',ctx),/^translate\(59 /);
+  assert.ok(vm.runInContext(`
+    Math.abs(Number(troopLayer.children[0].attributes.transform.match(/translate\\(41 ([^)]+)/)[1]))<5
+    &&Math.abs(Number(troopLayer.children[1].attributes.transform.match(/translate\\(59 ([^)]+)/)[1]))<5
+  `,ctx));
+  assert.deepEqual(Array.from(vm.runInContext(
+    "troopLayer.children.map(marker=>marker.children.find(child=>child.classes.has('troop-manpower-label')).textContent)",
+    ctx
+  )),['10K','20K']);
+  assert.equal(vm.runInContext("troopLayer.children[1].classes.has('enemy')",ctx),true);
+});
+
 test('completed aircraft and ships render at their bases and scale with the map', () => {
   const ctx=vm.createContext({});
   vm.runInContext(`
