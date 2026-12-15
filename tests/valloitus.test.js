@@ -16,10 +16,7 @@ function section(start, end) {
   return source.slice(first, last);
 }
 
-test('ground defence is weaker and troop markers have a smaller on-screen target', () => {
-  const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'piirto.js'), 'utf8');
-  assert.match(rendering, /28\/\(17\*screenScale\)/);
-
+function createBattleContext() {
   const ctx = vm.createContext({});
   vm.runInContext(`
     const GROUND_UNITS={
@@ -31,6 +28,14 @@ test('ground defence is weaker and troop markers have a smaller on-screen target
     const getTroopMaxHealth=troop=>Math.max(GROUND_UNITS[troop.type].maxHealth*getTroopCount(troop),Number.isFinite(troop.maxHealth)?troop.maxHealth:0);
     ${section('function getStackCombatPower(', 'let combatToastTimer')}
   `, ctx);
+  return ctx;
+}
+
+test('ground defence is weaker and troop markers have a smaller on-screen target', () => {
+  const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'piirto.js'), 'utf8');
+  assert.match(rendering, /28\/\(17\*screenScale\)/);
+
+  const ctx = createBattleContext();
   const result = vm.runInContext(`
     const attackers=[{id:1,type:'infantry',count:1,health:1200,maxHealth:1200}],
       defenders=[{id:2,type:'infantry',count:1,health:1200,maxHealth:1200}];
@@ -41,6 +46,26 @@ test('ground defence is weaker and troop markers have a smaller on-screen target
   const oldDefenceDamage=(125*1.06)*0.3*((125*1.06)/((125*1.06)+100));
   assert.ok(result.attackDamage > oldAttackDamage);
   assert.ok(result.defenceDamage < oldDefenceDamage);
+});
+
+test('defensive bonuses and the entrenchment cap use 1.1', () => {
+  const ctx = createBattleContext();
+  const result = vm.runInContext(`
+    function battle(entrenchment) {
+      return resolveTroopBattleRound(
+        [{id:1,type:'infantry',count:2,health:2400,maxHealth:2400}],
+        [{id:2,type:'infantry',count:1,health:1200,maxHealth:1200}],
+        0,entrenchment
+      );
+    }
+    [battle(0),battle(0.5),battle(1.1),battle(1.5)];
+  `, ctx);
+  const damage = (attack, defence) => attack * 0.3 * attack / (attack + defence);
+  for (const [index, entrenchment] of [0, 0.5, 1.1, 1.1].entries()) {
+    const bonus = 1 + entrenchment + 0.05;
+    assert.ok(Math.abs(result[index].attackDamage - damage(200, 150 * 1.1 * bonus)) < 1e-10);
+    assert.ok(Math.abs(result[index].defenceDamage - damage(100 * 1.1 * bonus, 300)) < 1e-10);
+  }
 });
 
 test('troop panel expands and shrinks with its contents without losing height when hidden', () => {
