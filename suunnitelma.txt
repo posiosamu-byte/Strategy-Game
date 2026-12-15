@@ -11,3 +11,8 @@ STRATEGY GAME SUUNNITELMA
 9. ai talous toiminnot
 10. ai joukkotoiminnot
 11. kuvakkeet jookoille ja rakennuksille
+12. Diplomatia
+13. AI diplomatia
+14. Optimisaatio
+15. Loppu parannukset ja lisäykset
+16. Esitys
