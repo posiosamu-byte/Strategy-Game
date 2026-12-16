@@ -56,7 +56,7 @@ function updateLabelTerritories(){
 }
 
 function layoutLabels(){
-  const stage=svg.getBoundingClientRect(),placed=[];
+  const stage=svg.getBoundingClientRect(),placed=[],candidates=[];
   const matrix=svg.getScreenCTM();
   if(!matrix)return;
   const zoomScale=2050/Math.max(vb.w,CITY_SHRINK_START_WIDTH);
@@ -77,18 +77,23 @@ function layoutLabels(){
     label.style.display='block';
     label.style.left=`${position.x-stage.left}px`;
     label.style.top=`${position.y-stage.top}px`;
+    candidates.push(label);
+  });
+  const hidden=[];
+  candidates.forEach(label=>{
     const r=label.getBoundingClientRect();
     if(!r.width||r.right<stage.left||r.left>stage.right||r.bottom<stage.top||r.top>stage.bottom){
-      label.style.display='none';
+      hidden.push(label);
       return;
     }
     const bounds={left:r.left-2,right:r.right+2,top:r.top-1,bottom:r.bottom+1};
     if(placed.some(p=>bounds.left<p.right&&bounds.right>p.left&&bounds.top<p.bottom&&bounds.bottom>p.top)){
-      label.style.display='none';
+      hidden.push(label);
       return;
     }
     placed.push(bounds);
   });
+  hidden.forEach(label=>{label.style.display='none';});
 }
 
 let frontlineBorderPaths=null;

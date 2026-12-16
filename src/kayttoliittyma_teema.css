@@ -1,19 +1,24 @@
 @import url("osoitin.css?v=7");
-@import url("vieritysteema.css?v=1");
+@import url("vieritysteema.css?v=steel");
 
 :root {
-  --ui-background: #151d17;
-  --ui-panel: #202a22;
-  --ui-text: #f0ead9;
-  --ui-muted: #c1bba8;
-  --ui-border: #857552;
-  --ui-gold: #d7bc7c;
-  --ui-panel-fill: repeating-linear-gradient(135deg, rgba(222, 201, 143, .025) 0 1px, transparent 1px 8px),
-    linear-gradient(155deg, #353d2b, #121913);
-  --ui-section-fill: linear-gradient(145deg, #303b2b, #18221b);
-  --ui-section-inset: inset 0 0 0 2px #131c15, 0 2px 4px #0007;
-  --ui-button-fill: linear-gradient(#e0cea0, #b69d63 48%, #927b48 51%, #bba56e);
-  --ui-inset: inset 0 0 0 3px #1b241c, inset 0 0 0 4px #8e80554d, 0 12px 30px #0009;
+  --ui-background: #14191d;
+  --ui-panel: #222a30;
+  --ui-text: #eef1f3;
+  --ui-muted: #b8c0c6;
+  --ui-border: #7e8992;
+  --ui-metal: #c7d0d6;
+  --ui-panel-fill: repeating-linear-gradient(135deg, rgba(205, 214, 220, .025) 0 1px, transparent 1px 8px),
+    linear-gradient(155deg, #343d44, #11161a);
+  --ui-section-fill: linear-gradient(145deg, #303a42, #1b2228);
+  --ui-section-inset: inset 0 0 0 2px #11171b, 0 2px 4px #0007;
+  --ui-button-fill: linear-gradient(#f1f3f4, #c0c8ce 48%, #87929a 51%, #d2d8dc);
+  --ui-inset: inset 0 0 0 3px #1a2126, inset 0 0 0 4px #aab4bb4d, 0 12px 30px #0009;
+  --ui-corner-rivets:
+    radial-gradient(circle at 8px 8px, #dce2e6 0 1px, #56616a 1.5px 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 8px) 8px, #dce2e6 0 1px, #56616a 1.5px 2px, transparent 2.5px),
+    radial-gradient(circle at 8px calc(100% - 8px), #dce2e6 0 1px, #56616a 1.5px 2px, transparent 2.5px),
+    radial-gradient(circle at calc(100% - 8px) calc(100% - 8px), #dce2e6 0 1px, #56616a 1.5px 2px, transparent 2.5px);
 }
 
 :root.game-map {
@@ -22,8 +27,8 @@
   --ink: var(--ui-text);
   --mute: var(--ui-muted);
   --edge: var(--ui-border);
-  --btn: var(--ui-gold);
-  --btnink: #1d2016;
+  --btn: var(--ui-metal);
+  --btnink: #1a1f23;
 }
 
 .game-map .map-label {
@@ -34,10 +39,10 @@
 
 .game-map :is(#peace-dialog, #construction-interface-card, #laws-card,
   #troop-interface-card, #management-panel-card, #economy-card, #event-card,
-  #game-menu-card, #save-manager-card) {
+  #game-menu-card, #save-manager-card, #rankings-card) {
   border: 1px solid var(--ui-border);
-  border-radius: 5px;
-  background: var(--ui-panel-fill);
+  border-radius: 10px 3px;
+  background: var(--ui-corner-rivets), var(--ui-panel-fill);
   color: var(--ui-text);
   box-shadow: var(--ui-inset);
 }
@@ -51,16 +56,23 @@
 
 .game-map :is(.event-hud-card, #event-notification) {
   border: 1px solid var(--ui-border);
-  border-radius: 4px;
-  background: #18211a;
+  border-radius: 9px 3px;
+  background: var(--ui-corner-rivets), var(--ui-panel-fill);
   color: var(--ui-text);
-  box-shadow: inset 0 0 0 2px #121913, inset 0 0 0 3px #8e80554d, 0 6px 16px #0008;
+  box-shadow: inset 0 0 0 2px #11171b, inset 0 0 0 3px #aab4bb4d, 0 6px 16px #0008;
+}
+
+.game-map #rankings-open {
+  border-color: var(--ui-border);
+  border-radius: 8px 3px;
+  background: var(--ui-panel-fill);
+  box-shadow: inset 0 1px #dce2e655, inset 0 0 0 2px #171d21;
 }
 
 .game-map :is(#construction-title, #management-panel-title, #peace-war-name,
   #economy-title, #economy-card h3, #event-card h2, #event-card h3, .management-construction-section h3) {
   font-family: Georgia, "Times New Roman", serif;
-  color: #eee3c5;
+  color: #e2e7ea;
 }
 
 .game-map :is(#construction-close, #construction-upgrade, #construction-sell,
@@ -69,60 +81,60 @@
   #management-panel-close, #peace-options button, .ship-management-row button,
   .aircraft-management-row button, .management-panel-card button,
   .management-panel-actions button, #economy-overlay button, #event-card button, #event-open, .game-menu-actions button) {
-  border: 1px solid #ead8a8;
+  border: 1px solid #dce2e6;
   border-radius: 3px;
   background: var(--ui-button-fill);
-  color: #1d2016;
-  box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0006;
+  color: #1a1f23;
+  box-shadow: inset 0 0 0 2px #5a646c66, 0 3px 8px #0006;
   font-weight: 700;
 }
 
 .game-map #event-options button {
   border: 1px solid var(--ui-border);
-  background: #18211a;
+  background: #202830;
   color: var(--ui-text);
-  box-shadow: inset 0 0 0 2px #121913, inset 0 0 0 3px #8e80554d, 0 6px 16px #0008;
+  box-shadow: inset 0 0 0 2px #11171b, inset 0 0 0 3px #aab4bb4d, 0 6px 16px #0008;
 }
 .game-map #event-options button:not(:disabled):hover,
 .game-map #event-options button:focus-visible {
-  border-color: #e5cc91;
-  background: #303e2b;
+  border-color: #d7dfe4;
+  background: #364149;
 }
 @media (prefers-reduced-motion: no-preference) {
   .game-map #event-options button:not(:disabled):hover { transform: translateY(-3px) scale(1.015); }
 }
 
 .game-map #management-panel .management-panel-actions button[aria-pressed="true"] {
-  border-color: #f4e3b2;
-  background: #677052;
+  border-color: #f0f3f5;
+  background: #59646c;
   color: #fff;
 }
 
 .game-map :is(.management-panel-card, #peace-progress-grid div,
   .economy-summary article, .economy-loan-summary p, .economy-loan-controls article) {
-  border: 1px solid #746a4d;
+  border: 1px solid #6c7881;
   border-radius: 3px;
   background: var(--ui-section-fill);
   box-shadow: var(--ui-section-inset);
 }
 .game-map :is(.economy-summary span, .economy-loan-summary p, .economy-loan-controls label) {
-  color: #d7bc7c;
+  color: #c7d0d6;
   font: 700 10px/1.3 Georgia, "Times New Roman", serif;
   letter-spacing: .06em;
   text-transform: uppercase;
 }
 .game-map .economy-loan-summary strong { text-transform: none; }
 .game-map .economy-amount-stepper input {
-  border: 1px solid #746a4d;
+  border: 1px solid #6c7881;
   border-radius: 3px;
-  background: #18221b;
+  background: #202830;
   color: var(--ui-text);
 }
 .game-map :is(#laws-card, #troop-interface-card, #save-manager-card) { padding: 4px; }
 .game-map :is(#laws-frame, #troop-interface-frame) { background: transparent; }
 .game-map #management-panel .management-panel-card.selected {
-  border-color: #e5cc91;
-  background: #4a5038;
+  border-color: #d7dfe4;
+  background: #3c4750;
 }
 .game-map :is(#construction-sell, #surrender) {
   border-color: #cb8c78;
@@ -139,44 +151,67 @@
   --ink: var(--ui-text);
   --mute: var(--ui-muted);
   --edge: var(--ui-border);
-  --btn: var(--ui-gold);
-  --btnink: #1d2016;
+  --btn: var(--ui-metal);
+  --btnink: #1a1f23;
 }
 
 .game-control #control {
   border-color: var(--ui-border);
-  background: var(--ui-panel-fill);
+  background:
+    linear-gradient(#14191da3, #14191da3),
+    url("Menu_kuvat/command-emblem.svg?v=warfront") center 58% / min(80%, 320px) auto no-repeat,
+    repeating-linear-gradient(0deg, #b1c2cc08 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(90deg, #b1c2cc08 0 1px, transparent 1px 48px),
+    var(--ui-panel-fill);
+  box-shadow: inset 3px 0 #11171b, inset 4px 0 #aab4bb55;
+}
+
+.game-control #control > header,
+.game-control .decision-card {
+  padding: 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px 3px;
+  background: var(--ui-corner-rivets), var(--ui-section-fill);
+  box-shadow: var(--ui-section-inset);
+}
+
+.game-control #control > header .eyebrow {
+  color: var(--ui-metal);
+}
+
+.game-control .control-brand {
+  background: linear-gradient(90deg, transparent, #b6c1c888, transparent) center 14px / 75% 1px no-repeat;
 }
 
 .game-control :is(h1, h2, h3) {
   font-family: Georgia, "Times New Roman", serif;
-  color: #eee3c5;
+  color: #e2e7ea;
 }
 
 .game-control :is(#stat, .construction-group, #recruit-panel, #war-goal-panel,
   #war-status, #war-justification) {
-  border-color: #746a4d;
+  border-color: #6c7881;
   border-radius: 4px;
-  background: #18221b;
+  background: #202830;
 }
 
 .game-control #control .act {
-  border: 1px solid #ead8a8;
+  border: 1px solid #dce2e6;
   border-radius: 3px;
   background: var(--ui-button-fill);
-  color: #1d2016;
-  box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0006;
+  color: #1a1f23;
+  box-shadow: inset 0 0 0 2px #5a646c66, 0 3px 8px #0006;
 }
 
 .game-control #control :is(.management-tabs, .city-list) .act {
-  border-color: #746a4d;
-  background: linear-gradient(#384132, #242e25);
+  border-color: #6c7881;
+  background: linear-gradient(#3c464e, #252d33);
   color: var(--ui-text);
 }
 
 .game-control #control :is(.management-tabs, .city-list) .act[aria-pressed="true"] {
-  border-color: #e8d39e;
-  background: #5c5b3e;
+  border-color: #dce2e6;
+  background: #4a555e;
   color: #fff;
 }
 .game-control #control #reset {
@@ -193,28 +228,28 @@
   flex: 0 0 16px;
   place-content: center;
   margin: 0 4px 0 0;
-  border: 1px solid #aa9564;
+  border: 1px solid #9ba6ad;
   border-radius: 3px;
-  background: #18221b;
+  background: #202830;
   vertical-align: middle;
 }
 .game-control #war-goal-panel input[type="checkbox"]::before {
   content: "";
   width: 4px;
   height: 8px;
-  border: solid #1d2016;
+  border: solid #1a1f23;
   border-width: 0 2px 2px 0;
   transform: rotate(45deg) scale(0);
 }
 .game-control #war-goal-panel input[type="checkbox"]:checked {
-  border-color: #ead8a8;
+  border-color: #dce2e6;
   background: var(--ui-button-fill);
 }
 .game-control #war-goal-panel input[type="checkbox"]:checked::before {
   transform: rotate(45deg) scale(1);
 }
 .game-control #war-goal-panel input[type="checkbox"]:focus-visible {
-  outline: 2px solid #fff2ca;
+  outline: 2px solid #f1f4f6;
   outline-offset: 2px;
 }
 .game-control #war-goal-panel input[type="checkbox"]:disabled { opacity: .5; }
@@ -226,56 +261,69 @@
 
 .game-hud #time-panel {
   border: 1px solid var(--ui-border);
-  background: var(--ui-panel-fill);
-  box-shadow: var(--ui-inset);
+  border-radius: 10px 3px;
+  background: var(--ui-corner-rivets),
+    linear-gradient(180deg, #667078 0%, #30383f 7%, #151b1f 90%, #4b555d 100%);
+  box-shadow: inset 0 0 0 2px #151b20, inset 0 0 0 3px #aab4bb66, 0 5px 12px #0009;
   color: var(--ui-text);
 }
-.game-hud :is(#money-panel, #population-panel) { border-color: #746a4d; }
+.game-hud #time-panel section,
+.game-flag #flag-frame {
+  border-radius: 8px 3px;
+  background:
+    repeating-linear-gradient(0deg, #ffffff08 0 1px, transparent 1px 4px),
+    linear-gradient(165deg, #4a535a 0%, #30383e 20%, #20272c 52%, #151b20 100%);
+  box-shadow: inset 0 1px #dce2e655, inset 0 0 0 2px #171d21, 0 2px 4px #0009;
+}
+.game-hud :is(#money-panel, #population-panel) { border-color: #6c7881; }
 .game-hud :is(#money-label, #population-label, #monthly-economy, #population-change) { color: var(--ui-muted); }
 .game-hud #controls button {
-  border-color: #a69263;
-  background: #303b2e;
+  border-color: #a9b4bb;
+  background: #343e45;
   color: var(--ui-text);
 }
 .game-hud #controls button.active {
   background: var(--ui-button-fill);
-  color: #1d2016;
+  color: #1a1f23;
 }
 
 .game-flag #flag-frame {
   border-color: var(--ui-border);
-  background: var(--ui-panel);
+  background:
+    var(--ui-corner-rivets),
+    repeating-linear-gradient(0deg, #ffffff08 0 1px, transparent 1px 4px),
+    linear-gradient(165deg, #4a535a 0%, #30383e 20%, #20272c 52%, #151b20 100%);
 }
 
 .game-dialog { color-scheme: dark; color: var(--ui-text); background: var(--ui-panel-fill); }
 .game-units, .game-decisions { color-scheme: dark; color: var(--ui-text); background: transparent; }
 .game-dialog :is(h1, h2), .game-units :is(h1, h2), .game-decisions h2 {
   font-family: Georgia, "Times New Roman", serif;
-  color: #eee3c5;
+  color: #e2e7ea;
 }
 .game-dialog :is(.hint, #summary, #status, .stats span),
 .game-decisions :is(.eyebrow, .mute) { color: var(--ui-muted); }
 .game-dialog .stats div, .game-units .unit {
-  border: 1px solid #746a4d;
+  border: 1px solid #6c7881;
   border-radius: 3px;
   background: var(--ui-section-fill);
   box-shadow: var(--ui-section-inset);
 }
-.game-units .unit.selected { border-color: #e5cc91; background: #4a5038; }
-.game-units .portrait { background: #e4dcc6; }
+.game-units .unit.selected { border-color: #d7dfe4; background: #3c4750; }
+.game-units .portrait { background: #d9dfe3; }
 
 .game-dialog button,
 .game-units :is(button, .unit button, #command-actions button, #frontline-options button),
 .game-decisions #reform {
-  border: 1px solid #ead8a8;
+  border: 1px solid #dce2e6;
   border-radius: 3px;
   background: var(--ui-button-fill);
-  color: #1d2016;
-  box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0006;
+  color: #1a1f23;
+  box-shadow: inset 0 0 0 2px #5a646c66, 0 3px 8px #0006;
 }
 .game-dialog button.active, .game-units #frontline-options button.active {
-  border-color: #f4e3b2;
-  background: #677052;
+  border-color: #f0f3f5;
+  background: #59646c;
   color: #fff;
 }
 .game-units #units button[data-action="disband-unit"] {
@@ -284,8 +332,8 @@
   color: #fff;
 }
 .game-units #units button[aria-pressed="true"] {
-  border-color: #f4e3b2;
-  background: #677052;
+  border-color: #f0f3f5;
+  background: #59646c;
   color: #fff;
 }
 .game-decisions li.complete { color: #9cdb9f; }
@@ -294,7 +342,7 @@
   --line: var(--ui-border);
   --text: var(--ui-text);
   --muted: var(--ui-muted);
-  --copper: var(--ui-gold);
+  --copper: var(--ui-metal);
 }
 .game-saves body {
   background: var(--ui-background);
@@ -307,23 +355,23 @@
   box-shadow: var(--ui-inset);
 }
 .game-saves :is(.save-row, .notice) {
-  border-color: #746a4d;
+  border-color: #6c7881;
   border-radius: 3px;
   background: var(--ui-section-fill);
   box-shadow: var(--ui-section-inset);
 }
 .game-saves input {
-  border: 1px solid #746a4d;
+  border: 1px solid #6c7881;
   border-radius: 3px;
-  background: #18221b;
+  background: #202830;
   color: var(--ui-text);
 }
 .game-saves :is(button, .back-link, button.secondary) {
-  border: 1px solid #ead8a8;
+  border: 1px solid #dce2e6;
   border-radius: 3px;
   background: var(--ui-button-fill);
-  color: #1d2016;
-  box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0006;
+  color: #1a1f23;
+  box-shadow: inset 0 0 0 2px #5a646c66, 0 3px 8px #0006;
 }
 .game-saves button.danger {
   border-color: #cb8c78;
@@ -333,6 +381,6 @@
 
 :is(.game-map, .game-control, .game-hud, .game-flag, .game-dialog,
   .game-units, .game-decisions, .game-saves) :is(button, [role="button"], summary, .back-link):focus-visible {
-  outline: 2px solid #fff2ca;
+  outline: 2px solid #f1f4f6;
   outline-offset: 2px;
 }

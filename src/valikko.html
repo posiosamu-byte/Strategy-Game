@@ -5,19 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101713">
   <title>Warfront</title>
+  <link rel="icon" type="image/svg+xml" href="Menu_kuvat/command-emblem.svg?v=warfront">
   <style>
     :root {
       color-scheme: dark;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: #111710;
-      color: #f7f3e8;
+      background: #14191d;
+      color: #eef1f3;
       font-synthesis: none;
       text-rendering: optimizeLegibility;
-      --muted: #c1bba8;
-      --line: rgba(201, 178, 122, .3);
-      --accent: #d7bc7c;
-      --accent-soft: rgba(215, 188, 124, .15);
-      --panel: rgba(24, 31, 24, .97);
+      --muted: #b8c0c6;
+      --line: rgba(190, 202, 210, .32);
+      --accent: #c7d0d6;
+      --accent-soft: rgba(199, 208, 214, .15);
+      --panel: rgba(24, 30, 35, .97);
     }
 
     * { box-sizing: border-box; }
@@ -28,14 +29,14 @@
       margin: 0;
       background:
         linear-gradient(90deg, rgba(7, 12, 8, .83), rgba(12, 18, 12, .68)),
-        url("Menu_kuvat/post-war-forest.webp") center / cover no-repeat fixed;
+        url("Menu_kuvat/countrychoosingmenu.jpg") center / cover no-repeat fixed;
     }
 
     button, input { font: inherit; }
     button { color: inherit; }
 
     .menu {
-      width: min(1320px, 100%);
+      width: min(1600px, 100%);
       min-height: 100vh;
       margin: 0 auto;
       padding: 28px clamp(20px, 5vw, 72px) 40px;
@@ -52,15 +53,15 @@
 
     .main-menu-link {
       display: inline-flex;
-      min-height: 36px;
+      min-height: 44px;
       align-items: center;
       justify-self: start;
-      padding: 0 11px;
+      padding: 0 15px;
       border: 1px solid var(--line);
       border-radius: 3px;
-      background: rgba(18, 25, 19, .8);
-      color: #e2d2aa;
-      font-size: 11px;
+      background: rgba(24, 30, 35, .85);
+      color: #d2d9de;
+      font-size: 13px;
       font-weight: 800;
       letter-spacing: .08em;
       text-decoration: none;
@@ -76,12 +77,22 @@
     }
 
     .brand {
-      color: #e3d3a9;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #d7dee2;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: 20px;
+      font-size: 24px;
       font-weight: 750;
       letter-spacing: .17em;
       text-transform: uppercase;
+    }
+
+    .brand img {
+      width: 82px;
+      height: 62px;
+      object-fit: contain;
+      filter: drop-shadow(0 2px 4px #000b);
     }
 
     .intro {
@@ -96,38 +107,38 @@
     h1 {
       margin: 0;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: clamp(34px, 4vw, 52px);
+      font-size: clamp(40px, 4.5vw, 62px);
       font-weight: 500;
       letter-spacing: .01em;
       line-height: 1.05;
-      color: #eee3c5;
+      color: #e2e7ea;
       text-shadow: 0 2px 10px #000;
     }
 
     .intro-copy {
-      max-width: 500px;
+      max-width: 620px;
       margin: 10px 0 0;
       color: var(--muted);
-      font-size: 14px;
+      font-size: 17px;
       line-height: 1.65;
     }
 
     .setup {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 220px;
-      gap: 22px;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 26px;
       align-items: start;
     }
 
     .roster {
       min-width: 0;
-      padding: 18px;
-      border: 1px solid #857552;
+      padding: 22px;
+      border: 1px solid #7e8992;
       border-radius: 5px;
       background:
-        repeating-linear-gradient(135deg, rgba(222, 201, 143, .025) 0 1px, transparent 1px 8px),
-        linear-gradient(155deg, rgba(53, 61, 43, .97), rgba(18, 25, 19, .98));
-      box-shadow: inset 0 0 0 3px #1b241c, inset 0 0 0 4px #8e80554d, 0 12px 30px #0009;
+        repeating-linear-gradient(135deg, rgba(205, 214, 220, .025) 0 1px, transparent 1px 8px),
+        linear-gradient(155deg, rgba(52, 61, 68, .97), rgba(17, 22, 26, .98));
+      box-shadow: inset 0 0 0 3px #1a2126, inset 0 0 0 4px #aab4bb4d, 0 12px 30px #0009;
       isolation: isolate;
     }
 
@@ -141,9 +152,9 @@
 
     .roster-title {
       margin: 0;
-      color: #e2d2aa;
+      color: #d2d9de;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: 14px;
+      font-size: 17px;
       font-weight: 700;
       letter-spacing: .12em;
       text-transform: uppercase;
@@ -151,28 +162,29 @@
 
     .country-count {
       color: var(--muted);
-      font-size: 12px;
+      font-size: 14px;
       white-space: nowrap;
     }
 
     .search {
-      width: min(240px, 55%);
-      height: 38px;
-      padding: 0 12px;
+      width: min(300px, 55%);
+      height: 46px;
+      padding: 0 14px;
       border: 1px solid var(--line);
       border-radius: 3px;
       outline: none;
-      background: #151d17;
-      color: #f7f3e8;
+      background: #171d22;
+      color: #eef1f3;
+      font-size: 16px;
     }
 
     .search:focus-visible { border-color: var(--accent); }
-    .search::placeholder { color: #7f8a82; }
+    .search::placeholder { color: #89949c; }
 
     .continent-filter {
       display: flex;
-      gap: 6px;
-      margin-bottom: 10px;
+      gap: 8px;
+      margin-bottom: 14px;
       overflow-x: auto;
       scrollbar-width: none;
     }
@@ -180,22 +192,22 @@
     .continent-filter::-webkit-scrollbar { display: none; }
 
     .continent-button {
-      min-height: 32px;
-      padding: 0 11px;
+      min-height: 40px;
+      padding: 0 15px;
       border: 1px solid var(--line);
       border-radius: 3px;
-      background: linear-gradient(#384132, #242e25);
+      background: linear-gradient(#3c464e, #252d33);
       color: var(--muted);
       cursor: pointer;
-      font-size: 11px;
+      font-size: 13px;
       font-weight: 700;
       white-space: nowrap;
     }
 
     .continent-button[aria-pressed="true"] {
       border-color: var(--accent);
-      background: linear-gradient(#d5c18e, #a18a55);
-      color: #191b13;
+      background: linear-gradient(#f1f3f4, #aeb8bf);
+      color: #1a1f23;
     }
 
     .continent-button:focus-visible {
@@ -206,8 +218,8 @@
     .country-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 9px;
-      max-height: min(53vh, 480px);
+      gap: 11px;
+      max-height: min(58vh, 650px);
       overflow: auto;
       padding-right: 3px;
     }
@@ -216,11 +228,12 @@
       display: flex;
       min-width: 0;
       align-items: center;
-      gap: 8px;
-      padding: 11px;
+      gap: 10px;
+      min-height: 56px;
+      padding: 12px;
       border: 1px solid var(--country-color, var(--line));
       border-radius: 3px;
-      background: linear-gradient(145deg, #354034, #202a22);
+      background: linear-gradient(145deg, #343e45, #222a30);
       box-shadow: inset 0 1px #ffffff12, 0 2px 5px #0005;
       cursor: pointer;
       text-align: left;
@@ -229,32 +242,32 @@
 
     .country-card:hover {
       transform: translateY(-1px);
-      border-color: var(--country-color, rgba(232, 180, 92, .5));
-      background: linear-gradient(145deg, #4a5038, #2d382a);
+      border-color: var(--country-color, rgba(215, 223, 228, .6));
+      background: linear-gradient(145deg, #414c54, #2a3339);
     }
 
     .country-card[aria-pressed="true"] {
       border-color: var(--country-color, var(--accent));
-      background: linear-gradient(145deg, #5c5b3e, #354031);
-      box-shadow: inset 0 0 0 1px #e7d09a, 0 2px 8px #0008;
+      background: linear-gradient(145deg, #4a555e, #343e45);
+      box-shadow: inset 0 0 0 1px #dce2e6, 0 2px 8px #0008;
     }
 
     .flag-icon {
       display: inline-grid;
-      width: 27px;
-      height: 20px;
-      flex: 0 0 27px;
+      width: 34px;
+      height: 25px;
+      flex: 0 0 34px;
       place-items: center;
       overflow: hidden;
     }
 
     .country-flag { display: block; width: 100%; height: 100%; object-fit: fill; }
-    .country-emoji { font-size: 19px; line-height: 1; }
+    .country-emoji { font-size: 23px; line-height: 1; }
 
     .country-name {
       overflow: hidden;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: 13px;
+      font-size: 16px;
       font-weight: 600;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -264,23 +277,23 @@
       grid-column: 1 / -1;
       padding: 26px 8px;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 16px;
       text-align: center;
     }
 
     .selection-column {
       position: sticky;
       top: 20px;
-      width: 220px;
+      width: 280px;
     }
 
     .selection,
     .country-info {
       overflow: hidden;
-      border: 1px solid #a69263;
+      border: 1px solid #a9b4bb;
       border-radius: 5px;
       background: var(--panel);
-      box-shadow: inset 0 0 0 3px #1b241c, inset 0 0 0 4px #8e80554d, 0 12px 30px #0009;
+      box-shadow: inset 0 0 0 3px #1a2126, inset 0 0 0 4px #aab4bb4d, 0 12px 30px #0009;
     }
 
     .selected-color {
@@ -289,12 +302,12 @@
       transition: background .15s ease;
     }
 
-    .selection-content { padding: 20px 16px 16px; }
+    .selection-content { padding: 24px 20px 20px; }
 
     .selection-label {
       margin: 0 0 12px;
       color: var(--muted);
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 750;
       letter-spacing: .17em;
       text-transform: uppercase;
@@ -307,23 +320,24 @@
       min-height: 52px;
       margin: 0 0 6px;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: 27px;
+      font-size: 31px;
       font-weight: 500;
       line-height: 1.15;
+      overflow-wrap: anywhere;
     }
 
     .selected-name .flag-icon {
-      width: 34px;
-      height: 26px;
-      flex-basis: 34px;
+      width: 40px;
+      height: 30px;
+      flex-basis: 40px;
     }
 
-    .selected-name .country-emoji { font-size: 25px; }
+    .selected-name .country-emoji { font-size: 30px; }
 
     .selected-code {
       margin: 0 0 14px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: 13px;
       letter-spacing: .12em;
       text-transform: uppercase;
     }
@@ -332,24 +346,24 @@
       min-height: 38px;
       margin: 0 0 16px;
       color: var(--muted);
-      font-size: 12px;
+      font-size: 15px;
       line-height: 1.6;
     }
 
     .start-button {
       display: flex;
       width: 100%;
-      min-height: 48px;
+      min-height: 56px;
       align-items: center;
       justify-content: center;
       gap: 10px;
-      border: 1px solid #ead8a8;
+      border: 1px solid #dce2e6;
       border-radius: 3px;
-      background: linear-gradient(#e0cea0, #b69d63 48%, #927b48 51%, #bba56e);
-      box-shadow: inset 0 0 0 2px #6a583866, 0 3px 8px #0009;
-      color: #1d2016;
+      background: linear-gradient(#f1f3f4, #c0c8ce 48%, #87929a 51%, #d2d8dc);
+      box-shadow: inset 0 0 0 2px #5a646c66, 0 3px 8px #0009;
+      color: #1a1f23;
       cursor: pointer;
-      font-size: 12px;
+      font-size: 14px;
       font-weight: 800;
       letter-spacing: .1em;
       text-transform: uppercase;
@@ -378,39 +392,43 @@
       min-height: 18px;
       margin: 10px 0 0;
       color: #f0ad9e;
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.5;
     }
 
     .country-info {
       margin-top: 16px;
-      padding: 16px;
+      padding: 20px;
     }
 
     .country-info h3 {
       margin: 0 0 12px;
-      color: #e2d2aa;
-      font: 700 15px Georgia, "Times New Roman", serif;
+      color: #d2d9de;
+      font: 700 18px Georgia, "Times New Roman", serif;
     }
 
     .country-stats { margin: 0; }
     .country-stats div {
-      padding: 8px 0;
+      padding: 10px 0;
       border-top: 1px solid var(--line);
     }
     .country-stats dt {
       color: var(--muted);
-      font-size: 10px;
+      font-size: 12px;
       letter-spacing: .08em;
       text-transform: uppercase;
     }
     .country-stats dd {
       margin: 3px 0 0;
       overflow-wrap: anywhere;
-      color: #f7f3e8;
-      font-size: 13px;
+      color: #eef1f3;
+      font-size: 15px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 1150px) {
+      .country-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     .transition-screen {
@@ -457,13 +475,13 @@
     }
   </style>
   <link rel="stylesheet" href="osoitin.css?v=7">
-  <link rel="stylesheet" href="vieritysteema.css?v=1">
+  <link rel="stylesheet" href="vieritysteema.css?v=steel">
 </head>
 <body>
   <main class="menu" id="menu">
     <header class="topbar">
       <a class="main-menu-link" href="paa_valikko.html">← Back to main menu</a>
-      <div class="brand">Warfront</div>
+      <div class="brand"><img src="Menu_kuvat/command-emblem.svg?v=warfront" alt="">Warfront</div>
     </header>
 
     <section class="intro">

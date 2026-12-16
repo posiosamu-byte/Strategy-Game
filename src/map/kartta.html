@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Warfront – strategy map</title>
-<link rel="stylesheet" href="../tyylit.css?v=events4">
-<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=events4">
+<link rel="icon" type="image/svg+xml" href="../Menu_kuvat/command-emblem.svg?v=warfront">
+<link rel="stylesheet" href="../tyylit.css?v=sea-depth">
+<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=steel-management">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -5062,10 +5063,10 @@
 </div>
 <div id="top-hud">
   <div id="nation-hud">
-    <iframe id="nation-gui" src="../nation_control/valtio_nakyma.html?v=manpower-hud" title="Controlled nation flag"></iframe>
+    <iframe id="nation-gui" src="../nation_control/valtio_nakyma.html?v=steel-corners" title="Controlled nation flag"></iframe>
     <button id="rankings-open" type="button" aria-haspopup="dialog">Country rankings</button>
   </div>
-  <iframe id="time-gui" src="../time/aikapalkki.html?v=manpower-hud" title="Game date, money, population and speed"></iframe>
+  <iframe id="time-gui" src="../time/aikapalkki.html?v=income-colors" title="Game date, money, population and speed"></iframe>
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
 <div id="event-notification" role="status" aria-live="polite" hidden>
@@ -5085,7 +5086,7 @@
   </section>
 </aside>
 </div>
-<iframe id="control-panel" src="../nation_control/ohjaus.html?v=escape-menu&amp;panel=decisions&amp;troops=expanded&amp;war-goals=plain&amp;prices=discount&amp;brand=warfront-metal" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/ohjaus.html?v=escape-menu&amp;panel=decisions&amp;troops=expanded&amp;war-goals=plain&amp;prices=discount&amp;brand=warfront-metal&amp;finish=warfront-crest" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="combat-toast" hidden role="status" aria-live="polite"></div>
@@ -5311,7 +5312,7 @@
 <script src="../modules/satunnaistapahtumat.js?v=5" defer></script>
 <script src="../modules/tukijarjestelma.js?v=naval-rework" defer></script>
 <script src="../modules/tapahtumat.js?v=merge-naval-events1" defer></script>
-<script src="../modules/piirto.js?v=merge-naval-events1" defer></script>
+<script src="../modules/piirto.js?v=batched-labels" defer></script>
 <script src="../modules/peli.js?v=merge-naval-events1" defer></script>
 <script src="../modules/tilastot.js?v=rankings1" defer></script>
 <script src="../modules/kartta.js?v=merge-naval" defer></script>

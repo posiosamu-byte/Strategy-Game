@@ -200,6 +200,45 @@ test('off-screen map points are excluded with a small render padding', () => {
   assert.equal(vm.runInContext('isMapPointInView(150,500)',ctx),false);
 });
 
+test('country labels keep their priority and reappear when overlap or viewport changes', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const calls=[];
+    const makeLabel=()=>({
+      style:new Proxy({},{set(target,key,value){calls.push('write');target[key]=value;return true;}}),
+      getBoundingClientRect(){
+        calls.push('read');
+        const x=parseFloat(this.style.left),y=parseFloat(this.style.top);
+        return {left:x-10,right:x+10,top:y-5,bottom:y+5,width:20};
+      }
+    });
+    const labelRecords=[
+      {id:'small',label:makeLabel(),area:10,point:{x:54,y:50},baseFontSize:12},
+      {id:'large',label:makeLabel(),area:100,point:{x:50,y:50},baseFontSize:12},
+      {id:'outside',label:makeLabel(),area:1,point:{x:250,y:50},baseFontSize:12}
+    ];
+    const svg={
+      getBoundingClientRect:()=>({left:0,top:0,right:200,bottom:200}),
+      getScreenCTM:()=>({}),
+      createSVGPoint:()=>({matrixTransform(){return {x:this.x,y:this.y};}})
+    };
+    const vb={w:500},MIN_MAP_ZOOM_WIDTH=40;
+    const CITY_SHRINK_START_WIDTH=400,CITY_SHRINK_END_WIDTH=50,COUNTRY_LABEL_CLOSE_ZOOM_SHRINK=0.15;
+    const isMapPreview=false,me='large';
+    ${section('function layoutLabels(){', 'let frontlineBorderPaths=null;')}
+    layoutLabels();
+  `,ctx);
+  assert.equal(vm.runInContext("calls.slice(calls.indexOf('read'),calls.lastIndexOf('read')).includes('write')",ctx),false);
+  assert.deepEqual(Array.from(vm.runInContext('labelRecords.map(record=>record.label.style.display)',ctx)),
+    ['none','block','none']);
+  vm.runInContext('labelRecords[0].point.x=120; labelRecords[2].point.x=180; layoutLabels()',ctx);
+  assert.deepEqual(Array.from(vm.runInContext('labelRecords.map(record=>record.label.style.display)',ctx)),
+    ['block','block','block']);
+  vm.runInContext('vb.w=40; layoutLabels()',ctx);
+  assert.deepEqual(Array.from(vm.runInContext('labelRecords.map(record=>record.label.style.display)',ctx)),
+    ['none','none','none']);
+});
+
 test('off-screen cities are hidden and restored with current sizing when the viewport moves', () => {
   const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
   const start=core.indexOf('function updateCityLabelSizes(){');
