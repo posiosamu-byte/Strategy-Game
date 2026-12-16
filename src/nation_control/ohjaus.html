@@ -190,6 +190,11 @@
       margin-top: 8px;
     }
 
+    #alliance-tab {
+      width: 100%;
+      margin-top: 12px;
+    }
+
     .management-tabs,
     .city-list {
       display: grid;
@@ -401,6 +406,7 @@
       <progress id="war-justification-progress" max="90" value="0"></progress>
     </aside>
     <section id="nation-decisions" hidden aria-label="National decisions"></section>
+    <button id="alliance-tab" class="act" type="button" data-action="management-tab" data-tab="alliances">Alliances</button>
     <footer class="control-brand">
       <svg viewBox="0 0 1200 300" role="img" aria-label="Warfront">
         <defs>
@@ -853,7 +859,7 @@
         warJustification.hidden = true;
         const tabs = document.createElement('div');
         tabs.className = 'management-tabs';
-        [['overview', 'Overview'], ['military', 'Military'], ['construction', 'Construction'], ['recruit', 'Recruit'], ['debug', 'Debug']].forEach(([tab, label]) => {
+        [['overview', 'Overview'], ['military', 'Military'], ['construction', 'Construction'], ['recruit', 'Recruit']].forEach(([tab, label]) => {
           const button = document.createElement('button');
           button.className = 'act';
           button.type = 'button';

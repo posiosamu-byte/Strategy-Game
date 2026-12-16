@@ -170,77 +170,10 @@ test('management tabs open a centered panel with unit and building cards', () =>
   assert.match(eventsSource,/renderManagementRecruitment/);
   assert.match(eventsSource,/renderManagementConstruction/);
   assert.match(eventsSource,/renderManagementMilitary/);
-  assert.match(eventsSource,/renderManagementDebug/);
-  assert.match(eventsSource,/management-debug-annex-nation/);
-  assert.match(eventsSource,/management-debug-annex-state/);
-  assert.match(eventsSource,/Add €1,000,000,000/);
-  assert.match(eventsSource,/debug-fps-counter/);
+  assert.match(eventsSource,/renderManagementAlliances/);
+  assert.doesNotMatch(eventsSource,/management-debug-/);
   assert.ok(eventsSource.includes('../troops/unit_sprite/${definition.sprite'));
   assert.ok(eventsSource.includes('../construction icons/${encodeURIComponent(icon)}'));
-});
-
-test('debug annex transfers only foreign states and refreshes ownership-dependent state',()=>{
-  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
-  const start=events.indexOf('function annexDebugRegions(');
-  const end=events.indexOf('\nfunction createManagementCard(',start);
-  assert.ok(start>=0&&end>start);
-  const ctx=vm.createContext({});
-  vm.runInContext(`
-    const me='player',owner={enemy:'enemy',owned:'player'};
-    const regions=new Map([['enemy',{}],['owned',{}]]);
-    const calls=[];
-    const setRegionOwner=(id,nationId,transferred)=>{owner[id]=nationId;calls.push([...transferred]);};
-    const updateControlledPopulations=()=>calls.push('population');
-    const refreshWarFrontlines=()=>calls.push('frontlines');
-    const render=options=>calls.push(options);
-    const postEconomyState=()=>calls.push('economy');
-    const postControlState=()=>calls.push('control');
-    ${events.slice(start,end)}
-  `,ctx);
-  assert.equal(vm.runInContext("annexDebugRegions(['enemy','owned','missing','enemy'])",ctx),1);
-  assert.equal(vm.runInContext("owner.enemy==='player'",ctx),true);
-  assert.deepEqual(Array.from(vm.runInContext('calls[0]',ctx)),['enemy']);
-  assert.equal(vm.runInContext("calls.includes('population')&&calls.includes('frontlines')&&calls.includes('economy')&&calls.includes('control')",ctx),true);
-  assert.equal(vm.runInContext('annexDebugRegions(["owned"])',ctx),0);
-});
-
-test('FPS debug display reports sampled frames and stops when disabled',()=>{
-  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
-  const start=events.indexOf('function updateFpsCounter(');
-  const end=events.indexOf('\nfunction annexDebugRegions(',start);
-  assert.ok(start>=0&&end>start);
-  const elements=new Map(),callbacks=new Map();
-  let nextFrameId=0,removed=false;
-  const document={
-    getElementById:id=>elements.get(id)||null,
-    createElement:()=>({
-      setAttribute(){},
-      remove(){removed=true;elements.delete(this.id);}
-    }),
-    body:{appendChild(element){elements.set(element.id,element);}}
-  };
-  const ctx=vm.createContext({
-    document,
-    performance:{now:()=>0},
-    requestAnimationFrame:callback=>{const id=++nextFrameId;callbacks.set(id,callback);return id;},
-    cancelAnimationFrame:id=>callbacks.delete(id)
-  });
-  vm.runInContext(`
-    let fpsCounterEnabled=false,fpsCounterFrame=null,fpsCounterFrames=0,fpsCounterStart=0;
-    ${events.slice(start,end)}
-    setFpsCounterEnabled(true);
-  `,ctx);
-  for(let frame=1;frame<=60;frame++){
-    const frameId=vm.runInContext('fpsCounterFrame',ctx);
-    const callback=callbacks.get(frameId);
-    callbacks.delete(frameId);
-    callback(frame*1000/60);
-  }
-  assert.equal(elements.get('debug-fps-counter').textContent,'FPS: 60');
-  const lastFrame=vm.runInContext('fpsCounterFrame',ctx);
-  vm.runInContext('setFpsCounterEnabled(false)',ctx);
-  assert.equal(callbacks.has(lastFrame),false);
-  assert.equal(removed,true);
 });
 
 test('construction management panel separates state and city buildings', () => {

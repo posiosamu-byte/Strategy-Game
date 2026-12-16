@@ -790,6 +790,7 @@ test('declaring war immediately assigns an AI frontline and moves troops to the 
     const justifiedWarGoals=new Map([['ai',{regionIds:new Set(['border'])}]]);
     const warGoalJustifications=new Map([['ai',{complete:false}]]);
     const cancelTroopMovement=()=>{};
+    const $=()=>({addEventListener:()=>{}});
     const getTroopSpeed=()=>4;
     ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
     const render=()=>{};
@@ -900,13 +901,14 @@ test('control buttons open their panel on every click without staying pressed', 
       const button={dataset:{action:'management-tab',tab}};
       ${html.slice(start,end)}
     }
-    ['overview','military','construction','recruit','recruit'].forEach(click);
+    ['overview','military','construction','recruit','alliances','alliances'].forEach(click);
   `,ctx);
   assert.deepEqual(Array.from(vm.runInContext('messages.map(message=>message.tab)',ctx)),
-    ['overview','military','construction','recruit','recruit']);
+    ['overview','military','construction','recruit','alliances','alliances']);
   const tabs=html.slice(html.indexOf("tabs.className = 'management-tabs'"),html.indexOf('details.appendChild(tabs);'));
   assert.doesNotMatch(tabs,/aria-pressed/);
-  assert.match(tabs,/\['debug', 'Debug'\]/);
+  assert.doesNotMatch(tabs,/\['debug', 'Debug'\]/);
+  assert.match(html,/id="alliance-tab"[^>]*data-tab="alliances"/);
 });
 
 test('foreign diplomacy offers war goals without instant annex buttons', () => {

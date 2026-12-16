@@ -38,18 +38,24 @@ follow their remaining territory and disappear once no states remain.
 
 ## Diplomacy and alliances
 
-Select a foreign state to propose or end a defensive alliance. A nation accepts
-only if both nations are at peace, they share a land border and there is no
-player war goal against it. Cancel an existing war goal in diplomacy first.
+Select any foreign state to propose or end a defensive alliance, regardless of
+distance. Both nations must be at peace and cannot have a war goal against each
+other. Cancel an existing war goal in diplomacy first. AI acceptance is more
+likely when the proposer has more ground troops or the recipient has a stronger
+non-allied neighbor; transported ground troops count too.
+Select **Alliances** at the bottom of the control panel to see the selected
+nation's defensive partners and their flags; with no selection, it shows yours.
 Allies cannot declare war on each other. When a nation is attacked, its direct
 allies automatically join the defending side, including the player. Ending an
 alliance does not remove a nation from a war already underway. Peacemaking ends
 the whole war for both sides. A declaration is rejected if the defender's
 allies would conflict with existing alliances or wars.
 
-AI nations can form alliances and start wars against their neighbours, including
-other AI nations. Each year there is a 25% chance of one AI alliance attempt and
-a 20% chance of one AI war-justification attempt. An AI can justify against only
+AI nations can propose alliances worldwide, including to the player. A player
+receives a popup to accept or decline; game time stops until they respond, and
+unanswered proposals are saved. AI wars remain limited to neighbours. Each year
+there is a 25% chance of one AI alliance attempt. Each month there is a 50%
+chance of one AI war-justification attempt. An AI can justify against only
 one neighbour at a time; it spends 90 days preparing and chooses either all of
 that neighbour's border states or full annexation. An AI attacker enforces its
 goal once the defender reaches 80% surrender. After one year, a primary AI

@@ -18,6 +18,11 @@ function createDiplomacy(){
       ['b',new Set(['p','a','c'])],['c',new Set(['a','b'])]
     ]);
     const activeWars=new Map(),justifiedWarGoals=new Map(),warGoalJustifications=new Map();
+    const troopsByRegion=new Map(nationIds.map(id=>[id==='player'?'p':id,[]]));
+    const aircraft=[],ships=[],getTroopCount=troop=>troop.count;
+    const elements={};
+    const $=id=>elements[id]||(elements[id]={hidden:true,addEventListener(type,fn){this[type]=fn},focus(){}});
+    const getNationFlagPath=id=>id+'.jpg';
     const calls=[],window={POPULATION_DATA:{updateControlledPopulations:()=>calls.push(['population'])},AI_MILITARY:{aiFrontlines:new Map(),
       onAttack:(nation,enemy)=>{calls.push(['attack',nation,enemy]);window.AI_MILITARY.aiFrontlines.set(nation,enemy);},
       endWar:(nation,enemy)=>{calls.push(['end',nation,enemy]);window.AI_MILITARY.aiFrontlines.delete(nation);window.AI_MILITARY.aiFrontlines.delete(enemy);}
@@ -29,13 +34,14 @@ function createDiplomacy(){
     const setRegionOwner=(id,next)=>{regionIdsByOwner.get(owner[id]).delete(id);owner[id]=next;regionIdsByOwner.get(next).add(id);};
     const nationName=id=>id,showBattleMessage=()=>{},render=()=>{};
     ${source}
+    Math.random=()=>0;
   `,ctx);
   return ctx;
 }
 
-test('alliances require peaceful neighbours and no player war goal',()=>{
+test('alliances can cross borders but require peace and no war goal',()=>{
   const ctx=createDiplomacy();
-  assert.equal(vm.runInContext("offerAlliance('player','c').success",ctx),false);
+  assert.equal(vm.runInContext("offerAlliance('player','c').success",ctx),true);
   vm.runInContext("justifiedWarGoals.set('a',{})",ctx);
   assert.equal(vm.runInContext("offerAlliance('player','a').success",ctx),false);
   vm.runInContext("justifiedWarGoals.clear()",ctx);
@@ -45,6 +51,110 @@ test('alliances require peaceful neighbours and no player war goal',()=>{
   assert.equal(vm.runInContext("areAllied('a','player')",ctx),false);
   vm.runInContext("startWorldWar('a','c')",ctx);
   assert.equal(vm.runInContext("offerAlliance('player','a').success",ctx),false);
+});
+
+test('AI weighs proposer strength and stronger hostile neighbors when accepting',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext(`
+    troopsByRegion.get('a').push({count:10});
+    troopsByRegion.get('p').push({count:2});
+    troopsByRegion.get('b').push({count:10});
+  `,ctx);
+  assert.equal(vm.runInContext("allianceAcceptanceChance('player','a')",ctx),0.24);
+  vm.runInContext("troopsByRegion.get('b')[0].count=20",ctx);
+  assert.equal(vm.runInContext("allianceAcceptanceChance('player','a')",ctx),0.54);
+  vm.runInContext("troopsByRegion.get('p')[0].count=10",ctx);
+  assert.ok(Math.abs(vm.runInContext("allianceAcceptanceChance('player','a')",ctx)-0.9)<1e-10);
+  vm.runInContext("Math.random=()=>0.95",ctx);
+  assert.equal(vm.runInContext("offerAlliance('player','a').success",ctx),false);
+  assert.equal(vm.runInContext("areAllied('player','a')",ctx),false);
+});
+
+test('alliance strength counts transported troops and ignores allied threats',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext(`
+    troopsByRegion.get('a').push({count:10});
+    troopsByRegion.get('b').push({count:20});
+    aircraft.push({ownerId:'player',cargo:[{count:5}]});
+    ships.push({ownerId:'player',cargo:[{count:5}]});
+    formAlliance('a','b');
+  `,ctx);
+  assert.equal(vm.runInContext("allianceStrength('player')",ctx),10);
+  assert.equal(vm.runInContext("allianceAcceptanceChance('player','a')",ctx),0.6);
+});
+
+test('AI proposals show flags and wait for player acceptance or decline',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext("offerAlliance('c','player')",ctx);
+  assert.equal(vm.runInContext("areAllied('c','player')",ctx),false);
+  assert.equal(vm.runInContext("$('alliance-overlay').hidden",ctx),false);
+  assert.equal(vm.runInContext("$('alliance-own-flag').src",ctx),'player.jpg');
+  assert.equal(vm.runInContext("$('alliance-proposer-flag').src",ctx),'c.jpg');
+  assert.equal(vm.runInContext("offerAlliance('b','player').success",ctx),false);
+  vm.runInContext("$('alliance-decline').click()",ctx);
+  assert.equal(vm.runInContext("areAllied('c','player')",ctx),false);
+  assert.equal(vm.runInContext("$('alliance-overlay').hidden",ctx),true);
+  vm.runInContext("offerAlliance('c','player'); $('alliance-accept').click()",ctx);
+  assert.equal(vm.runInContext("areAllied('c','player')",ctx),true);
+});
+
+test('AI can select a distant player for its annual alliance proposal',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext(`
+    const values=[0,0.99,0,0.99];
+    Math.random=()=>values.shift();
+    processWorldDiplomacy(new Date('2024-01-01T00:00:00Z'));
+  `,ctx);
+  assert.equal(vm.runInContext('pendingAllianceProposal',ctx),'c');
+  assert.equal(vm.runInContext("areAllied('c','player')",ctx),false);
+});
+
+test('player acceptance revalidates proposals that became invalid',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext("offerAlliance('a','player'); startWorldWar('a','b'); respondToAlliance(true)",ctx);
+  assert.equal(vm.runInContext("areAllied('a','player')",ctx),false);
+  assert.equal(vm.runInContext('pendingAllianceProposal',ctx),null);
+});
+
+test('alliance panel shows flag pairs for the selected player or foreign nation and refreshes',()=>{
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
+  const renderFunctions=events.slice(events.indexOf('function refreshManagementPanel('),
+    events.indexOf('function createManagementCard('));
+  const openFunction=events.slice(events.indexOf('function openManagementPanel('),
+    events.indexOf('function renderManagementRecruitment('));
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    class Element {
+      constructor(){this.children=[];this.hidden=true;this.textContent='';}
+      append(...children){this.children.push(...children);}
+      appendChild(child){this.children.push(child);}
+      replaceChildren(){this.children=[];}
+    }
+    const document={createElement:()=>new Element()};
+    const managementPanel=new Element(),managementPanelTitle=new Element();
+    const managementPanelContent=new Element(),managementPanelStatus=new Element();
+    const me='player',owner={p:'player',a:'a',b:'b'},nationName=id=>id;
+    const getNationFlagPath=id=>id+'.jpg';
+    const alliances=new Map([['player',new Set(['a'])],['a',new Set(['player','b'])],['b',new Set(['a'])]]);
+    let sel=null,activeManagementTab=null,managementFrontlineOptionsOpen=false;
+    let managementMilitaryRenderKey=null,managementRecruitmentRenderKey=null,managementConstructionRenderKey=null;
+    ${renderFunctions}
+    ${openFunction}
+    openManagementPanel('alliances');
+  `,ctx);
+  assert.equal(vm.runInContext('managementPanel.hidden',ctx),false);
+  assert.equal(vm.runInContext('managementPanelTitle.textContent',ctx),'player alliances');
+  assert.deepEqual(Array.from(vm.runInContext("managementPanelContent.children[0].children.map(n=>n.children[0].src)",ctx)),['player.jpg','a.jpg']);
+  vm.runInContext('sel=null; refreshManagementPanel()',ctx);
+  assert.equal(vm.runInContext('managementPanelTitle.textContent',ctx),'player alliances');
+  vm.runInContext("sel='a'; refreshManagementPanel()",ctx);
+  assert.equal(vm.runInContext('managementPanelTitle.textContent',ctx),'a alliances');
+  assert.equal(vm.runInContext('managementPanelContent.children.length',ctx),2);
+  vm.runInContext("alliances.get('a').clear(); refreshManagementPanel()",ctx);
+  assert.equal(vm.runInContext('managementPanelContent.children.length',ctx),0);
+  assert.equal(vm.runInContext('managementPanelStatus.textContent',ctx),'No defensive alliances.');
+  vm.runInContext("closeManagementPanel(); openManagementPanel('military')",ctx);
+  assert.equal(vm.runInContext('managementPanel.hidden',ctx),true);
 });
 
 test('defensive allies join AI wars, but the attacker allies do not',()=>{
@@ -110,6 +220,36 @@ test('AI justifies one neighbour for 90 days before declaring with a border-stat
   assert.equal(vm.runInContext('war.goal.annexFully',ctx),false);
   assert.deepEqual(Array.from(vm.runInContext('war.goal.regionIds',ctx)),['b']);
   assert.equal(vm.runInContext('activeWars.size',ctx),0);
+});
+
+test('AI may begin a justification each month, including against the player',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext(`
+    const values=[0.49,0,0.9];
+    Math.random=()=>values.shift();
+    processWorldDiplomacy(new Date('2024-02-02T00:00:00Z'));
+    processWorldDiplomacy(new Date('2024-02-01T00:00:00Z'));
+  `,ctx);
+  assert.equal(vm.runInContext("aiWarJustifications.get('a').defender",ctx),'player');
+  assert.equal(vm.runInContext("aiWarJustifications.get('a').remainingDays",ctx),90);
+});
+
+test('monthly justification respects its chance and skips unavailable or allied nations',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext(`
+    formAlliance('a','player');
+    startAIWarJustification('a','b',true);
+    Math.random=()=>0.5;
+    processWorldDiplomacy(new Date('2024-02-01T00:00:00Z'));
+  `,ctx);
+  assert.equal(vm.runInContext('aiWarJustifications.size',ctx),1);
+  vm.runInContext(`
+    const values=[0,0,0];
+    Math.random=()=>values.shift();
+    processWorldDiplomacy(new Date('2024-03-01T00:00:00Z'));
+  `,ctx);
+  assert.equal(vm.runInContext("aiWarJustifications.get('a').defender",ctx),'b');
+  assert.equal(vm.runInContext("aiWarJustifications.get('b').defender",ctx),'player');
 });
 
 test('AI justification is cancelled if war or loss of the border invalidates its target',()=>{

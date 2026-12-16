@@ -30,7 +30,7 @@ function createGameMenu() {
     document.frames.push({contentDocument: child});
     const ids = [
       'game-menu', 'game-menu-resume', 'game-menu-save', 'game-menu-reset',
-      'game-menu-main', 'save-manager-overlay'
+      'game-menu-main', 'save-manager-overlay', 'alliance-overlay'
     ];
     const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
     elements['save-manager-overlay'].hidden = true;
@@ -114,8 +114,8 @@ test('opening the menu blocks game time and missile updates without changing the
   assert.ok(start >= 0 && end > start);
   const ctx = vm.createContext({});
   vm.runInContext(`
-    const menu={hidden:false}, calls=[];
-    const $=()=>menu;
+    const menu={hidden:false}, alliance={hidden:true}, calls=[], document={hidden:false};
+    const $=id=>id==='alliance-overlay'?alliance:menu;
     const GameTime={state:{paused:false},tick:blocked=>{calls.push(['tick',blocked]);return false;}};
     function updateSupportMissilePositions(){calls.push(['missiles']);}
     function postTimeState(){}
@@ -129,4 +129,6 @@ test('opening the menu blocks game time and missile updates without changing the
   vm.runInContext('menu.hidden=true; runInterval()', ctx);
   assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(calls.slice(1))', ctx)),
     [['tick', false], ['missiles']]);
+  vm.runInContext('alliance.hidden=false; runInterval()', ctx);
+  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(calls.slice(3))', ctx)), [['tick', true]]);
 });
