@@ -36,6 +36,28 @@ function createViewport(width, height) {
   return context;
 }
 
+test('country data loads before the core and game scripts', () => {
+  const map=fs.readFileSync(path.join(__dirname,'..','src','map','kartta.html'),'utf8');
+  const scripts=[...map.matchAll(/<script\b([^>]*)>/gi)].map(match=>match[1]);
+  const names=['maatiedot.js','ydin.js','peli.js'];
+  const indices=names.map(name=>scripts.findIndex(attributes=>{
+    const src=attributes.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    return src&&src[1].split('?')[0].split('/').pop()===name;
+  }));
+  assert.ok(indices.every(index=>index>=0));
+  assert.ok(indices[0]<indices[1]&&indices[1]<indices[2]);
+  indices.forEach(index=>{
+    assert.match(scripts[index],/\bdefer\b/i);
+    assert.doesNotMatch(scripts[index],/\basync\b|\btype\s*=\s*["']module["']/i);
+  });
+  const data=fs.readFileSync(path.join(__dirname,'..','src','map','maatiedot.js'),'utf8');
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
+  const guard=core.slice(0,core.indexOf('const FORMABLE_NATIONS='));
+  const context=vm.createContext({window:{}});
+  vm.runInContext(data,context);
+  assert.doesNotThrow(()=>vm.runInContext(guard,context));
+});
+
 test('default view fills wide and tall viewports while keeping every edge reachable', () => {
   const ctx = createViewport(1600, 900);
   vm.runInContext('resetMapView()', ctx);
