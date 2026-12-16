@@ -1045,14 +1045,26 @@ if(typeof advanceTroopRecruitment==='function'&&advanceTroopRecruitment())render
     if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
     accrueBankLoanInterest();
     nationIds.forEach(nationId=>{
-      const {credits,upkeep,constructionCredits}=calculateMonthlyEconomy(nationId,true);
-      treasury.credit(credits);
-      constructionCredits.forEach((amount,key)=>{
-        const total=(constructionIncome.get(key)||0)+amount;
-        if(!Number.isSafeInteger(total))throw new Error(`Construction income exceeds the safe integer limit: ${key}`);
-        constructionIncome.set(key,total);
-      });
-      treasury.spend(nationId,upkeep,true);
+      // A nation with no regions has no treasury accounts, so it cannot be paid or charged upkeep
+      // (its leftover ships/aircraft would otherwise make treasury.spend throw and cancel every
+      // later nation's income, including the player's).
+      if(!regionIdsByOwner.get(nationId)?.size){
+        removeNationRemnants(nationId);
+        return;
+      }
+      try{
+        const {credits,upkeep,constructionCredits}=calculateMonthlyEconomy(nationId,true);
+        treasury.credit(credits);
+        constructionCredits.forEach((amount,key)=>{
+          const total=(constructionIncome.get(key)||0)+amount;
+          if(!Number.isSafeInteger(total))throw new Error(`Construction income exceeds the safe integer limit: ${key}`);
+          constructionIncome.set(key,total);
+        });
+        treasury.spend(nationId,upkeep,true);
+      }catch(error){
+        // One nation's failure must never stop the other nations' monthly income.
+        console.error(`Monthly income failed for "${nationId}":`,error);
+      }
     });
   }
   postEconomyState();
