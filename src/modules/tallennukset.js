@@ -342,7 +342,9 @@ function restoreGameSave(saved){
   apply();
   updateNationFlag();
   updateWarWidget();
-  render({regionIds:[],updateBorders:false,updateLabels:false});
+  // Repaint every region, border and label. select() above only repaints the selected
+  // region, so territory changed by other players stayed stale until it was clicked.
+  render();
 }
 
 function postSaveManagerMessage(message){

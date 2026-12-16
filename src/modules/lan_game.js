@@ -10,8 +10,12 @@ if (window.LAN_MODE) {
   retry.textContent='Retry turn handoff';
   retry.dataset.lanRetry='';
   retry.hidden=true;
+  const leaveGame=document.createElement('button');
+  leaveGame.textContent='Leave game';
+  leaveGame.dataset.lanRetry='';
+  leaveGame.style.cssText='display:block;margin:18px auto 0;padding:8px 16px;font:bold 15px Georgia,serif;cursor:pointer';
   const content=document.createElement('div');
-  content.append(message,retry);
+  content.append(message,retry,leaveGame);
   overlay.append(content);
   document.body.append(overlay);
   const endTurn=document.createElement('button');
@@ -37,6 +41,7 @@ if (window.LAN_MODE) {
     overlay.style.display='grid';
     message.textContent=text;
     endTurn.hidden=true;
+    leaveDuringTurn.hidden=true;
   }
   function showTurnControls(){
     for(const element of disabledElements)element.inert=false;
@@ -44,16 +49,37 @@ if (window.LAN_MODE) {
     window.LAN_TURN_ACTIVE=true;
     overlay.style.display='none';
     endTurn.hidden=false;
+    leaveDuringTurn.hidden=false;
   }
   async function lanRequest(path,options={}){
     const response=await fetch(`/api/lan/rooms/${session.code}${path}`,{
       ...options,
       headers:{...options.headers,Authorization:`Bearer ${session.token}`}
     });
-    const data=await response.json();
+    const text=await response.text();
+    let data={};
+    try{data=text?JSON.parse(text):{};}catch(error){data={};}
     if(!response.ok)throw new Error(data.error||`Server returned ${response.status}.`);
     return data;
   }
+  let leavingGame=false;
+  async function leaveRoom(){
+    if(leavingGame)return;
+    if(!confirm('Leave the LAN game? You will be removed from the room.'))return;
+    leavingGame=true;
+    leaveGame.disabled=true;
+    try{await lanRequest('/leave',{method:'POST',keepalive:true});}
+    catch(error){console.error('Could not tell the server about leaving:',error);}
+    sessionStorage.removeItem('warfront-lan-room');
+    window.location.href='../lan.html';
+  }
+  leaveGame.addEventListener('click',leaveRoom);
+  const leaveDuringTurn=document.createElement('button');
+  leaveDuringTurn.textContent='Leave game';
+  leaveDuringTurn.style.cssText='position:fixed;top:12px;left:calc(50% + 100px);z-index:99999;padding:10px 14px;font:bold 14px Georgia,serif;background:#3a2a2a;color:#eef1f3;border:1px solid #7e8992;border-radius:4px;cursor:pointer';
+  leaveDuringTurn.hidden=true;
+  document.body.append(leaveDuringTurn);
+  leaveDuringTurn.addEventListener('click',leaveRoom);
   function saveLanSnapshot(){
     const snapshot=gameSaveState();
     snapshot.data.lanProposals=structuredClone(window.LAN_PROPOSALS);
