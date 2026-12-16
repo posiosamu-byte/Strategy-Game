@@ -31,6 +31,7 @@ function gameSaveState(){
       loanInterest:[...loanInterestBalances.entries()],
       laws:{...laws},
       manpowerSpent,
+      randomEvents:getRandomEventSave(),
       troops:[...troopsByRegion.entries()].map(([id,troops])=>[id,clone(troops)]),
       aircraft:clone(aircraft),
       ships:clone(ships),
@@ -47,6 +48,7 @@ function gameSaveState(){
       frontlineEnabledEnemyId,
       autoAdvanceEnabled,
       alliances:[...alliances.entries()].map(([id,partners])=>[id,[...partners]]),
+      pendingAllianceProposal,
       wars:[...worldWars].map(war=>({
         attacker:war.attacker,
         defender:war.defender,
@@ -61,10 +63,7 @@ function gameSaveState(){
       warGoalJustifications:[...warGoalJustifications.entries()].map(([id,goal])=>[id,serializeSavedWarGoal(goal)]),
       aiWarJustifications:[...aiWarJustifications.entries()].map(([id,goal])=>[id,{...goal}]),
       warCasualties:[...warCasualties.entries()],
-      formables:{
-        sovietUnionFormed,germanReichFormed,czechoslovakiaFormed,
-        yugoslaviaFormed,yugoslaviaPlayerId,nordicUnionFormed,nordicUnionPlayerId
-      },
+      formables:{formedBy:Object.fromEntries(formedNationByKey)},
       aiEconomy:window.AI_ECONOMY.getSaveState(),
       aiMilitary:window.AI_MILITARY.getSaveState(),
       supportBuildingDamage:[...supportBuildingDamage.entries()],
@@ -75,12 +74,40 @@ function gameSaveState(){
   };
 }
 
+// Lukee muodostetut valtiot tallennuksesta; hyväksyy myös vanhan (kiinteät avaimet) tallennusmuodon.
+function readSavedFormedNations(formables){
+  if(!formables||typeof formables!=='object')return null;
+  const result=new Map();
+  if(formables.formedBy&&typeof formables.formedBy==='object'){
+    for(const [key,nationId] of Object.entries(formables.formedBy)){
+      if(!Object.hasOwn(FORMABLE_NATIONS,key)||!N[nationId]||!canNationTakeDecision(key,nationId))return null;
+      result.set(key,nationId);
+    }
+    return result;
+  }
+  const legacy={
+    sovietUnion:['sovietUnionFormed','ru'],
+    germanReich:['germanReichFormed','de'],
+    czechoslovakia:['czechoslovakiaFormed','cz'],
+    yugoslavia:['yugoslaviaFormed',formables.yugoslaviaPlayerId],
+    nordic:['nordicUnionFormed',formables.nordicUnionPlayerId]
+  };
+  for(const [key,[flag,nationId]] of Object.entries(legacy)){
+    if(typeof formables[flag]!=='boolean')return null;
+    if(!formables[flag])continue;
+    if(!N[nationId])return null;
+    result.set(key,nationId);
+  }
+  return result;
+}
+
 function validateGameSave(saved){
   if(!saved||saved.version!==1||!N[saved.playerId]||!Number.isSafeInteger(saved.savedAt)
     ||!saved.data||saved.data.version!==1){
     throw new Error('This saved game has an unsupported format.');
   }
   const data=saved.data;
+  if(data.randomEvents!==undefined)validateRandomEvents(data.randomEvents);
   const savedLoans=new Map(data.loans||[]);
   const isEntries=(entries,knownIds)=>Array.isArray(entries)
     &&entries.length===knownIds.size
@@ -162,13 +189,12 @@ function validateGameSave(saved){
       ||typeof goal.annexFully!=='boolean'||!Number.isSafeInteger(goal.remainingDays)
       ||goal.remainingDays<1||goal.remainingDays>90)
     ||new Set((data.aiWarJustifications||[]).map(([id])=>id)).size!==(data.aiWarJustifications||[]).length
+    ||(data.pendingAllianceProposal!=null
+      &&(!nationSet.has(data.pendingAllianceProposal)||data.pendingAllianceProposal===saved.playerId))
     ||data.alliances.length!==nationIds.length
     ||data.alliances.some(([id,partners])=>!nationSet.has(id)||!Array.isArray(partners)
       ||partners.some(partner=>!nationSet.has(partner)))
-    ||['sovietUnionFormed','germanReichFormed','czechoslovakiaFormed','yugoslaviaFormed','nordicUnionFormed']
-      .some(key=>typeof data.formables[key]!=='boolean')
-    ||![null,...nationIds].includes(data.formables.yugoslaviaPlayerId)
-    ||![null,...nationIds].includes(data.formables.nordicUnionPlayerId)){
+    ||!readSavedFormedNations(data.formables)){
     throw new Error('This saved game contains invalid values.');
   }
   for(const [id,balance] of data.accounts){
@@ -210,10 +236,14 @@ function restoreGameSave(saved){
   manpowerSpent=data.manpowerSpent;
 
   troopsByRegion.forEach(troops=>troops.length=0);
+  if(typeof troopRegionById!=='undefined')troopRegionById.clear();
   troopMovements.clear();
   data.troops.forEach(([id,troops])=>{
     troopsByRegion.get(id).push(...troops);
-    troops.forEach(troop=>{if(troop.movement)troopMovements.set(troop.id,troop.movement);});
+    troops.forEach(troop=>{
+      if(typeof registerTroopRegion==='function')registerTroopRegion(troop,id);
+      if(troop.movement)troopMovements.set(troop.id,troop.movement);
+    });
   });
   aircraft.splice(0,aircraft.length,...data.aircraft);
   ships.splice(0,ships.length,...data.ships);
@@ -221,6 +251,9 @@ function restoreGameSave(saved){
   constructionQueue.splice(0,constructionQueue.length,...data.constructionQueue);
   data.regionBuildings.forEach(([id,buildings])=>Object.assign(regionBuildings.get(id),buildings));
   data.cityBuildings.forEach(([id,buildings])=>Object.assign(cityBuildings.get(id),buildings));
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   if(data.loans===undefined){
     CITIES.filter(city=>city.capital).forEach(city=>{
       const buildings=cityBuildings.get(city.id);
@@ -246,6 +279,7 @@ function restoreGameSave(saved){
 
   alliances.forEach(partners=>partners.clear());
   data.alliances.forEach(([id,partners])=>partners.forEach(partner=>alliances.get(id).add(partner)));
+  pendingAllianceProposal=data.pendingAllianceProposal??null;
   worldWars.clear();
   activeWars.clear();
   data.wars.forEach(savedWar=>{
@@ -280,13 +314,9 @@ function restoreGameSave(saved){
   warCasualties.clear();
   data.warCasualties.forEach(([id,value])=>warCasualties.set(id,value));
 
-  sovietUnionFormed=data.formables.sovietUnionFormed;
-  germanReichFormed=data.formables.germanReichFormed;
-  czechoslovakiaFormed=data.formables.czechoslovakiaFormed;
-  yugoslaviaFormed=data.formables.yugoslaviaFormed;
-  yugoslaviaPlayerId=data.formables.yugoslaviaPlayerId;
-  nordicUnionFormed=data.formables.nordicUnionFormed;
-  nordicUnionPlayerId=data.formables.nordicUnionPlayerId;
+  formedNationByKey.clear();
+  readSavedFormedNations(data.formables).forEach((nationId,key)=>formedNationByKey.set(key,nationId));
+  rebuildFormedIndex();
   window.AI_ECONOMY.restoreSaveState(data.aiEconomy);
   window.AI_MILITARY.restoreSaveState(data.aiMilitary);
   supportBuildingDamage.clear();
@@ -297,6 +327,8 @@ function restoreGameSave(saved){
   selectedShipIds.clear();
   selectedTroopIds.clear();
   GameTime.restore(data.time);
+  restoreRandomEvents(data.randomEvents);
+  showAllianceProposal();
 
   const selection=data.selection||{};
   if(selection.regionId&&regions.has(selection.regionId)){

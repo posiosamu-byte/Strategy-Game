@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 270">
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#f0f3f5"/>
+      <stop offset=".4" stop-color="#8998a2"/>
+      <stop offset=".53" stop-color="#dbe3e7"/>
+      <stop offset="1" stop-color="#6b7b85"/>
+    </linearGradient>
+    <linearGradient id="plate" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#8e9da6"/>
+      <stop offset=".45" stop-color="#34424c"/>
+      <stop offset="1" stop-color="#111a20"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linejoin="round">
+    <g fill="url(#plate)" stroke="url(#steel)" stroke-width="2">
+      <path d="M127 72H32l20 14h69l-58 5 18 13h39l-25 5 19 13 27 1z"/>
+      <path d="M233 72h95l-20 14h-69l58 5-18 13h-39l25 5-19 13-27 1z"/>
+      <path d="M110 57l70-24 70 24v68c0 47-31 76-70 94-39-18-70-47-70-94z"/>
+    </g>
+    <path d="M120 64l60-20 60 20v61c0 39-25 65-60 82-35-17-60-43-60-82z"
+      fill="#17232b" stroke="#becbd1" stroke-width="1.5"/>
+    <path d="M128 69l52-17 52 17v55c0 34-21 56-52 72-31-16-52-38-52-72z"
+      fill="none" stroke="#8e9da6" stroke-width="1"/>
+    <path d="M180 63l5 8 9 2-6 7 1 9-9-4-9 4 1-9-6-7 9-2z" fill="url(#steel)"/>
+    <text x="180" y="146" text-anchor="middle" fill="url(#steel)"
+      stroke="#dbe3e7" stroke-width=".5" font-family="Georgia, serif" font-size="63" font-weight="bold">W</text>
+    <path d="M145 157l35 18 35-18M151 167l29 15 29-15"
+      fill="none" stroke="url(#steel)" stroke-width="3"/>
+    <g fill="#dbe3e7">
+      <circle cx="119" cy="63" r="2"/><circle cx="241" cy="63" r="2"/>
+      <circle cx="130" cy="134" r="1.5"/><circle cx="230" cy="134" r="1.5"/>
+    </g>
+    <path d="M56 228h88l-8 5H64zM216 228h88l-8 5h-72zM180 223l7 7-7 7-7-7z"
+      fill="url(#steel)"/>
+    <text x="180" y="256" text-anchor="middle" fill="#cbd6dc"
+      font-family="Georgia, serif" font-size="9" font-weight="bold" letter-spacing="3">WARFRONT</text>
+  </g>
+</svg>

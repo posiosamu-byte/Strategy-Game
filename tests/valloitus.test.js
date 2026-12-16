@@ -17,8 +17,9 @@ function section(start, end) {
 }
 
 function createBattleContext() {
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
+    ${section('const COMBAT_DAMAGE_RATE=', 'const edges=')}
     const GROUND_UNITS={
       infantry:{attack:100,defence:150,maxHealth:1200,manpower:10000}
     };
@@ -31,7 +32,101 @@ function createBattleContext() {
   return ctx;
 }
 
-test('ground defence is weaker and troop markers have a smaller on-screen target', () => {
+test('troop region lookup uses its index and repairs missing entries',()=>{
+  const troops=fs.readFileSync(path.join(__dirname,'..','src','modules','joukot.js'),'utf8');
+  const lookup=troops.slice(troops.indexOf('function findTroopRegion('),troops.indexOf('\nfunction getDefenderRetreatRegion('));
+  assert.ok(lookup.length>0);
+  const indexed=vm.createContext({});
+  vm.runInContext(`
+    const troop={id:7},troopRegionById=new Map([[7,'home']]);
+    const troopsByRegion={
+      get:regionId=>regionId==='home'?[troop]:null,
+      [Symbol.iterator](){throw new Error('unexpected full troop scan');}
+    };
+    ${lookup}
+  `,indexed);
+  assert.equal(vm.runInContext("findTroopRegion(7).regionId",indexed),'home');
+
+  const stale=vm.createContext({});
+  vm.runInContext(`
+    const troop={id:8},troopRegionById=new Map();
+    const troopsByRegion=new Map([['away',[troop]]]);
+    const registerTroopRegion=(unit,regionId)=>troopRegionById.set(unit.id,regionId);
+    ${lookup}
+  `,stale);
+  assert.equal(vm.runInContext("findTroopRegion(8).regionId",stale),'away');
+  assert.equal(vm.runInContext("troopRegionById.get(8)",stale),'away');
+});
+
+function createGroundBalanceContext() {
+  const ctx = vm.createContext({ window: {},getEventModifier:()=>1 });
+  const definitions = fs.readFileSync(path.join(__dirname, '..', 'src', 'troops', 'joukot.js'), 'utf8');
+  vm.runInContext(`
+    ${definitions}
+    ${section('const COMBAT_DAMAGE_RATE=', 'const edges=')}
+    let nextTroopId=1;
+    const troopMovements=new Map(),warCasualties=new Map();
+    ${section('function createTroop(', 'function getGarrisonSize(')}
+    ${section('function getTroopSpeed(', 'let combatToastTimer')}
+    function attackWith(type) {
+      return resolveTroopBattleRound([createTroop(type)], [createTroop('infantry')]).attackDamage;
+    }
+    function damageFractionAgainst(type) {
+      const defender=createTroop(type);
+      resolveTroopBattleRound([createTroop('infantry')], [defender]);
+      return 1-defender.health/defender.maxHealth;
+    }
+  `, ctx);
+  return ctx;
+}
+
+test('artillery hits harder than tanks but takes a larger share of damage', () => {
+  const ctx = createGroundBalanceContext();
+  assert.ok(vm.runInContext("attackWith('artillery') > attackWith('tank')", ctx));
+  assert.ok(vm.runInContext("damageFractionAgainst('artillery') > damageFractionAgainst('tank')", ctx));
+  assert.ok(vm.runInContext("damageFractionAgainst('artillery') > damageFractionAgainst('infantry')", ctx));
+});
+
+test('self-propelled artillery trades firepower for mobility and protection', () => {
+  const ctx = createGroundBalanceContext();
+  assert.ok(vm.runInContext("attackWith('spa') < attackWith('artillery')", ctx));
+  assert.ok(vm.runInContext("getTroopSpeed(createTroop('spa')) > getTroopSpeed(createTroop('artillery'))", ctx));
+  assert.ok(vm.runInContext("damageFractionAgainst('spa') < damageFractionAgainst('artillery')", ctx));
+});
+
+test('regular infantry holds off attacks better than specialized infantry', () => {
+  const ctx = createGroundBalanceContext();
+  assert.ok(vm.runInContext("damageFractionAgainst('infantry') < damageFractionAgainst('paratrooper')", ctx));
+  assert.ok(vm.runInContext("damageFractionAgainst('infantry') < damageFractionAgainst('motorized')", ctx));
+});
+
+test('national event modifiers affect only the intended combatant', () => {
+  const ctx = createGroundBalanceContext();
+  const attack = "resolveTroopBattleRound([createTroop('infantry')],[createTroop('infantry')],0,0,'player','enemy').attackDamage";
+  const defence = "resolveTroopBattleRound([createTroop('infantry')],[createTroop('infantry')],0,0,'player','enemy').defenceDamage";
+  const base = vm.runInContext(attack, ctx);
+  const baseDefence = vm.runInContext(defence, ctx);
+  ctx.getEventModifier=(nation,key)=>nation==='player'&&key==='attack'?1.1:1;
+  assert.ok(vm.runInContext(attack, ctx)>base);
+  ctx.getEventModifier=(nation,key)=>nation==='enemy'&&key==='defence'?1.1:1;
+  assert.ok(vm.runInContext(attack, ctx)<base);
+  ctx.getEventModifier=(nation,key)=>nation==='enemy'&&key==='attack'?1.1:1;
+  assert.ok(vm.runInContext(defence, ctx)>baseDefence);
+  ctx.getEventModifier=(nation,key)=>nation==='player'&&key==='defence'?1.1:1;
+  assert.ok(vm.runInContext(defence, ctx)<baseDefence);
+});
+
+test('frontline infantry protects lower-exposure artillery', () => {
+  const ctx = createGroundBalanceContext();
+  const damage = vm.runInContext(`
+    const infantry=createTroop('infantry'),artillery=createTroop('artillery');
+    applyStackDamage([infantry,artillery],300);
+    [1-infantry.health/infantry.maxHealth,1-artillery.health/artillery.maxHealth];
+  `,ctx);
+  assert.ok(damage[0]>damage[1]);
+});
+
+test('defenders gain a defence advantage and troop markers have a smaller on-screen target', () => {
   const rendering = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'piirto.js'), 'utf8');
   assert.match(rendering, /28\/\(17\*screenScale\)/);
 
@@ -42,13 +137,11 @@ test('ground defence is weaker and troop markers have a smaller on-screen target
     resolveTroopBattleRound(attackers,defenders,0,0);
   `, ctx);
 
-  const oldAttackDamage=100*0.3*(100/(100+(150*2*1.06)));
-  const oldDefenceDamage=(125*1.06)*0.3*((125*1.06)/((125*1.06)+100));
-  assert.ok(result.attackDamage > oldAttackDamage);
-  assert.ok(result.defenceDamage < oldDefenceDamage);
+  assert.ok(result.attackDamage>0);
+  assert.ok(result.defenceDamage>result.attackDamage);
 });
 
-test('defensive bonuses and the entrenchment cap use 1.1', () => {
+test('entrenchment increases defence only and is capped', () => {
   const ctx = createBattleContext();
   const result = vm.runInContext(`
     function battle(entrenchment) {
@@ -58,13 +151,12 @@ test('defensive bonuses and the entrenchment cap use 1.1', () => {
         0,entrenchment
       );
     }
-    [battle(0),battle(0.5),battle(1.1),battle(1.5)];
+    [battle(0),battle(0.5),battle(1),battle(1.5)];
   `, ctx);
-  const damage = (attack, defence) => attack * 0.3 * attack / (attack + defence);
-  for (const [index, entrenchment] of [0, 0.5, 1.1, 1.1].entries()) {
-    const bonus = 1 + entrenchment + 0.05;
-    assert.ok(Math.abs(result[index].attackDamage - damage(200, 150 * 1.1 * bonus)) < 1e-10);
-    assert.ok(Math.abs(result[index].defenceDamage - damage(100 * 1.1 * bonus, 300)) < 1e-10);
+  for (const [index, entrenchment] of [0, 0.5, 1, 1].entries()) {
+    const defence=150*1.3*(1+0.4*entrenchment);
+    assert.ok(Math.abs(result[index].attackDamage - 1200*0.075*200/(200+defence)) < 1e-10);
+    assert.ok(Math.abs(result[index].defenceDamage - 2400*0.075*100/(100+300)) < 1e-10);
   }
 });
 
@@ -276,7 +368,7 @@ test('peace transfers relocate defenders outside all claimed states and remove t
     const activeWars=new Map([['enemy',{goal:{annexFully:false,regionIds:new Set(['enemy','claimed'])}}]]);
     const endWorldWar=()=>{activeWars.delete('enemy');return true;};
     const justifiedWarGoals=new Map(),warGoalJustifications=new Map();
-    const calculateSurrenderProgress=()=>100,getWarGoal=()=>null;
+    const getWarSurrenderProgress=()=>100,getWarGoal=()=>null;
     const forceDemands={addEventListener(_,fn){this.click=fn;}};
     window.POPULATION_DATA={updateControlledPopulations:()=>{}};
     ${transfer}
@@ -513,7 +605,7 @@ test('auto advance routes a troop to reachable owned frontline land', () => {
 });
 
 test('land journeys take three times their previous days', () => {
-  const ctx=vm.createContext({});
+  const ctx=vm.createContext({getEventModifier:()=>1,owner:{a:'player'}});
   vm.runInContext(`
     const regionBuildings=new Map([
       ['a',{railway:0,port:0}],['b',{railway:0,port:0}],['c',{railway:0,port:0}]
@@ -532,7 +624,7 @@ test('land journeys take three times their previous days', () => {
 });
 
 test('ground movement reaches its destination only after the slower travel time', () => {
-  const ctx=vm.createContext({});
+  const ctx=vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
     const me='player',owner={a:'player',b:'player'},R={a:{name:'A'},b:{name:'B'}};
     const regionBuildings=new Map([['a',{railway:0}],['b',{railway:0}]]);
@@ -540,6 +632,7 @@ test('ground movement reaches its destination only after the slower travel time'
     const troopMovements=new Map(),frontlineAssignments=new Map(),autoAdvanceEnabled=false;
     const processTroopRegeneration=()=>false,render=()=>{},getTroopSpeed=unit=>unit.speed;
     const getShortestOwnedPath=()=>['a','b'];
+    const canTransferTroops=()=>false;
     const findTroopRegion=id=>{for(const [regionId,troops] of troopsByRegion){const unit=troops.find(t=>t.id===id);if(unit)return {regionId,troops,troop:unit};}return null;};
     ${section('function getTroopTravelSchedule(', 'function startTroopAdvanceAgainst(')}
     ${section('function cancelTroopMovement(', 'function showBattleMessage(')}
@@ -557,6 +650,7 @@ test('ground movement targets require a connected land route', () => {
   vm.runInContext(`
     const me='player',owner={a:'player',b:'player',c:'player',enemy:'enemy',island:'enemy'};
     const regions=new Map(Object.keys(owner).map(id=>[id,{}]));
+    const regionBuildings=new Map(),hasCityBuilding=()=>false;
     const neighborsByRegion=new Map([
       ['a',new Set(['b'])],['b',new Set(['a','enemy'])],['c',new Set()],
       ['enemy',new Set(['b'])],['island',new Set()]
@@ -569,14 +663,115 @@ test('ground movement targets require a connected land route', () => {
   assert.deepEqual(Array.from(vm.runInContext("getWarMoveTargets('b')",ctx)),['enemy']);
 });
 
+function createFacilityTravelContext(){
+  const ctx=vm.createContext({console,getEventModifier:()=>1});
+  vm.runInContext(`
+    const me='player',owner={home:'player',port:'player',island:'player',inland:'player',other:'player',enemy:'enemy'};
+    const regions=new Map(Object.keys(owner).map(id=>[id,{}]));
+    const R=Object.fromEntries(Object.keys(owner).map(id=>[id,{name:id}]));
+    const neighborsByRegion=new Map([
+      ['home',new Set(['port'])],['port',new Set(['home'])],
+      ['island',new Set(['inland'])],['inland',new Set(['island'])],
+      ['other',new Set()],['enemy',new Set()]
+    ]);
+    const regionBuildings=new Map(Object.keys(owner).map(id=>[id,{railway:0,port:0}]));
+    const cityFacilities=new Map(Object.keys(owner).map(id=>[id,{port:0,airport:0}]));
+    const hasCityBuilding=(id,type)=>cityFacilities.get(id)[type]>0;
+    const troop={id:1,speed:4},troopsByRegion=new Map(Object.keys(owner).map(id=>[id,[]]));
+    troopsByRegion.get('home').push(troop);
+    const troopMovements=new Map(),frontlineAssignments=new Map(),autoAdvanceEnabled=false;
+    const processTroopRegeneration=()=>false,render=()=>{},getTroopSpeed=unit=>unit.speed;
+    const markTroopMarkersDirty=()=>{},markMoveTargetsDirty=()=>{},isAtWarWith=()=>false;
+    const findTroopRegion=id=>{for(const [regionId,troops] of troopsByRegion){const unit=troops.find(t=>t.id===id);if(unit)return {regionId,troops,troop:unit};}return null;};
+    let troopMoveSelection=null;
+    ${section('function getShortestOwnedPath(', 'function createTroop(')}
+    ${section('function getTroopTravelSchedule(', 'function startTroopAdvanceAgainst(')}
+    ${section('function cancelTroopMovement(', 'function showBattleMessage(')}
+    ${section('function moveSelectedTroop(', '// Palauttaa kaikki omistukset')}
+    function order(from,destination){
+      troopMoveSelection={unitId:troop.id,fromRegionId:from};
+      return moveSelectedTroop(destination);
+    }
+  `,ctx);
+  return ctx;
+}
+
+test('owned matching ports and airports connect otherwise unreachable states',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    regionBuildings.get('port').port=1;
+    cityFacilities.get('island').port=1;
+    cityFacilities.get('other').airport=1;
+    cityFacilities.get('enemy').port=1;
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext("getShortestOwnedPath('home','inland')",ctx)),['home','port','island','inland']);
+  assert.ok(Array.from(vm.runInContext("getOwnedMoveTargets('home')",ctx)).includes('inland'));
+  assert.equal(vm.runInContext("getShortestOwnedPath('home','other')",ctx),null);
+  assert.equal(vm.runInContext("getShortestOwnedPath('home','enemy')",ctx),null);
+  vm.runInContext("cityFacilities.get('island').airport=1",ctx);
+  assert.deepEqual(Array.from(vm.runInContext("getShortestOwnedPath('home','other')",ctx)),['home','port','island','other']);
+});
+
+test('facility transfers are instant while land legs still take time',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    regionBuildings.get('port').port=1;cityFacilities.get('island').port=1;
+    troopsByRegion.get('home').splice(0,1);troopsByRegion.get('port').push(troop);
+  `,ctx);
+  assert.equal(vm.runInContext("order('port','island')",ctx),true);
+  assert.equal(vm.runInContext("troopsByRegion.get('island')[0]===troop && !troop.movement",ctx),true);
+  vm.runInContext(`
+    troopsByRegion.get('island').splice(0,1);troopsByRegion.get('home').push(troop);
+    order('home','inland');
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext('troop.movement.hopDays',ctx)).map(n=>n===0),[false,true,false]);
+  assert.ok(vm.runInContext('troop.movement.totalDays>0',ctx));
+  vm.runInContext('while(troop.movement)processTroopMovements()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('inland')[0]===troop",ctx),true);
+});
+
+test('airports instantly transfer ground troops without an aircraft',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    cityFacilities.get('home').airport=1;cityFacilities.get('other').airport=1;
+  `,ctx);
+  assert.equal(vm.runInContext("order('home','other')",ctx),true);
+  assert.equal(vm.runInContext("troopsByRegion.get('other')[0]===troop && !troop.movement",ctx),true);
+});
+
+test('a pending facility transfer is cancelled if a port is lost',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    regionBuildings.get('port').port=1;cityFacilities.get('island').port=1;
+    order('home','inland');
+    cityFacilities.get('island').port=0;
+    processTroopMovements();
+  `,ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('home')[0]===troop && !troop.movement",ctx),true);
+});
+
+test('losing a port after a transfer does not cancel the rest of the march',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    regionBuildings.get('port').port=1;cityFacilities.get('island').port=1;
+    order('home','inland');
+    while(troop.movement.currentRegionId!=='island')processTroopMovements();
+    cityFacilities.get('island').port=0;
+    processTroopMovements();
+  `,ctx);
+  assert.equal(vm.runInContext('Boolean(troop.movement)',ctx),true);
+  vm.runInContext('while(troop.movement)processTroopMovements()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('inland')[0]===troop",ctx),true);
+});
+
 test('ground attack orders cannot bypass transports to reach non-adjacent enemies', () => {
-  const ctx=vm.createContext({});
+  const ctx=vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
     const me='player',owner={home:'player',land:'enemy',sea:'enemy',air:'enemy'};
     const R=Object.fromEntries(Object.keys(owner).map(id=>[id,{name:id}]));
     const neighborsByRegion=new Map([['home',new Set(['land'])]]);
     const troop={id:1},troopsByRegion=new Map([['home',[troop]]]),troopMovements=new Map();
-    const isAtWarWith=()=>true,getTroopSpeed=()=>4,render=()=>{};
+    const isAtWarWith=()=>true,getTroopSpeed=()=>4,render=()=>{},markTroopMarkersDirty=()=>{},markMoveTargetsDirty=()=>{};
     const cancelTroopMovement=unit=>{troopMovements.delete(unit.id);delete unit.movement;};
     let troopMoveSelection=null;
     ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
@@ -663,7 +858,7 @@ test('unit interface displays selections and opens frontline choices on demand',
 
 test('AI moves troops toward the nation attacking its territory', () => {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
-  const ctx=vm.createContext({window:{},Math});
+  const ctx=vm.createContext({window:{},Math,getEventModifier:()=>1});
   vm.runInContext(`
     const me='player';
     const nationIds=['ai','player'];
@@ -695,7 +890,7 @@ test('AI moves troops toward the nation attacking its territory', () => {
 test('declaring war immediately assigns an AI frontline and moves troops to the border', () => {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
   const diplomacy=fs.readFileSync(path.join(__dirname,'..','src','modules','diplomatia.js'),'utf8');
-  const ctx=vm.createContext({window:{},Math});
+  const ctx=vm.createContext({window:{},Math,getEventModifier:()=>1});
   vm.runInContext(`
     const me='player',id='ai',sel='border',action='declare-war';
     const nationIds=['player','ai'],GameTime={onDay:()=>{}};
@@ -714,6 +909,7 @@ test('declaring war immediately assigns an AI frontline and moves troops to the 
     const justifiedWarGoals=new Map([['ai',{regionIds:new Set(['border'])}]]);
     const warGoalJustifications=new Map([['ai',{complete:false}]]);
     const cancelTroopMovement=()=>{};
+    const $=()=>({addEventListener:()=>{}});
     const getTroopSpeed=()=>4;
     ${section('function getTroopTravelSchedule(', 'function startTroopMovementToOwnedRegion(')}
     const render=()=>{};
@@ -745,7 +941,7 @@ test('AI recruitment adds infantry or tanks during attacks and when monthly inco
 
 test('AI starts auto advance only with at least 20 percent troop advantage', () => {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_sotavoima.js'),'utf8');
-  const ctx=vm.createContext({window:{},Math});
+  const ctx=vm.createContext({window:{},Math,getEventModifier:()=>1});
   vm.runInContext(`
     const nationIds=['ai','enemy'];
     const me='enemy';
@@ -824,12 +1020,14 @@ test('control buttons open their panel on every click without staying pressed', 
       const button={dataset:{action:'management-tab',tab}};
       ${html.slice(start,end)}
     }
-    ['overview','military','construction','recruit','recruit'].forEach(click);
+    ['overview','military','construction','recruit','alliances','alliances'].forEach(click);
   `,ctx);
   assert.deepEqual(Array.from(vm.runInContext('messages.map(message=>message.tab)',ctx)),
-    ['overview','military','construction','recruit','recruit']);
+    ['overview','military','construction','recruit','alliances','alliances']);
   const tabs=html.slice(html.indexOf("tabs.className = 'management-tabs'"),html.indexOf('details.appendChild(tabs);'));
   assert.doesNotMatch(tabs,/aria-pressed/);
+  assert.doesNotMatch(tabs,/\['debug', 'Debug'\]/);
+  assert.match(html,/id="alliance-tab"[^>]*data-tab="alliances"/);
 });
 
 test('foreign diplomacy offers war goals without instant annex buttons', () => {
@@ -851,7 +1049,7 @@ test('foreign diplomacy offers war goals without instant annex buttons', () => {
     const nationControls={},germanControls={},czechControls={},yugoslavControls={},nordicControls={};
     const playerName={},stat={},warJustification={},warJustificationTitle={},warJustificationText={},warJustificationProgress={};
     const details=new Element(),modeTitle={},warGoalPanel={},warStatus={},warGoalTarget={},warGoalRegions=new Element(),annexFully={},declareWar={},warStatusText={};
-    const sendTroopState=()=>{},addParagraph=(parent,text)=>parent.appendChild({textContent:text});
+    const sendTroopState=()=>{},renderDecisions=()=>{},addParagraph=(parent,text)=>parent.appendChild({textContent:text});
     let latestState=null,activeTabRegionId=null,constructionNotice='',warGoalDraft=null;
     ${html.slice(start,end)}
     const state={playerId:'player',playerName:'Player',heldCount:1,totalRegions:2,
@@ -916,7 +1114,7 @@ test('peace menu contains war flags, war name, casualties and peace requirements
   assert.match(map,/id="peace-casualties"/);
   assert.match(map,/id="surrender"/);
   assert.ok(events.includes('peace-requirements'));
-  assert.ok(events.includes('calculateNationLossProgress'));
+  assert.ok(events.includes('getWarSurrenderProgress'));
   assert.ok(events.includes('getNationCasualties'));
 });
 
@@ -933,15 +1131,17 @@ test('move highlighting computes reachable regions once per render', () => {
     const renderTroopMarkers=()=>{},renderSupportMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
     const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
     const refreshManagementPanel=()=>{};
+    let moveTargetsDirty=true,lastMoveSelectionSignature=null;
+    const troopMarkersDirty=false,supportMarkersDirty=false;
     const activeManagementTab=null;
-    ${section('function render({regionIds=ids', '// Nosta valittu maa')}
-    render({regionIds:[],updateBorders:false,updateLabels:false});
+    ${section('function renderFrame({regionIds,updateBorders,updateLabels})', 'function render(options={})')}
+    renderFrame({regionIds:[],updateBorders:false,updateLabels:false});
   `,ctx);
   assert.equal(vm.runInContext('ownedCalls',ctx),1);
   assert.equal(vm.runInContext('warCalls',ctx),1);
   assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('toggles',ctx))),
     {start:false,owned:true,enemy:true,island:false});
-  vm.runInContext('troopMoveSelection=null; render({regionIds:[],updateBorders:false,updateLabels:false})',ctx);
+  vm.runInContext('troopMoveSelection=null; renderFrame({regionIds:[],updateBorders:false,updateLabels:false})',ctx);
   assert.equal(vm.runInContext('Object.values(toggles).some(Boolean)',ctx),false);
 });
 
@@ -982,10 +1182,12 @@ test('labels follow remaining territory and region colors use the actual owner',
     const regions=new Map(ids.map(id=>[id,{style:{},classList:{toggle:()=>{}}}]));
     const renderTroopMarkers=()=>{},renderSupportMarkers=()=>{},renderShipMarkers=()=>{},renderAircraftMarkers=()=>{},postLawsState=()=>{},postEconomyState=()=>{};
     const updateWarWidget=()=>{},postControlState=()=>{},postTroopInterfaceState=()=>{};
-    const refreshManagementPanel=()=>{};
+    const refreshManagementPanel=()=>{},moveTargetsDirty=false,lastMoveSelectionSignature='';
+    const troopMarkersDirty=false,supportMarkersDirty=false;
+    const getOwnedMoveTargets=()=>[],getWarMoveTargets=()=>[];
     const activeManagementTab=null;
-    ${section('function render({regionIds=ids', '// Nosta valittu maa')}
-    render({regionIds:ids,updateBorders:false,updateLabels:false});
+    ${section('function renderFrame({regionIds,updateBorders,updateLabels})', 'function render(options={})')}
+    renderFrame({regionIds:ids,updateBorders:false,updateLabels:false});
   `, ctx);
   assert.equal(vm.runInContext("regions.get('enemy').style.fill", ctx), '#123456');
   assert.equal(vm.runInContext("regions.get('other').style.fill", ctx), '#abcdef');

@@ -102,6 +102,37 @@ test('money HUD opens the detailed finance popup with a click or keyboard activa
   assert.equal(messages.at(-1).type,'economy-details-open');
 });
 
+test('monthly net income distinguishes gains, losses and zero', () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','src','time','aikapalkki.html'),'utf8');
+  const script=html.slice(html.lastIndexOf('<script>')+'<script>'.length,html.lastIndexOf('</script>'));
+  const listeners={},elements={};
+  const parent={postMessage(){}};
+  const document={
+    getElementById(id){
+      if(!elements[id]){
+        const classes=new Set();
+        elements[id]={textContent:'',classes,classList:{toggle:(name,on)=>on?classes.add(name):classes.delete(name)},
+          addEventListener(){}};
+      }
+      return elements[id];
+    },
+    querySelectorAll:()=>[]
+  };
+  const ctx=vm.createContext({window:{parent,ECONOMY:context.window.ECONOMY,
+    addEventListener:(type,fn)=>listeners[type]=fn},document,Intl,Date,console});
+  vm.runInContext(script,ctx);
+  const data={type:'time-state',timestamp:Date.UTC(2022,0,1),money:0,income:100,upkeep:50,
+    netIncome:50,population:0,availableManpower:0,populationChangePercent:0,paused:false,speed:1};
+  const net=elements['monthly-net'];
+  for(const [amount,positive,negative,sign] of [[50,true,false,'+'],[-50,false,true,'−'],[0,false,false,'+']]){
+    data.netIncome=amount;
+    listeners.message({source:parent,data});
+    assert.equal(net.classes.has('positive'),positive);
+    assert.equal(net.classes.has('negative'),negative);
+    assert.equal(net.textContent,`Monthly ${sign}€${Math.abs(amount)}`);
+  }
+});
+
 test('treasury HUD displays a negative balance', () => {
   const html = fs.readFileSync(
     path.join(__dirname, '..', 'src', 'economy', 'talouspalkki.html'),
@@ -139,7 +170,7 @@ test('monthly finance breakdown separates base, buildings, development, taxes an
   const start=events.indexOf('function calculateMonthlyEconomy(');
   const end=events.indexOf('\nfunction postLawsState(',start);
   assert.ok(start>=0&&end>start);
-  const ctx=vm.createContext({window:{ECONOMY:context.window.ECONOMY}});
+  const ctx=vm.createContext({window:{ECONOMY:context.window.ECONOMY},getEventModifier:()=>1});
   vm.runInContext(`
     const me='player';
     const regionIdsByOwner=new Map([['player',new Set(['r1'])]]);
@@ -188,6 +219,40 @@ test('monthly finance breakdown separates base, buildings, development, taxes an
   assert.deepEqual(Array.from(result.upkeepSources).map(source=>[source.label,source.amount]),[
     ['Infantry',125]
   ]);
+  ctx.getEventModifier=(nation,key)=>nation==='player'&&key==='income'?1.1:1;
+  const boosted=vm.runInContext('calculateMonthlyEconomy(me,true,true)',ctx);
+  assert.equal(boosted.income,12705);
+  assert.equal([...boosted.credits.values()].reduce((sum,value)=>sum+value,0),boosted.income);
+  assert.equal(Array.from(boosted.incomeSources).reduce((sum,source)=>sum+source.amount,0),boosted.income);
+});
+
+test('monthly economy results are cached by nation and request shape until invalidated', () => {
+  const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8')
+    .replace(/\r\n/g,'\n');
+  const start=economy.indexOf('function calculateMonthlyEconomy(');
+  const end=economy.indexOf('\nfunction calculateMonthlyEconomyUncached(',start);
+  const invalidationStart=economy.indexOf('function invalidateEconomyCache(');
+  const invalidationEnd=economy.indexOf('\n}',invalidationStart)+2;
+  assert.ok(start>=0&&end>start&&invalidationStart>=0&&invalidationEnd>invalidationStart);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const monthlyEconomyCache=new Map();
+    let calculations=0;
+    function calculateMonthlyEconomyUncached(nation,track,breakdown){
+      return {calculation:++calculations,nation,track,breakdown};
+    }
+    ${economy.slice(invalidationStart,invalidationEnd)}
+    ${economy.slice(start,end)}
+  `,ctx);
+
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('player')===calculateMonthlyEconomy('player')",ctx),true);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('player',true).calculation",ctx),2);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('enemy').calculation",ctx),3);
+  vm.runInContext("invalidateEconomyCache('player')",ctx);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('player').calculation",ctx),4);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('enemy').calculation",ctx),3);
+  vm.runInContext('invalidateEconomyCache()',ctx);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('enemy').calculation",ctx),5);
 });
 
 test('city funds follow territorial ownership and spending uses the whole treasury', () => {
@@ -274,7 +339,7 @@ test('tax laws change revenue, manpower and purchase prices at the exact level b
     const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
     const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
     const section=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
-    const ctx=vm.createContext({window:{ECONOMY:context.window.ECONOMY}});
+    const ctx=vm.createContext({window:{ECONOMY:context.window.ECONOMY},getEventModifier:()=>1});
     vm.runInContext(`
       ${section(core,'const CONSCRIPTION_LEVELS=', '// Käytetty miesvoima')}
       const me='player',owner={a:'player',b:'enemy'},N={player:{population:1000000}};
@@ -361,7 +426,7 @@ test('laws state reports whole available manpower and the visible tax capacity l
   const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
   const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
   const section=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
-  const ctx=vm.createContext({});
+  const ctx=vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
     ${section(core,'const CONSCRIPTION_LEVELS=', '// Käytetty miesvoima')}
     const me='player',N={player:{population:1000000}};
@@ -387,7 +452,7 @@ test('corporate tax is based on controlled building income, including developmen
   const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
   const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
   const section=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
-  const ctx=vm.createContext({window:{ECONOMY:context.window.ECONOMY}});
+  const ctx=vm.createContext({window:{ECONOMY:context.window.ECONOMY},getEventModifier:()=>1});
   vm.runInContext(`
     ${section(core,'const CONSTRUCTION_TYPES=', 'const isMapPreview=')}
     ${section(core,'const CONSCRIPTION_LEVELS=', '// Käytetty miesvoima')}
@@ -433,7 +498,7 @@ test('monthly payouts accumulate direct construction income with modifiers and o
     assert.ok(first >= 0 && last > first, `Missing economy section: ${start}`);
     return source.slice(first, last);
   };
-  const ctx = vm.createContext({ window: { ECONOMY: context.window.ECONOMY } });
+  const ctx = vm.createContext({ window: { ECONOMY: context.window.ECONOMY }, getEventModifier:()=>1 });
   vm.runInContext(`
     ${section('const CONSTRUCTION_TYPES=', 'const isMapPreview=')}
     const me='player', nationIds=['player','enemy'], owner={a:'player',b:'enemy'};
@@ -501,7 +566,7 @@ test('monthly payouts accumulate direct construction income with modifiers and o
 test('all unit types share the state queue while different states recruit independently', () => {
   const source=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
   const section=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
-  const ctx=vm.createContext({});
+  const ctx=vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
     const me='player',owner={a:'player',b:'player',enemy:'enemy'};
     const regions=new Map([['a',{}],['b',{}],['enemy',{}]]);
@@ -643,9 +708,9 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
   assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].title',ctx),'Fighter · €800');
   assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].title',ctx),'Ship · €350');
   assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].data.category',ctx),'ship');
-  vm.runInContext("AIR_UNITS.fighter.sprite='stealth_jet (1).png'; NAVAL_ASSETS.ship.sprite='destrpyer (1).png'; managementRecruitmentRenderKey=null; renderManagementRecruitment()",ctx);
-  assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].icon',ctx),'../troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
-  assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].icon',ctx),'../troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
+  vm.runInContext("AIR_UNITS.fighter.sprite='fighter.png'; NAVAL_ASSETS.ship.sprite='transport_ship.png'; managementRecruitmentRenderKey=null; renderManagementRecruitment()",ctx);
+  assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].icon',ctx),'../troops/unit_sprite/fighter.png?v=unit-sprites');
+  assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].icon',ctx),'../troops/unit_sprite/transport_ship.png?v=unit-sprites');
   vm.runInContext('infantryCost=190; renderManagementRecruitment()',ctx);
   assert.equal(vm.runInContext("managementPanelContent.children[1].children[0].querySelector('strong').children[0].textContent",ctx),'€200');
   assert.equal(vm.runInContext("managementPanelContent.children[1].children[0].querySelector('strong').children[1].textContent",ctx),' €190');
@@ -686,7 +751,7 @@ test('state ports are offered only on the coast and use the normal construction 
   const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
   const source=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
   const section=(text,start,end)=>text.slice(text.indexOf(start),text.indexOf(end,text.indexOf(start)));
-  const ctx=vm.createContext({console:{info:()=>{},error:()=>{}}});
+  const ctx=vm.createContext({console:{info:()=>{},error:()=>{}},getEventModifier:()=>1});
   vm.runInContext(`
     ${section(core,'const CONSTRUCTION_TYPES=','const isMapPreview=')}
     const me='player',owner={coast:'player',inland:'player'},sel='coast';
@@ -723,4 +788,8 @@ test('state ports are offered only on the coast and use the normal construction 
   assert.equal(vm.runInContext('treasury.balance',ctx),600000);
   assert.equal(vm.runInContext("constructionQueue[0].cost",ctx),900000);
   assert.equal(vm.runInContext("getConstructionOption('coast','solar').cost",ctx),900000);
+  ctx.getEventModifier=(nation,key)=>nation==='player'&&key==='construction'?1.2:1;
+  vm.runInContext('advanceConstruction()',ctx);
+  assert.ok(Math.abs(vm.runInContext('constructionQueue[0].remainingDays',ctx)-18.8)<1e-10);
+  assert.equal(vm.runInContext("getConstructionData('coast').projects[0].remainingDays",ctx),19);
 });

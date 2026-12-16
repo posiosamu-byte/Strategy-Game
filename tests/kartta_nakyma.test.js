@@ -36,6 +36,28 @@ function createViewport(width, height) {
   return context;
 }
 
+test('country data loads before the core and game scripts', () => {
+  const map=fs.readFileSync(path.join(__dirname,'..','src','map','kartta.html'),'utf8');
+  const scripts=[...map.matchAll(/<script\b([^>]*)>/gi)].map(match=>match[1]);
+  const names=['maatiedot.js','ydin.js','peli.js'];
+  const indices=names.map(name=>scripts.findIndex(attributes=>{
+    const src=attributes.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    return src&&src[1].split('?')[0].split('/').pop()===name;
+  }));
+  assert.ok(indices.every(index=>index>=0));
+  assert.ok(indices[0]<indices[1]&&indices[1]<indices[2]);
+  indices.forEach(index=>{
+    assert.match(scripts[index],/\bdefer\b/i);
+    assert.doesNotMatch(scripts[index],/\basync\b|\btype\s*=\s*["']module["']/i);
+  });
+  const data=fs.readFileSync(path.join(__dirname,'..','src','map','maatiedot.js'),'utf8');
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
+  const guard=core.slice(0,core.indexOf('const FORMABLE_NATIONS='));
+  const context=vm.createContext({window:{}});
+  vm.runInContext(data,context);
+  assert.doesNotThrow(()=>vm.runInContext(guard,context));
+});
+
 test('default view fills wide and tall viewports while keeping every edge reachable', () => {
   const ctx = createViewport(1600, 900);
   vm.runInContext('resetMapView()', ctx);
@@ -50,6 +72,91 @@ test('default view fills wide and tall viewports while keeping every edge reacha
   assert.equal(vm.runInContext('vb.w/vb.h', ctx), 600 / 1000);
   assert.equal(vm.runInContext('vb.x=-1000; apply(); vb.x', ctx), 0);
   assert.equal(vm.runInContext('vb.x=5000; apply(); vb.x + vb.w', ctx), 2600);
+});
+
+test('render requests coalesce into one animation frame with combined updates', () => {
+  const game=fs.readFileSync(path.join(__dirname,'..','src','modules','peli.js'),'utf8');
+  const start=game.indexOf('function render(options={}){');
+  const end=game.indexOf('\n// Nosta valittu maa',start);
+  assert.ok(start>=0&&end>start);
+  const callbacks=[],ctx=vm.createContext({requestAnimationFrame:callback=>callbacks.push(callback)});
+  vm.runInContext(`
+    const ids=['a','b'],rendered=[],dirty=[];
+    let renderScheduled=false,renderAllRegions=false,renderBorders=false,renderLabels=false;
+    const renderedRegionIds=new Set();
+    const markMoveTargetsDirty=()=>dirty.push('move');
+    const markTroopMarkersDirty=()=>dirty.push('troops');
+    const markSupportMarkersDirty=()=>dirty.push('support');
+    const renderFrame=options=>rendered.push(options);
+    ${game.slice(start,end)}
+  `,ctx);
+
+  vm.runInContext("render({regionIds:['a'],updateBorders:false,updateLabels:false}); render({regionIds:['b'],updateBorders:true,updateLabels:false})",ctx);
+  assert.equal(callbacks.length,1);
+  assert.equal(vm.runInContext('rendered.length',ctx),0);
+  callbacks.shift()();
+  assert.deepEqual(Array.from(vm.runInContext('rendered[0].regionIds',ctx)),['a','b']);
+  assert.equal(vm.runInContext('rendered[0].updateBorders',ctx),true);
+  assert.equal(vm.runInContext('rendered[0].updateLabels',ctx),false);
+  assert.equal(vm.runInContext("dirty.join(',')",ctx),'move');
+});
+
+test('troop and support marker layers rebuild only when marked dirty',()=>{
+  const game=fs.readFileSync(path.join(__dirname,'..','src','modules','peli.js'),'utf8');
+  const start=game.indexOf('function renderFrame({regionIds,updateBorders,updateLabels})');
+  const end=game.indexOf('\nfunction render(options={})',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const ids=[],regions=new Map(),owner={},sel=null,me='player';
+    let troopMarkersDirty=false,supportMarkersDirty=false,moveTargetsDirty=false;
+    let lastMoveSelectionSignature='';
+    const troopMoveSelection=null;
+    let troopRenders=0,supportRenders=0;
+    const renderTroopMarkers=()=>troopRenders++,renderSupportMarkers=()=>supportRenders++;
+    const postLawsState=()=>{},postEconomyState=()=>{},updateWarWidget=()=>{};
+    const postControlState=()=>{},postTroopInterfaceState=()=>{},refreshManagementPanel=()=>{};
+    const getOwnedMoveTargets=()=>[],getWarMoveTargets=()=>[];
+    ${game.slice(start,end)}
+    renderFrame({regionIds:[],updateBorders:false,updateLabels:false});
+  `,ctx);
+  assert.equal(vm.runInContext('troopRenders+supportRenders',ctx),0);
+  vm.runInContext('troopMarkersDirty=true; supportMarkersDirty=true; renderFrame({regionIds:[],updateBorders:false,updateLabels:false})',ctx);
+  assert.equal(vm.runInContext('troopRenders',ctx),1);
+  assert.equal(vm.runInContext('supportRenders',ctx),1);
+});
+
+test('hidden iframes receive only changed state while visible frames stay current',()=>{
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
+  const start=events.indexOf('const iframeStateCache=new WeakMap();');
+  const end=events.indexOf('\nfunction getSelectedPlayerTroops()',start);
+  assert.ok(start>=0&&end>start);
+  const hiddenPosts=[];
+  const hiddenFrame={
+    contentWindow:{postMessage:payload=>hiddenPosts.push(payload)},
+    contentDocument:{},
+    getClientRects:()=>[]
+  };
+  const hiddenContext=vm.createContext({frame:hiddenFrame});
+  vm.runInContext(`
+    const iframeStateCache=new WeakMap();
+    ${events.slice(start+events.slice(start).indexOf('\n')+1,end)}
+    postFrameState(frame,{value:1}); postFrameState(frame,{value:1}); postFrameState(frame,{value:2});
+  `,hiddenContext);
+  assert.equal(hiddenPosts.length,2);
+  const visiblePosts=[];
+  const visibleFrame={
+    contentWindow:{postMessage:payload=>visiblePosts.push(payload)},
+    contentDocument:{},
+    getClientRects:()=>[{}]
+  };
+  const visibleContext=vm.createContext({frame:visibleFrame});
+  vm.runInContext(`
+    const iframeStateCache=new WeakMap();
+    ${events.slice(start+events.slice(start).indexOf('\n')+1,end)}
+    postFrameState(frame,{value:1}); postFrameState(frame,{value:1});
+  `,visibleContext);
+  assert.equal(visiblePosts.length,2);
 });
 
 test('coastline outlines are built under the land without changing region paths', () => {
@@ -113,6 +220,45 @@ test('off-screen map points are excluded with a small render padding', () => {
   assert.equal(vm.runInContext('isMapPointInView(400,400)',ctx),true);
   assert.equal(vm.runInContext('isMapPointInView(50,250)',ctx),false);
   assert.equal(vm.runInContext('isMapPointInView(150,500)',ctx),false);
+});
+
+test('country labels keep their priority and reappear when overlap or viewport changes', () => {
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const calls=[];
+    const makeLabel=()=>({
+      style:new Proxy({},{set(target,key,value){calls.push('write');target[key]=value;return true;}}),
+      getBoundingClientRect(){
+        calls.push('read');
+        const x=parseFloat(this.style.left),y=parseFloat(this.style.top);
+        return {left:x-10,right:x+10,top:y-5,bottom:y+5,width:20};
+      }
+    });
+    const labelRecords=[
+      {id:'small',label:makeLabel(),area:10,point:{x:54,y:50},baseFontSize:12},
+      {id:'large',label:makeLabel(),area:100,point:{x:50,y:50},baseFontSize:12},
+      {id:'outside',label:makeLabel(),area:1,point:{x:250,y:50},baseFontSize:12}
+    ];
+    const svg={
+      getBoundingClientRect:()=>({left:0,top:0,right:200,bottom:200}),
+      getScreenCTM:()=>({}),
+      createSVGPoint:()=>({matrixTransform(){return {x:this.x,y:this.y};}})
+    };
+    const vb={w:500},MIN_MAP_ZOOM_WIDTH=40;
+    const CITY_SHRINK_START_WIDTH=400,CITY_SHRINK_END_WIDTH=50,COUNTRY_LABEL_CLOSE_ZOOM_SHRINK=0.15;
+    const isMapPreview=false,me='large';
+    ${section('function layoutLabels(){', 'let frontlineBorderPaths=null;')}
+    layoutLabels();
+  `,ctx);
+  assert.equal(vm.runInContext("calls.slice(calls.indexOf('read'),calls.lastIndexOf('read')).includes('write')",ctx),false);
+  assert.deepEqual(Array.from(vm.runInContext('labelRecords.map(record=>record.label.style.display)',ctx)),
+    ['none','block','none']);
+  vm.runInContext('labelRecords[0].point.x=120; labelRecords[2].point.x=180; layoutLabels()',ctx);
+  assert.deepEqual(Array.from(vm.runInContext('labelRecords.map(record=>record.label.style.display)',ctx)),
+    ['block','block','block']);
+  vm.runInContext('vb.w=40; layoutLabels()',ctx);
+  assert.deepEqual(Array.from(vm.runInContext('labelRecords.map(record=>record.label.style.display)',ctx)),
+    ['none','none','none']);
 });
 
 test('off-screen cities are hidden and restored with current sizing when the viewport moves', () => {
@@ -248,18 +394,47 @@ test('frontline troop markers show manpower on both sides and move toward their 
   assert.equal(vm.runInContext("troopLayer.children[0].attributes.transform",ctx),'translate(0 0)');
   vm.runInContext(`
     troopsByRegion.get('ally').push({id:3,type:'infantry',count:1,health:10000,
-      movement:{currentRegionId:'ally',destinationId:'enemy'}});
+      movement:{currentRegionId:'ally',destinationId:'enemy',enemyCapture:true}});
     renderTroopMarkers();
   `,ctx);
   assert.equal(vm.runInContext("troopLayer.children.filter(marker=>marker.dataset.renderRegion==='ally').length",ctx),2);
   assert.match(vm.runInContext("troopLayer.children[1].attributes['aria-label']",ctx),/marching from Ally to Enemy/);
   vm.runInContext("troopsByRegion.get('ally')[1].movement.battling=true; renderTroopMarkers()",ctx);
   assert.equal(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='3').classes.has('battling')",ctx),true);
-  assert.match(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='3').attributes['aria-label']",ctx),/in battle/);
+  assert.match(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='3').attributes['aria-label']",ctx),/attacking Enemy · in battle/);
   assert.equal(vm.runInContext(
-    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.some(child=>child.classes.has('troop-battle-indicator'))",
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.href",
     ctx
-  ),true);
+  ),'../kuvake/attack.png?v=attack-indicator');
+  assert.equal(vm.runInContext(
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.transform",
+    ctx
+  ),'rotate(0 30 0)');
+  assert.equal(vm.runInContext(
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.x",
+    ctx
+  ),'9');
+  assert.equal(vm.runInContext(
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.width",
+    ctx
+  ),'42');
+  assert.equal(vm.runInContext(
+    "troopLayer.children.find(marker=>marker.dataset.unitIds==='3').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.height",
+    ctx
+  ),'27');
+  vm.runInContext(`
+    owner.enemy='enemy';
+    troopsByRegion.get('enemy')[0].movement={
+      currentRegionId:'enemy',destinationId:'ally',enemyCapture:true,battling:true
+    };
+    renderTroopMarkers();
+  `,ctx);
+  assert.match(vm.runInContext("troopLayer.children.find(marker=>marker.dataset.unitIds==='2').attributes['aria-label']",ctx),/attacking Ally · in battle/);
+  const enemyAttackAngle=vm.runInContext(
+    "Number(troopLayer.children.find(marker=>marker.dataset.unitIds==='2').children.find(child=>child.classes.has('troop-attack-indicator')).attributes.transform.match(/rotate\\(([-\\d.]+)/)[1])",
+    ctx
+  );
+  assert.ok(enemyAttackAngle>150&&enemyAttackAngle<210);
 });
 
 test('completed aircraft and ships render at their bases and scale with the map', () => {
@@ -285,8 +460,8 @@ test('completed aircraft and ships render at their bases and scale with the map'
       &&y>=vb.y-padding&&y<=vb.y+vb.h+padding;
     const me='player',isMapPreview=false,R={a:{name:'A',lp:[10,20]}},owner={a:'player'};
     let targetX=100;
-    const isAtWarWith=()=>false,friendlyNations=()=>false,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:targetX,y:20});
-    const AIR_UNITS={fighter:{name:'Fighter',sprite:'stealth_jet (1).png',AirMaxHealth:1000,range:280}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'destrpyer (1).png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};
+    const isAtWarWith=()=>false,friendlyNations=()=>false,isShipVisibleTo=()=>true,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:targetX,y:20});
+    const AIR_UNITS={fighter:{name:'Fighter',sprite:'fighter.png',AirMaxHealth:1000,range:280}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'transport_ship.png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};
     const troopsByRegion=new Map([['a',[{id:10,type:'aa'}]]]),selectedTroopIds=new Set([10]);
     const supportMissiles=[{x:10,y:20,angle:0,attack:{}}],SUPPORT_MISSILE_SPEED=40;
     let progress=0.5;
@@ -307,8 +482,8 @@ test('completed aircraft and ships render at their bases and scale with the map'
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].attributes.role",ctx),'button');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].dataset.kind",ctx),'aircraft');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].selected",ctx),true);
-  assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
-  assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
+  assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/fighter.png?v=unit-sprites');
+  assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/transport_ship.png?v=unit-sprites');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[4].attributes.width",ctx),'13.5');
   assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[4].attributes.width",ctx),'4.5');
   vm.runInContext("aircraft[0].target={x:70,y:80}; ships[0].route=[{x:20,y:30},{x:40,y:50}]; renderSupportMarkers()",ctx);

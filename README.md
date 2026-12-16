@@ -1,4 +1,4 @@
-# Strategy-Game
+# Warfront
 
 ## Run locally
 
@@ -9,8 +9,8 @@ docker compose up
 ```
 
 Then open [http://localhost:8082](http://localhost:8082). The root page opens the
-nation-selection menu; choose a nation and select **Start campaign** to load the
-map.
+main menu; select **Go to country choosing**, choose a nation and select
+**Start campaign** to load the map.
 Starting a campaign fades the menu to the map, then zooms toward the selected
 nation, including when reduced motion is enabled. Dragging or zooming manually
 stops the automatic camera movement.
@@ -38,21 +38,33 @@ follow their remaining territory and disappear once no states remain.
 
 ## Diplomacy and alliances
 
-Select a foreign state to propose or end a defensive alliance. A nation accepts
-only if both nations are at peace, they share a land border and there is no
-player war goal against it. Cancel an existing war goal in diplomacy first.
+Select any foreign state to propose or end a defensive alliance, regardless of
+distance. Both nations must be at peace and cannot have a war goal against each
+other. Cancel an existing war goal in diplomacy first. AI acceptance is more
+likely when the proposer has more ground troops or the recipient has a stronger
+non-allied neighbor; transported ground troops count too.
+Select **Alliances** at the bottom of the control panel to see the selected
+nation's defensive partners and their flags; with no selection, it shows yours.
 Allies cannot declare war on each other. When a nation is attacked, its direct
 allies automatically join the defending side, including the player. Ending an
 alliance does not remove a nation from a war already underway. Peacemaking ends
 the whole war for both sides. A declaration is rejected if the defender's
 allies would conflict with existing alliances or wars.
 
-AI nations can form alliances and start wars against their neighbours, including
-other AI nations. Each year there is a 25% chance of one AI alliance attempt and
-a 20% chance of one AI war-justification attempt. An AI can justify against only
+AI nations can propose alliances worldwide, including to the player. A player
+receives a popup to accept or decline; game time stops until they respond, and
+unanswered proposals are saved. AI wars remain limited to neighbours. Each year
+there is a 25% chance of one AI alliance attempt. Each month there is a 50%
+chance of one AI war-justification attempt. An AI can justify against only
 one neighbour at a time; it spends 90 days preparing and chooses either all of
 that neighbour's border states or full annexation. An AI attacker enforces its
-goal once the defender reaches 80% surrender. After one year, a primary AI
+goal once the defender reaches 80% surrender. Surrender progress is based half
+on original cities and half on original core states controlled by the opposing
+side. Within the city half, the capital counts for half and the other cities
+share the remainder; if a nation has only one category, that category counts
+for all progress. Select an enemy flag at the bottom of the map to open peace
+options and surrender progress for that opponent. You can surrender at 50%
+progress. After one year, a primary AI
 combatant that has not lost more starting states to the enemy than its side has
 captured makes white peace. White peace retains occupied territory. Defending AIs
 do not enforce territorial demands.
@@ -133,13 +145,27 @@ individually in Military or select a group by clicking its map marker. Aircraft
 and ship markers show a health bar; grouped markers show their combined health.
 Aircraft and ships use their own movement and attack orders; merge and frontline
 orders apply only to ground units.
+Regular infantry has higher defence than airborne or motorized infantry, which
+trade it for deployment options or speed. Artillery hits hardest but has weak
+defence; self-propelled artillery trades firepower for mobility and protection.
+Tanks combine high attack with stronger defence and durability.
 Defending ground troops retreat to friendly territory rather than joining the
 capturing nation. If surrounded, they fight until destroyed. Peace-deal
 territory transfers move surviving troops to remaining friendly states; troops
 with no territory left after full annexation are removed.
 Ground marches and land attacks take three times their former travel time.
-Crossing water or flying ground troops requires a transport ship or aircraft.
+Ground troops can transfer instantly between owned ports or between owned
+airports, including as part of a longer land journey. Transfers do not require
+transport units; other water crossings and airborne landings still do.
 Ships travel at half their former speed.
+The experimental national events cards sit at the bottom right of the map.
+A new event arrives 6–12 calendar months after the previous decision, never on
+the first of a month. The standard option costs the greater of €250,000 or twice
+monthly income, and the stronger option the greater of €750,000 or five times
+monthly income, rounded to the nearest €50,000. Skipping is free. A five-second
+notification announces a new decision; the event can be opened from its card
+and waits until you choose or skip.
+Decisions, temporary effects and the countdown are saved.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
 State income is shared between its cities in proportion to their base and city

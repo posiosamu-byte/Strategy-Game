@@ -1,6 +1,7 @@
 // Pelikello: yksi pelipäivä kuluu reaalimaailmassa ajassa DAY_MS / speed.
 const GameTime = (() => {
-  const DAY_MS = 1000, DAY = 86400000;
+  const DAY_MS = 1000, DAY = 86400000, MAX_DAYS_PER_TICK = 3, MAX_SPEED = 5;
+  const MAX_DT_MS = DAY_MS * MAX_DAYS_PER_TICK / MAX_SPEED;
   const state = { timestamp: Date.UTC(2022, 1), speed: 1, paused: false };
   const listeners = [];
   let last = performance.now(), carry = 0;
@@ -25,11 +26,14 @@ const GameTime = (() => {
       const now = performance.now(), dt = now - last;
       last = now;
       if (state.paused || blocked) return false;
-      carry += dt * state.speed;
-      let days = Math.floor(carry / DAY_MS);
+      carry += Math.min(Math.max(0,dt),MAX_DT_MS) * state.speed;
+      const days = Math.min(Math.floor(carry / DAY_MS),MAX_DAYS_PER_TICK);
       if (days <= 0) return false;
       carry -= days * DAY_MS;
-      while (days-- > 0) { state.timestamp += DAY; listeners.forEach(fn => fn(new Date(state.timestamp))); }
+      for(let index=0;index<days;index++){
+        state.timestamp+=DAY;
+        listeners.forEach(fn=>fn(new Date(state.timestamp)));
+      }
       return true;
     },
     toggle() { state.paused = !state.paused; },

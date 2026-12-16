@@ -1,5 +1,17 @@
 // Pelitoimintamoduuli: kartan piirto, valinta, joukkojen siirrot ja pelin alustus.
-function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
+let troopMarkersDirty=true,supportMarkersDirty=true,moveTargetsDirty=true;
+let renderScheduled=false,renderAllRegions=false,renderBorders=false,renderLabels=false;
+let renderedRegionIds=new Set(),lastMoveSelectionSignature=null;
+
+function markTroopMarkersDirty(){troopMarkersDirty=true;}
+function markSupportMarkersDirty(){supportMarkersDirty=true;}
+function markMoveTargetsDirty(){moveTargetsDirty=true;}
+function invalidateTroopTransferRoutes(){
+  markMoveTargetsDirty();
+  if(troopMoveSelection)render({regionIds:[],updateBorders:false,updateLabels:false});
+}
+
+function renderFrame({regionIds,updateBorders,updateLabels}){
   regionIds.forEach(id=>{
     const e=regions.get(id);
     e.style.fill=col(id);
@@ -15,21 +27,34 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
       el.classList.toggle('hot',oa!==ob&&(oa===me||ob===me));
     });
   }
-  if(typeof refreshConstructionMarkers==='function')refreshConstructionMarkers();
-  const moveTargets=troopMoveSelection
-    ?new Set([
-      ...getOwnedMoveTargets(troopMoveSelection.fromRegionId),
-      ...getWarMoveTargets(troopMoveSelection.fromRegionId)
-    ])
-    :null;
-  ids.forEach(id=>{
-    regions.get(id).classList.toggle(
-      'move-target',
-      Boolean(moveTargets&&moveTargets.has(id))
-    );
-  });
-  renderTroopMarkers();
-  renderSupportMarkers();
+  if(regionIds.length&&typeof refreshConstructionMarkers==='function')refreshConstructionMarkers();
+  const moveSelectionSignature=troopMoveSelection
+    ?`${troopMoveSelection.unitId}|${troopMoveSelection.fromRegionId}|${[...(troopMoveSelection.selectedIds||[])].join(',')}`
+    :'';
+  if(moveTargetsDirty||moveSelectionSignature!==lastMoveSelectionSignature||updateBorders){
+    const moveTargets=troopMoveSelection
+      ?new Set([
+        ...getOwnedMoveTargets(troopMoveSelection.fromRegionId),
+        ...getWarMoveTargets(troopMoveSelection.fromRegionId)
+      ])
+      :null;
+    ids.forEach(id=>{
+      regions.get(id).classList.toggle(
+        'move-target',
+        Boolean(moveTargets&&moveTargets.has(id))
+      );
+    });
+    lastMoveSelectionSignature=moveSelectionSignature;
+    moveTargetsDirty=false;
+  }
+  if(troopMarkersDirty){
+    renderTroopMarkers();
+    troopMarkersDirty=false;
+  }
+  if(supportMarkersDirty){
+    renderSupportMarkers();
+    supportMarkersDirty=false;
+  }
   postLawsState();
   postEconomyState();
   updateWarWidget();
@@ -43,6 +68,29 @@ function render({regionIds=ids,updateBorders=true,updateLabels=true}={}){
   }
 }
 
+function render(options={}){
+  const regionIds=options.regionIds===undefined?ids:options.regionIds;
+  if(regionIds===ids)renderAllRegions=true;
+  else regionIds.forEach(id=>renderedRegionIds.add(id));
+  if(options.updateBorders===undefined?regionIds===ids:options.updateBorders)renderBorders=true;
+  if(options.updateLabels===undefined?regionIds===ids:options.updateLabels)renderLabels=true;
+  if(renderBorders)markMoveTargetsDirty();
+  if(renderScheduled)return;
+  renderScheduled=true;
+  const flush=()=>{
+    renderScheduled=false;
+    const regionsToRender=renderAllRegions?ids:[...renderedRegionIds];
+    const borders=renderBorders,labels=renderLabels;
+    renderAllRegions=false;
+    renderedRegionIds.clear();
+    renderBorders=false;
+    renderLabels=false;
+    renderFrame({regionIds:regionsToRender,updateBorders:borders,updateLabels:labels});
+  };
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(flush);
+  else flush();
+}
+
 // Nosta valittu maa kartalla päälimmäiseksi ja päivitä kaikki värit.
 function select(id,cityId=null){
   if(troopMoveSelection&&id!==troopMoveSelection.fromRegionId)troopMoveSelection=null;
@@ -51,6 +99,8 @@ function select(id,cityId=null){
   selectedCityId=cityId;
   land.appendChild(regions.get(id));
   const regionIds=previous&&previous!==id?[previous,id]:[id];
+  markTroopMarkersDirty();
+  markMoveTargetsDirty();
   render({regionIds,updateBorders:false,updateLabels:false});
 }
 
@@ -95,12 +145,15 @@ function moveSelectedTroop(destinationId){
     return false;
   }
   const troop=sourceTroops[troopIndex];
-  const attackDays=enemyCapture?getTroopAttackTravelDays(troop):0;
-  const travelSchedule=enemyCapture?{hopDays:[attackDays],totalDays:attackDays}:getTroopTravelSchedule(troop,path);
+  const attackDays=enemyCapture?getTroopAttackTravelDays(troop,owner[troopMoveSelection.fromRegionId]):0;
+  const travelSchedule=enemyCapture?{hopDays:[attackDays],totalDays:attackDays}:getTroopTravelSchedule(troop,path,true);
   const totalDays=travelSchedule.totalDays;
-  if(!totalDays){
+  if(totalDays===0){
+    const transferred=transferTroopInstantly(troop,troopMoveSelection.fromRegionId,destinationId);
     troopMoveSelection=null;
-    return false;
+    markMoveTargetsDirty();
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    return transferred;
   }
   const movement={
     fromRegionId:troopMoveSelection.fromRegionId,
@@ -119,12 +172,16 @@ function moveSelectedTroop(destinationId){
   troop.movement=movement;
   troopMovements.set(troop.id,movement);
   troopMoveSelection=null;
+  markTroopMarkersDirty();
+  markMoveTargetsDirty();
   render({regionIds:[],updateBorders:false,updateLabels:false});
   return true;
 }
 
 // Palauttaa kaikki omistukset alkuasentoon.
 function resetGame(){
+  resetRandomEvents();
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   troopMoveSelection=null;
   troopMovements.clear();
   selectedTroopIds.clear();
@@ -132,7 +189,7 @@ function resetGame(){
   selectedShipIds.clear();
   supportOrdersActive=false;
   supportBuildingDamage.clear();
-  supportMissiles.length=0;
+  supportMissiles.length=0;portCooldowns.clear();
   frontlineAssignments.clear();
   frontlineEnabledEnemyId=null;
   autoAdvanceEnabled=false;
@@ -145,6 +202,7 @@ function resetGame(){
   warGoalJustifications.clear();
   warCasualties.forEach((value,nationId)=>warCasualties.set(nationId,0));
   troopsByRegion.forEach(troops=>troops.length=0);
+  if(typeof troopRegionById!=='undefined')troopRegionById.clear();
   aircraft.length=0;
   ships.length=0;
   nextAircraftId=1;
@@ -168,19 +226,16 @@ function resetGame(){
   treasury.reset();
   loanBalances.forEach((balance,nationId)=>loanBalances.set(nationId,0));
   loanInterestBalances.forEach((balance,nationId)=>loanInterestBalances.set(nationId,0));
-  sovietUnionFormed=false;
-  germanReichFormed=false;
-  czechoslovakiaFormed=false;
-  yugoslaviaFormed=false;
-  yugoslaviaPlayerId=null;
-  nordicUnionFormed=false;
-  nordicUnionPlayerId=null;
+  resetFormedNations();
   labelRecords.forEach(record=>{
-    record.label.textContent=record.id==='ba'?'Bosnia':nationName(record.id);
+    record.label.textContent=nationLabelText(record.id);
     dirtyLabels.add(record.id);
   });
   sel=null;
   selectedCityId=null;
+  markTroopMarkersDirty();
+  markSupportMarkersDirty();
+  markMoveTargetsDirty();
   updateNationFlag();
   render();
 }

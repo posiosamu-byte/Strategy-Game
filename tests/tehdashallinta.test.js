@@ -15,7 +15,7 @@ function section(source, start, end) {
 }
 
 function createGame() {
-  const context = vm.createContext({});
+  const context = vm.createContext({getEventModifier:()=>1});
   vm.runInContext(`
     class Element {
       constructor() {
@@ -131,15 +131,24 @@ test('new aircraft and ship sprites are assigned to their matching unit types', 
   for(const file of ['ilmavoimat.js','laivasto.js']){
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8'),context);
   }
-  const units=vm.runInContext('({...AIR_UNITS,...NAVAL_ASSETS})',context);
+  const units=vm.runInContext('({aircraft:AIR_UNITS,ships:NAVAL_ASSETS})',context);
   const sprites={
-    Stealth_Fighter:'stealth_jet (1).png',GroundAttack:'atackker (1).png',
-    Destroyer:'destrpyer (1).png',Frigate:'frigate (1).png',Cruiser:'cruiser (1).png',
-    aircraftCarrier:'carrier (1).png',Submarine:'submarine (1).png',NuclearSubmarine:'nuclear_submarine (1).png'
+    aircraft:{
+      Fighter:'fighter.png',Stealth_Fighter:'stealth_fighter.png',Bomber:'bomber.png',
+      GroundAttack:'ground_attack_aircraft.png',Transport:'transport_aircraft.png'
+    },
+    ships:{
+      Transport:'transport_ship.png',Destroyer:'destroyer.png',Frigate:'frigate.png',
+      Cruiser:'cruiser.png',aircraftCarrier:'aircraft_carrier.png',Submarine:'submarine.png',
+      NuclearSubmarine:'nuclear_submarine.png'
+    }
   };
-  for(const [unitId,sprite] of Object.entries(sprites)){
-    assert.equal(units[unitId].sprite,sprite);
-    assert.ok(fs.existsSync(path.join(__dirname,'..','src','troops','unit_sprite',sprite)),sprite);
+  for(const [category,definitions] of Object.entries(sprites)){
+    assert.deepEqual(Object.keys(units[category]).sort(),Object.keys(definitions).sort());
+    for(const [unitId,sprite] of Object.entries(definitions)){
+      assert.equal(units[category][unitId].sprite,sprite);
+      assert.ok(fs.existsSync(path.join(__dirname,'..','src','troops','unit_sprite',sprite)),sprite);
+    }
   }
 });
 
@@ -170,6 +179,8 @@ test('management tabs open a centered panel with unit and building cards', () =>
   assert.match(eventsSource,/renderManagementRecruitment/);
   assert.match(eventsSource,/renderManagementConstruction/);
   assert.match(eventsSource,/renderManagementMilitary/);
+  assert.match(eventsSource,/renderManagementAlliances/);
+  assert.doesNotMatch(eventsSource,/management-debug-/);
   assert.ok(eventsSource.includes('../troops/unit_sprite/${definition.sprite'));
   assert.ok(eventsSource.includes('../construction icons/${encodeURIComponent(icon)}'));
 });
@@ -237,7 +248,7 @@ test('troop recruitment uses one 30-day slot per state and queues later recruits
 function createAiEconomy() {
   const aiSource=fs.readFileSync(path.join(__dirname,'..','src','ai_nation','tekoaly_talous.js'),'utf8');
   const ledgerSource=fs.readFileSync(path.join(__dirname,'..','src','economy','talous.js'),'utf8');
-  const context=vm.createContext({window:{},Date});
+  const context=vm.createContext({window:{},Date,getEventModifier:()=>1});
   vm.runInContext(`
     let randomValues=[];
     Math.random=()=>randomValues.length?randomValues.shift():0;

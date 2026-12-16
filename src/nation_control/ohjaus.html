@@ -38,6 +38,8 @@
     }
 
     #control {
+      display: flex;
+      flex-direction: column;
       height: 100%;
       min-height: 0;
       overflow: auto;
@@ -46,6 +48,48 @@
       background:
         linear-gradient(180deg, rgba(255, 255, 255, .02), transparent 90px),
         var(--panel);
+    }
+
+    #control > * {
+      flex-shrink: 0;
+    }
+
+    .control-brand {
+      margin-top: auto;
+      padding-top: 24px;
+    }
+
+    .control-brand svg {
+      display: block;
+      width: min(220px, 100%);
+      margin: 0 auto;
+      overflow: visible;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 172px;
+      font-weight: 700;
+      letter-spacing: 8px;
+      stroke-linejoin: round;
+      paint-order: stroke fill;
+      filter: drop-shadow(0 3px 1px #20252b) drop-shadow(0 6px 10px #000b);
+    }
+
+    .control-brand-depth {
+      fill: #41474e;
+      stroke: #181c20;
+      stroke-width: 8px;
+      transform: translateY(7px);
+    }
+
+    .control-brand-face {
+      fill: url(#control-brand-metal);
+      stroke: #e8ebee;
+      stroke-width: 1.5px;
+    }
+
+    .control-brand-ornament {
+      fill: url(#control-ornament-metal);
+      stroke: #30363c;
+      stroke-width: 2px;
     }
 
     .eyebrow {
@@ -146,6 +190,11 @@
       margin-top: 8px;
     }
 
+    #alliance-tab {
+      width: 100%;
+      margin-top: 12px;
+    }
+
     .management-tabs,
     .city-list {
       display: grid;
@@ -208,13 +257,20 @@
     .recruit-option p { margin: 2px 0; }
     .recruit-option .act { flex: 0 0 auto; width: auto; margin: 0; }
 
-    .decision-frame {
-      display: block;
-      width: 100%;
-      height: 440px;
-      border: 0;
-      background: transparent;
+    .decision-card {
+      margin: 10px 0;
+      padding: 10px 12px;
+      border: 1px solid var(--edge);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, .02);
     }
+
+    .decision-card h2 { margin: 0 0 8px; font-size: 15px; }
+    .decision-card .act { width: auto; margin: 0 0 6px; }
+    .decision-card details { margin-top: 6px; }
+    .decision-card summary { cursor: pointer; font-weight: 600; }
+    .decision-card ul { margin: 6px 0 0; padding-left: 20px; }
+    .decision-card li.complete { color: #9cdb9f; }
 
     .unit-frame {
       display: block;
@@ -304,7 +360,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="../kayttoliittyma_teema.css?v=war-checkbox">
+  <link rel="stylesheet" href="../kayttoliittyma_teema.css?v=warfront-crest">
 </head>
 <body>
   <main id="control" aria-live="polite">
@@ -318,7 +374,7 @@
       <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
     </section>
     <section id="troop-panel" hidden aria-label="Troops stationed in this state">
-      <iframe id="troop-frame" class="unit-frame" src="../troops/joukko.html?v=unit-sprites&amp;ui=military" title="Troops stationed in selected state"></iframe>
+      <iframe id="troop-frame" class="unit-frame" src="../troops/joukko.html?v=unit-sprites2&amp;ui=military" title="Troops stationed in selected state"></iframe>
     </section>
     <section id="recruit-panel" hidden aria-label="Recruit units">
       <header>
@@ -349,42 +405,50 @@
       <p id="war-justification-text" class="mute"></p>
       <progress id="war-justification-progress" max="90" value="0"></progress>
     </aside>
-    <section id="nation-controls" hidden aria-label="National decisions">
-      <iframe id="russia-control-frame" class="decision-frame" src="venaja_ohjaus.html?v=military-ui" title="Russia national decisions"></iframe>
-    </section>
-    <section id="german-controls" hidden aria-label="German national decisions">
-      <iframe id="german-control-frame" class="decision-frame" src="saksa_ohjaus.html?v=military-ui" title="German national decisions"></iframe>
-    </section>
-    <section id="czech-controls" hidden aria-label="Czech national decisions">
-      <iframe id="czech-control-frame" class="decision-frame" src="tsekki_ohjaus.html?v=military-ui" title="Czech national decisions"></iframe>
-    </section>
-    <section id="yugoslav-controls" hidden aria-label="Yugoslav national decisions">
-      <iframe id="yugoslav-control-frame" class="decision-frame" src="jugoslavia_ohjaus.html?v=military-ui" title="Yugoslav national decisions"></iframe>
-    </section>
-    <section id="nordic-controls" hidden aria-label="Nordic national decisions">
-      <iframe id="nordic-control-frame" class="decision-frame" src="pohjoismaat_ohjaus.html?v=military-ui" title="Nordic national decisions"></iframe>
-    </section>
+    <section id="nation-decisions" hidden aria-label="National decisions"></section>
+    <button id="alliance-tab" class="act" type="button" data-action="management-tab" data-tab="alliances">Alliances</button>
+    <footer class="control-brand">
+      <svg viewBox="0 0 1200 300" role="img" aria-label="Warfront">
+        <defs>
+          <path id="control-brand-curve" d="M 30 245 Q 600 125 1170 245"></path>
+          <linearGradient id="control-brand-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0" stop-color="#ffffff"></stop>
+            <stop offset=".18" stop-color="#d8dde1"></stop>
+            <stop offset=".43" stop-color="#78838c"></stop>
+            <stop offset=".49" stop-color="#f0f3f5"></stop>
+            <stop offset=".58" stop-color="#b9c1c7"></stop>
+            <stop offset=".82" stop-color="#7e8992"></stop>
+            <stop offset="1" stop-color="#dce2e6"></stop>
+          </linearGradient>
+          <linearGradient id="control-ornament-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0" stop-color="#ffffff"></stop>
+            <stop offset=".45" stop-color="#939da5"></stop>
+            <stop offset=".55" stop-color="#e4e9ec"></stop>
+            <stop offset="1" stop-color="#6e7881"></stop>
+          </linearGradient>
+        </defs>
+        <text class="control-brand-depth" text-anchor="middle" aria-hidden="true"><textPath href="#control-brand-curve" startOffset="50%" textLength="1080" lengthAdjust="spacingAndGlyphs">WARFRONT</textPath></text>
+        <text class="control-brand-face" text-anchor="middle" aria-hidden="true"><textPath href="#control-brand-curve" startOffset="50%" textLength="1080" lengthAdjust="spacingAndGlyphs">WARFRONT</textPath></text>
+        <g class="control-brand-ornament" aria-hidden="true">
+          <path d="M 370 279 H 550 L 540 283 H 380 Z M 650 279 H 830 L 820 283 H 660 Z"></path>
+          <path d="M 600 271 l 10 10 -10 10 -10 -10 Z"></path>
+          <path d="M 570 278 l 4 3 -4 3 -4 -3 Z M 630 278 l 4 3 -4 3 -4 -3 Z"></path>
+        </g>
+      </svg>
+    </footer>
   </main>
   <script src="../economy/talous.js"></script>
-  <script src="../troops/joukot.js?v=air-rework"></script>
-  <script src="../troops/laivasto.js?v=naval-range"></script>
-  <script src="../troops/ilmavoimat.js?v=air-rework"></script>
+  <script src="../troops/joukot.js?v=unit-sprites2"></script>
+  <script src="../troops/laivasto.js?v=unit-sprites2"></script>
+  <script src="../troops/ilmavoimat.js?v=unit-sprites2"></script>
   <script>
     const modeTitle = document.getElementById('mode-title');
     const playerName = document.getElementById('player-name');
     const stat = document.getElementById('stat');
     const details = document.getElementById('details');
     const control = document.getElementById('control');
-    const nationControls = document.getElementById('nation-controls');
-    const russiaControlFrame = document.getElementById('russia-control-frame');
-    const germanControls = document.getElementById('german-controls');
-    const germanControlFrame = document.getElementById('german-control-frame');
-    const czechControls = document.getElementById('czech-controls');
-    const czechControlFrame = document.getElementById('czech-control-frame');
-    const yugoslavControls = document.getElementById('yugoslav-controls');
-    const yugoslavControlFrame = document.getElementById('yugoslav-control-frame');
-    const nordicControls = document.getElementById('nordic-controls');
-    const nordicControlFrame = document.getElementById('nordic-control-frame');
+    const nationDecisions = document.getElementById('nation-decisions');
+    let decisionSignature = '';
     const troopPanel = document.getElementById('troop-panel');
     const troopFrame = document.getElementById('troop-frame');
     const recruitPanel = document.getElementById('recruit-panel');
@@ -411,54 +475,63 @@
     let warGoalDraft = null;
     let troopFrameObserver = null;
 
-    function sendRussiaControlState() {
-      if (!latestState || latestState.playerId !== 'ru') return;
-      russiaControlFrame.contentWindow.postMessage({
-        type: 'russia-control-state',
-        formed: latestState.sovietUnionFormed,
-        canReform: latestState.canReformSovietUnion,
-        cores: latestState.sovietCoreProgress
-      }, '*');
+    // Päätökset tulevat pelistä (FORMABLE_NATIONS[...].decision); tähän ei ole kovakoodattu yhtään valtiota.
+    function buildDecisionCard(decision) {
+      const completed = decision.cores.filter(core => core.complete).length;
+      const card = document.createElement('section');
+      card.className = 'decision-card';
+      card.setAttribute('aria-label', decision.title);
+
+      const eyebrow = document.createElement('p');
+      eyebrow.className = 'eyebrow';
+      eyebrow.textContent = decision.eyebrow;
+
+      const title = document.createElement('h2');
+      title.textContent = decision.title;
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'act';
+      button.disabled = decision.formed || !decision.canForm;
+      button.textContent = decision.formed ? decision.formedButton : decision.button;
+      button.addEventListener('click', () => {
+        if (button.disabled) return;
+        window.parent.postMessage({ type: 'control-action', action: 'form-nation', key: decision.key }, '*');
+      });
+
+      const status = document.createElement('p');
+      status.className = 'mute';
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
+      status.textContent = decision.formed
+        ? decision.formedStatus
+        : decision.canForm
+          ? 'All required core states are controlled. The reform is ready.'
+          : `Control every core state of the listed nations to unlock reform (${completed}/${decision.cores.length} nations complete).`;
+
+      const details = document.createElement('details');
+      details.open = true;
+      const summary = document.createElement('summary');
+      summary.textContent = `Core nations (${completed}/${decision.cores.length})`;
+      const list = document.createElement('ul');
+      decision.cores.forEach(core => {
+        const item = document.createElement('li');
+        item.classList.toggle('complete', core.complete);
+        item.textContent = `${core.name}: ${core.owned}/${core.total} core states`;
+        list.appendChild(item);
+      });
+      details.append(summary, list);
+
+      card.append(eyebrow, title, button, status, details);
+      return card;
     }
 
-    function sendGermanControlState() {
-      if (!latestState || latestState.playerId !== 'de') return;
-      germanControlFrame.contentWindow.postMessage({
-        type: 'germany-control-state',
-        formed: latestState.germanReichFormed,
-        canReform: latestState.canReformGermanReich,
-        cores: latestState.germanCoreProgress
-      }, '*');
-    }
-
-    function sendCzechControlState() {
-      if (!latestState || latestState.playerId !== 'cz') return;
-      czechControlFrame.contentWindow.postMessage({
-        type: 'czech-control-state',
-        formed: latestState.czechoslovakiaFormed,
-        canReform: latestState.canReformCzechoslovakia,
-        cores: latestState.czechCoreProgress
-      }, '*');
-    }
-
-    function sendYugoslavControlState() {
-      if (!latestState || !['si','hr','ba','rs','me','mk','xk'].includes(latestState.playerId)) return;
-      yugoslavControlFrame.contentWindow.postMessage({
-        type: 'yug-control-state',
-        formed: latestState.yugoslaviaFormed,
-        canReform: latestState.canReformYugoslavia,
-        cores: latestState.yugoslavCoreProgress
-      }, '*');
-    }
-
-    function sendNordicControlState() {
-      if (!latestState || !['se','no','dk','fi','is'].includes(latestState.playerId)) return;
-      nordicControlFrame.contentWindow.postMessage({
-        type: 'nord-control-state',
-        formed: latestState.nordicUnionFormed,
-        canReform: latestState.canFormNordicUnion,
-        cores: latestState.nordicCoreProgress
-      }, '*');
+    function renderDecisions(decisions) {
+      const signature = JSON.stringify(decisions);
+      if (signature === decisionSignature) return;
+      decisionSignature = signature;
+      nationDecisions.hidden = decisions.length === 0;
+      nationDecisions.replaceChildren(...decisions.map(buildDecisionCard));
     }
 
     function sendTroopState() {
@@ -686,7 +759,7 @@
           const cost = selected.recruitmentPrices.ship[unitId];
           title.textContent = `${definition.name} · €${window.ECONOMY.formatMoney(cost)}`;
           description.appendChild(title);
-          addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${new Intl.NumberFormat().format(definition.manpower)}`);
+          addParagraph(description, `Range ${definition.range} · Upkeep €${window.ECONOMY.formatMoney(definition.upkeep)}/mo · Crew ${new Intl.NumberFormat().format(definition.manpower)}${definition.navalAttack ? ` · Ship attack ${definition.navalAttack} (range ${definition.navalRange})` : ''}${definition.stealth ? ' · Stealth' : ''}${definition.detect ? ` · Detects stealth ${definition.detect}` : ''}`);
           const button = document.createElement('button');
           button.className = 'act';
           button.type = 'button';
@@ -737,16 +810,7 @@
     function render(state) {
       latestState = state;
       sendTroopState();
-      nationControls.hidden = state.playerId !== 'ru';
-      if (!nationControls.hidden) sendRussiaControlState();
-      germanControls.hidden = state.playerId !== 'de';
-      if (!germanControls.hidden) sendGermanControlState();
-      czechControls.hidden = state.playerId !== 'cz';
-      if (!czechControls.hidden) sendCzechControlState();
-      yugoslavControls.hidden = !['si','hr','ba','rs','me','mk','xk'].includes(state.playerId);
-      if (!yugoslavControls.hidden) sendYugoslavControlState();
-      nordicControls.hidden = !['se','no','dk','fi','is'].includes(state.playerId);
-      if (!nordicControls.hidden) sendNordicControlState();
+      renderDecisions(Array.isArray(state.decisions) ? state.decisions : []);
       playerName.textContent = state.playerName;
       stat.textContent = `You hold ${state.heldCount} of ${state.totalRegions} regions.`;
       const activeJustification = (state.warJustifications || []).find(item => !item.complete)
@@ -953,7 +1017,7 @@
         recruitingStateId = latestState.selected.id;
         recruitPanel.hidden = false;
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
-          recruitFrame.src = `../troops/rekrytointi.html?v=unit-sprites&ui=military&prices=discount&state=${encodeURIComponent(recruitingStateId)}`;
+          recruitFrame.src = `../troops/rekrytointi.html?v=unit-sprites2&ui=military&prices=discount&state=${encodeURIComponent(recruitingStateId)}`;
         }
         sendRecruitmentState();
         return;
@@ -1089,75 +1153,8 @@
         if (latestState) render(latestState);
         return;
       }
-      if (event.source === germanControlFrame.contentWindow && event.data && event.data.type === 'germany-control-ready') {
-        sendGermanControlState();
-        return;
-      }
-      if (event.source === germanControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
-        if (!latestState || latestState.playerId !== 'de' || event.data.action !== 'reform-german-reich') {
-          console.error('German control panel requested an invalid action.');
-          return;
-        }
-        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
-        return;
-      }
-      if (event.source === czechControlFrame.contentWindow && event.data && event.data.type === 'czech-control-ready') {
-        sendCzechControlState();
-        return;
-      }
-      if (event.source === czechControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
-        if (!latestState || latestState.playerId !== 'cz' || event.data.action !== 'reform-czechoslovakia') {
-          console.error('Czech control panel requested an invalid action.');
-          return;
-        }
-        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
-        return;
-      }
-      if (event.source === yugoslavControlFrame.contentWindow && event.data && event.data.type === 'yug-control-ready') {
-        sendYugoslavControlState();
-        return;
-      }
-      if (event.source === yugoslavControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
-        if (!latestState || !['si','hr','ba','rs','me','mk','xk'].includes(latestState.playerId)
-          || event.data.action !== 'reform-yugoslavia') {
-          console.error('Yugoslav control panel requested an invalid action.');
-          return;
-        }
-        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
-        return;
-      }
-      if (event.source === nordicControlFrame.contentWindow && event.data && event.data.type === 'nord-control-ready') {
-        sendNordicControlState();
-        return;
-      }
-      if (event.source === nordicControlFrame.contentWindow && event.data && event.data.type === 'nation-control-action') {
-        if (!latestState || !['se','no','dk','fi','is'].includes(latestState.playerId)
-          || event.data.action !== 'form-nordic-union') {
-          console.error('Nordic control panel requested an invalid action.');
-          return;
-        }
-        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
-        return;
-      }
-      if (event.source !== russiaControlFrame.contentWindow || !event.data) return;
-      if (event.data.type === 'russia-control-ready') {
-        sendRussiaControlState();
-        return;
-      }
-      if (event.data.type === 'nation-control-action') {
-        if (!latestState || latestState.playerId !== 'ru' || event.data.action !== 'reform-soviet-union') {
-          console.error('Russia control panel requested an invalid action.');
-          return;
-        }
-        window.parent.postMessage({ type: 'control-action', action: event.data.action }, '*');
-      }
     });
 
-    russiaControlFrame.addEventListener('load', sendRussiaControlState);
-    germanControlFrame.addEventListener('load', sendGermanControlState);
-    czechControlFrame.addEventListener('load', sendCzechControlState);
-    yugoslavControlFrame.addEventListener('load', sendYugoslavControlState);
-    nordicControlFrame.addEventListener('load', sendNordicControlState);
     troopFrame.addEventListener('load', observeTroopFrame);
     recruitFrame.addEventListener('load', sendRecruitmentState);
     window.parent.postMessage({ type: 'control-ready' }, '*');

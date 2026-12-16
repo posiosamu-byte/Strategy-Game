@@ -47,83 +47,86 @@ function resolveCityNationId(countryName){
   return nationIds.find(id=>normalize(id)===normalized)||null;
 }
 function getNationCities(nationId){
-  return CITIES.filter(city=>{
-    const cityNationId=resolveCityNationId(city.country);
-    return cityNationId===nationId;
-  });
+  return CITIES.filter(city=>city.countryId===nationId);
 }
 function calculateSurrenderProgress(nationId,captors=new Set([me])){
   const cities=getNationCities(nationId);
-  if(!cities.length)return 0;
-  let progress=0;
+  const coreRegions=regionsByCoreNation.get(nationId)||[];
+  let cityProgress=0;
   const capital=cities.find(city=>city.capital);
-  if(capital){
-    const capitalRegion=cityRegionByName.get(capital.city);
-    if(capitalRegion&&captors.has(owner[capitalRegion]))progress+=50;
-  }
   const nonCapitalCities=cities.filter(city=>!city.capital);
-  if(nonCapitalCities.length){
-    const cityShare=50/nonCapitalCities.length;
-    nonCapitalCities.forEach(city=>{
-      const regionId=cityRegionByName.get(city.city);
-      if(regionId&&captors.has(owner[regionId]))progress+=cityShare;
-    });
-  }else if(!capital&&cities.length){
-    const cityShare=100/cities.length;
-    cities.forEach(city=>{
-      const regionId=cityRegionByName.get(city.city);
-      if(regionId&&captors.has(owner[regionId]))progress+=cityShare;
-    });
+  if(capital&&captors.has(owner[capital.regionId])){
+    cityProgress=nonCapitalCities.length?0.5:1;
   }
-  return Math.min(100,Math.round(progress));
-}
-function calculateNationLossProgress(nationId){
-  const initial=initialCount[nationId]||0;
-  if(initial<=0)return 0;
-  const remaining=[...regionIdsByOwner.get(nationId)||[]]
-    .filter(regionId=>owner[regionId]===nationId).length;
-  return Math.max(0,Math.min(100,Math.round((initial-remaining)/initial*100)));
+  if(nonCapitalCities.length){
+    const share=(capital?0.5:1)/nonCapitalCities.length;
+    for(const city of nonCapitalCities){
+      if(captors.has(owner[city.regionId]))cityProgress+=share;
+    }
+  }
+  const coreProgress=coreRegions.length
+    ?coreRegions.filter(regionId=>captors.has(owner[regionId])).length/coreRegions.length:0;
+  if(!cities.length)return Math.round(coreProgress*100);
+  if(!coreRegions.length)return Math.round(cityProgress*100);
+  return Math.round(cityProgress*50+coreProgress*50+Number.EPSILON*100);
 }
 function getNationCasualties(nationId){
   return warCasualties.get(nationId)||0;
 }
 function getShortestOwnedPath(sourceId,destinationId){
   if(!regions.has(sourceId)||!regions.has(destinationId)||owner[sourceId]!==me||owner[destinationId]!==me)return null;
-  const queue=[sourceId],previous=new Map([[sourceId,null]]);
+  const previous=getOwnedMovementPaths(sourceId);
+  if(!previous.has(destinationId))return null;
+  const path=[];
+  let cursor=destinationId;
+  while(cursor!==null){
+    path.unshift(cursor);
+    cursor=previous.get(cursor);
+  }
+  return path;
+}
+function hasTroopTransferFacility(regionId,type){
+  return (type==='port'&&(regionBuildings.get(regionId)?.port||0)>0)
+    ||hasCityBuilding(regionId,type);
+}
+function canTransferTroops(fromRegionId,toRegionId){
+  return owner[fromRegionId]===me&&owner[toRegionId]===me
+    &&['port','airport'].some(type=>
+      hasTroopTransferFacility(fromRegionId,type)&&hasTroopTransferFacility(toRegionId,type));
+}
+function getOwnedMovementPaths(sourceId){
+  const previous=new Map();
+  if(!regions.has(sourceId)||owner[sourceId]!==me)return previous;
+  const facilities={port:[],airport:[]};
+  for(const regionId of regions.keys()){
+    if(owner[regionId]!==me)continue;
+    for(const type of ['port','airport']){
+      if(hasTroopTransferFacility(regionId,type))facilities[type].push(regionId);
+    }
+  }
+  const queue=[sourceId];
+  previous.set(sourceId,null);
+  const expanded=new Set();
   for(let index=0;index<queue.length;index++){
     const regionId=queue[index];
-    if(regionId===destinationId){
-      const path=[];
-      let cursor=destinationId;
-      while(cursor!==null){
-        path.unshift(cursor);
-        cursor=previous.get(cursor);
-      }
-      return path;
-    }
-    for(const neighbor of neighborsByRegion.get(regionId)){
+    const add=neighbor=>{
       if(owner[neighbor]===me&&!previous.has(neighbor)){
         previous.set(neighbor,regionId);
         queue.push(neighbor);
       }
-    }
-  }
-  return null;
-}
-function getOwnedMoveTargets(sourceId){
-  if(owner[sourceId]!==me)return [];
-  const targets=[],queue=[sourceId],visited=new Set(queue);
-  for(let index=0;index<queue.length;index++){
-    const regionId=queue[index];
-    for(const neighbor of neighborsByRegion.get(regionId)){
-      if(owner[neighbor]===me&&!visited.has(neighbor)){
-        visited.add(neighbor);
-        queue.push(neighbor);
-        targets.push(neighbor);
+    };
+    for(const neighbor of neighborsByRegion.get(regionId))add(neighbor);
+    for(const type of ['port','airport']){
+      if(!expanded.has(type)&&facilities[type].includes(regionId)){
+        expanded.add(type);
+        facilities[type].forEach(add);
       }
     }
   }
-  return targets;
+  return previous;
+}
+function getOwnedMoveTargets(sourceId){
+  return [...getOwnedMovementPaths(sourceId).keys()].filter(id=>id!==sourceId);
 }
 function getWarMoveTargets(sourceId){
   const targets=new Set();
@@ -154,15 +157,22 @@ function getGarrisonSize(regionId,nationId){
 }
 function initializeTroopGarrisons(){
   troopsByRegion.forEach(troops=>troops.length=0);
+  if(typeof troopRegionById!=='undefined')troopRegionById.clear();
   entrenchmentByRegion.forEach((value,id)=>entrenchmentByRegion.set(id,0));
   nextTroopId=1;
   nationIds.forEach(nationId=>{
     if(!regionIdsByOwner.get(nationId).size)return;
     regionIdsByOwner.get(nationId).forEach(regionId=>{
       const garrisonSize=getGarrisonSize(regionId,nationId);
-      if(garrisonSize>0)troopsByRegion.get(regionId).push(createTroop('infantry',garrisonSize));
+      if(garrisonSize>0){
+        const troop=createTroop('infantry',garrisonSize);
+        troopsByRegion.get(regionId).push(troop);
+        if(typeof registerTroopRegion==='function')registerTroopRegion(troop,regionId);
+      }
     });
   });
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
 }
 function getTroopSpeed(troop){
   const definition=GROUND_UNITS[troop.type];
@@ -225,7 +235,9 @@ function applyStackDamage(troops,damage){
   }
   touched.forEach(troop=>{
     const definition=GROUND_UNITS[troop.type];
+    const previousCount=troop.count;
     troop.count=Math.max(0,Math.ceil(getTroopHealth(troop)/definition.maxHealth));
+    if(troop.count!==previousCount&&typeof invalidateEconomyCache==='function')invalidateEconomyCache();
     if(!troop.count){
       troop.health=0;
       troopMovements.delete(troop.id);
@@ -233,9 +245,15 @@ function applyStackDamage(troops,damage){
   });
 }
 function removeDestroyedTroops(troops){
+  let removed=false;
   for(let index=troops.length-1;index>=0;index--){
-    if(getTroopHealth(troops[index])<=0||getTroopCount(troops[index])<=0)troops.splice(index,1);
+    if(getTroopHealth(troops[index])<=0||getTroopCount(troops[index])<=0){
+      if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(troops[index]);
+      troops.splice(index,1);
+      removed=true;
+    }
   }
+  if(removed&&typeof invalidateEconomyCache==='function')invalidateEconomyCache();
 }
 function isTroopBelowCombatThreshold(troop){
   const maxHealth=getTroopMaxHealth(troop);
@@ -254,10 +272,10 @@ function resolveTroopBattleRound(attackers,defenders,battleDays=0,regionEntrench
   const attackerManpowerBefore=getStackManpower(attackers);
   const defenderManpowerBefore=getStackManpower(defenders);
   const entrenchmentBonus=1+ENTRENCHMENT_DEFENCE_BONUS*Math.min(1,Math.max(0,regionEntrenchment));
-  const attackPower=getStackCombatPower(attackers,'attack');
-  const defencePower=getStackCombatPower(defenders,'defence')*DEFENDER_DEFENCE_BONUS*entrenchmentBonus;
-  const defenderAttackPower=getStackCombatPower(defenders,'attack');
-  const attackerDefencePower=getStackCombatPower(attackers,'defence');
+  const attackPower=getStackCombatPower(attackers,'attack')*getEventModifier(attackerNationId,'attack');
+  const defencePower=getStackCombatPower(defenders,'defence')*getEventModifier(defenderNationId,'defence')*DEFENDER_DEFENCE_BONUS*entrenchmentBonus;
+  const defenderAttackPower=getStackCombatPower(defenders,'attack')*getEventModifier(defenderNationId,'attack');
+  const attackerDefencePower=getStackCombatPower(attackers,'defence')*getEventModifier(attackerNationId,'defence');
   // Effectiveness is each side's attack against the other side's defence, from 0 to 1.
   // Damage depends on that ratio and not on raw army size, so large and small battles last equally long.
   const attackerEffect=attackPower+defencePower>0?attackPower/(attackPower+defencePower):0;
@@ -300,14 +318,27 @@ function ensureEnemyDefenders(regionId){
       const militia=createTroop('infantry',garrisonSize);
       militia.health=militia.maxHealth*MILITIA_HEALTH_RATIO;
       defenders.push(militia);
+      if(typeof registerTroopRegion==='function')registerTroopRegion(militia,regionId);
     }
   }
   return defenders;
 }
 function findTroopRegion(troopId){
+  if(typeof troopRegionById!=='undefined'){
+    const indexedRegionId=troopRegionById.get(troopId);
+    if(indexedRegionId!==undefined){
+      const troops=troopsByRegion.get(indexedRegionId);
+      const troop=troops?.find(unit=>unit.id===troopId);
+      if(troop)return {regionId:indexedRegionId,troops,troop};
+      troopRegionById.delete(troopId);
+    }
+  }
   for(const [regionId,troops] of troopsByRegion){
     const troop=troops.find(unit=>unit.id===troopId);
-    if(troop)return {regionId,troops,troop};
+    if(troop){
+      if(typeof registerTroopRegion==='function')registerTroopRegion(troop,regionId);
+      return {regionId,troops,troop};
+    }
   }
   return null;
 }
@@ -316,9 +347,10 @@ function getDefenderRetreatRegion(regionId,defenderOwner,attackerRegions){
     owner[neighborId]===defenderOwner&&!attackerRegions.has(neighborId)
   )||null;
 }
-function getTroopTravelSchedule(troop,path){
+function getTroopTravelSchedule(troop,path,useTransfers=false){
   const hopDays=path.slice(1).map((regionId,index)=>{
     const previousRegionId=path[index];
+    if(useTransfers&&canTransferTroops(previousRegionId,regionId))return 0;
     const railwayLevel=Math.max(
       regionBuildings.get(previousRegionId)?.railway||0,
       regionBuildings.get(regionId)?.railway||0
@@ -326,21 +358,41 @@ function getTroopTravelSchedule(troop,path){
     return 5/getTroopSpeed(troop)/(1+railwayLevel*0.15);
   });
   const originalDays=hopDays.reduce((total,days)=>total+days,0);
-  const totalDays=Math.max(1,Math.ceil(originalDays))*3;
+  if(originalDays===0)return {hopDays,totalDays:0};
+  const totalDays=Math.ceil(Math.max(1,Math.ceil(originalDays))*3
+    /getEventModifier(owner[path[0]],'movement'));
   return {
     hopDays:hopDays.map(days=>days*totalDays/originalDays),
     totalDays
   };
 }
-function getTroopAttackTravelDays(troop){
-  return Math.max(1,Math.ceil(5/getTroopSpeed(troop)))*3;
+function transferTroopInstantly(troop,fromRegionId,destinationId){
+  const sourceTroops=troopsByRegion.get(fromRegionId);
+  const index=sourceTroops.indexOf(troop);
+  if(index<0){
+    console.error('Cannot transfer a troop that is no longer in its source state.');
+    return false;
+  }
+  cancelTroopMovement(troop);
+  sourceTroops.splice(index,1);
+  troopsByRegion.get(destinationId).push(troop);
+  if(typeof registerTroopRegion==='function')registerTroopRegion(troop,destinationId);
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  return true;
+}
+function getTroopAttackTravelDays(troop,nationId){
+  return Math.ceil(Math.max(1,Math.ceil(5/getTroopSpeed(troop)))*3
+    /getEventModifier(nationId,'movement'));
 }
 function startTroopMovementToOwnedRegion(troop,fromRegionId,destinationId){
   if(!troop||owner[fromRegionId]!==me||owner[destinationId]!==me||fromRegionId===destinationId)return false;
   const path=getShortestOwnedPath(fromRegionId,destinationId);
   if(!path)return false;
   cancelTroopMovement(troop);
-  const travelSchedule=getTroopTravelSchedule(troop,path);
+  const travelSchedule=getTroopTravelSchedule(troop,path,true);
+  if(travelSchedule.totalDays===0){
+    return transferTroopInstantly(troop,fromRegionId,destinationId);
+  }
   const movement={
     fromRegionId,
     destinationId,
@@ -356,6 +408,7 @@ function startTroopMovementToOwnedRegion(troop,fromRegionId,destinationId){
   };
   troop.movement=movement;
   troopMovements.set(troop.id,movement);
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
   return true;
 }
 function startTroopAdvanceAgainst(troop,fromRegionId,enemyId){
@@ -382,7 +435,7 @@ function startTroopAdvanceAgainst(troop,fromRegionId,enemyId){
   }
   cancelTroopMovement(troop);
   const path=[fromRegionId,destinationId];
-  const totalDays=getTroopAttackTravelDays(troop);
+  const totalDays=getTroopAttackTravelDays(troop,owner[fromRegionId]);
   const movement={
     fromRegionId,
     destinationId,
@@ -398,12 +451,14 @@ function startTroopAdvanceAgainst(troop,fromRegionId,enemyId){
   };
   troop.movement=movement;
   troopMovements.set(troop.id,movement);
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
   return true;
 }
 function cancelTroopMovement(troop){
   if(!troop||!troop.movement)return false;
   troopMovements.delete(troop.id);
   delete troop.movement;
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
   return true;
 }
 function processTroopMovements(){
@@ -418,8 +473,16 @@ function processTroopMovements(){
     }
     const {troops:sourceTroops,troop}=located;
     const movementOwner=owner[movement.fromRegionId];
+    let elapsedToHop=0;
+    const invalidTransfer=!movement.enemyCapture&&movement.hopDays.some((days,index)=>{
+      const pending=movement.elapsedDays<elapsedToHop
+        ||(elapsedToHop===0&&movement.elapsedDays===0);
+      elapsedToHop+=days;
+      return days===0&&pending&&!canTransferTroops(movement.path[index],movement.path[index+1]);
+    });
     if(!movementOwner
       ||(!movement.enemyCapture&&owner[movement.destinationId]!==movementOwner)
+      ||invalidTransfer
       ||(movement.enemyCapture&&!nationsAtWar(movement.attackerOwner||movementOwner,owner[movement.destinationId]))){
       cancelTroopMovement(troop);
       changed=true;
@@ -455,6 +518,7 @@ function processTroopMovements(){
     }else{
       if(troopIndex>=0)sourceTroops.splice(troopIndex,1);
       troopsByRegion.get(movement.destinationId).push(troop);
+      if(typeof registerTroopRegion==='function')registerTroopRegion(troop,movement.destinationId);
       delete troop.movement;
       troopMovements.delete(troopId);
       const autoEnemy=frontlineAssignments.get(troop.id);
@@ -538,6 +602,7 @@ function processTroopMovements(){
         if(index>=0)defenders.splice(index,1);
         cancelTroopMovement(defender);
         troopsByRegion.get(retreatRegionId).push(defender);
+        if(typeof registerTroopRegion==='function')registerTroopRegion(defender,retreatRegionId);
         retreated=true;
       }
     }
@@ -547,6 +612,7 @@ function processTroopMovements(){
     }
     changed=true;
   });
+  if(changed&&typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
   if(changed)render({
     regionIds:[...capturedRegions],
     updateBorders:capturedRegions.size>0,
@@ -582,6 +648,7 @@ function captureBattledRegion(destinationId,attackEntries,formerOwner){
     const index=troops.indexOf(troop);
     if(index>=0)troops.splice(index,1);
     troopsByRegion.get(destinationId).push(troop);
+    if(typeof registerTroopRegion==='function')registerTroopRegion(troop,destinationId);
     troopMovements.delete(troop.id);
     delete troop.movement;
     const autoEnemy=frontlineAssignments.get(troop.id);
@@ -594,6 +661,8 @@ function captureBattledRegion(destinationId,attackEntries,formerOwner){
     delete troop.movement;
   });
   showBattleMessage(destinationId,`Victory at ${R[destinationId].name}. Enemy forces are gone and the state is occupied.`);
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
   return true;
 }
 function processWarGoalJustifications(){
@@ -620,35 +689,27 @@ function getCoreProgress(formableNation,playerId){
     return {id,name:nationName(id),owned,total:coreRegions.length,complete:owned===coreRegions.length};
   });
 }
-function getSovietCoreProgress(){
-  return getCoreProgress(SOVIET_UNION,'ru');
+// Muodostettavan valtion päätös on määritelty sen omassa datassa (muodostuvat_valtiot.js).
+function canNationTakeDecision(key,nationId){
+  const formable=FORMABLE_NATIONS[key];
+  const allowed=formable&&formable.decision&&formable.decision.nations;
+  if(!allowed)return false;
+  return allowed==='core'?formable.coreNations.includes(nationId):allowed.includes(nationId);
 }
-function getGermanReichCoreProgress(){
-  return getCoreProgress(GERMAN_REICH,'de');
+function canFormNation(key,nationId=me){
+  return canNationTakeDecision(key,nationId)&&!formedNationByKey.has(key)
+    &&getCoreProgress(FORMABLE_NATIONS[key],nationId).every(core=>core.complete);
 }
-function getCzechoslovakiaCoreProgress(){
-  return getCoreProgress(CZECHOSLOVAKIA,'cz');
-}
-function getYugoslaviaCoreProgress(playerId=me){
-  return getCoreProgress(YUGOSLAVIA,playerId);
-}
-function getNordicCoreProgress(playerId=me){
-  return getCoreProgress(NORDIC,playerId);
-}
-function canReformSovietUnion(){
-  return me==='ru'&&!sovietUnionFormed&&getSovietCoreProgress().every(core=>core.complete);
-}
-function canReformGermanReich(){
-  return me==='de'&&!germanReichFormed&&getGermanReichCoreProgress().every(core=>core.complete);
-}
-function canReformCzechoslovakia(){
-  return me==='cz'&&!czechoslovakiaFormed&&getCzechoslovakiaCoreProgress().every(core=>core.complete);
-}
-function canReformYugoslavia(){
-  return YUGOSLAVIA.coreNations.includes(me)&&!yugoslaviaFormed&&getYugoslaviaCoreProgress(me).every(core=>core.complete);
-}
-function canFormNordicUnion(){
-  return NORDIC.coreNations.includes(me)&&!nordicUnionFormed&&getNordicCoreProgress(me).every(core=>core.complete);
+function getNationDecisions(nationId=me){
+  return Object.entries(FORMABLE_NATIONS)
+    .filter(([key])=>canNationTakeDecision(key,nationId))
+    .map(([key,formable])=>({
+      key,
+      ...formable.decision,
+      formed:formedNationByKey.get(key)===nationId,
+      canForm:canFormNation(key,nationId),
+      cores:getCoreProgress(formable,nationId)
+    }));
 }
 // Virtuaalista valtiota ei vallata itse; se säilyttää omistuksensa jäljelle jääneisiin alueisiin.
 nationIds.filter(id=>N[id].virtual).forEach(id=>{owner[id]=initialOwner[id]=id});
@@ -678,7 +739,9 @@ function setRegionOwner(id,nextOwner,transferredRegions=new Set()){
       cancelTroopMovement(troop);
       if(retreatRegionId&&getTroopHealth(troop)>0&&getTroopCount(troop)>0){
         troopsByRegion.get(retreatRegionId).push(troop);
+        if(typeof registerTroopRegion==='function')registerTroopRegion(troop,retreatRegionId);
       }else{
+        if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(troop);
         selectedTroopIds.delete(troop.id);
         frontlineAssignments.delete(troop.id);
       }
@@ -692,6 +755,9 @@ function setRegionOwner(id,nextOwner,transferredRegions=new Set()){
   regionIdsByOwner.get(previousOwner).delete(id);
   regionIdsByOwner.get(nextOwner).add(id);
   owner[id]=nextOwner;
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   dirtyLabels.add(previousOwner);
   dirtyLabels.add(nextOwner);
   entrenchmentByRegion.set(id,0);

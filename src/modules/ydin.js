@@ -2,17 +2,12 @@
 const N=window.NATIONS,R=window.REGIONS;
 if(!N||!R)throw new Error('Nation and region data failed to load. Make sure maatiedot.js loads before app.js.');
 const FORMABLE_NATIONS=window.FORMABLE_NATIONS;
-const SOVIET_UNION=FORMABLE_NATIONS&&FORMABLE_NATIONS.sovietUnion;
-const GERMAN_REICH=FORMABLE_NATIONS&&FORMABLE_NATIONS.germanReich;
-const CZECHOSLOVAKIA=FORMABLE_NATIONS&&FORMABLE_NATIONS.czechoslovakia;
-const YUGOSLAVIA=FORMABLE_NATIONS&&FORMABLE_NATIONS.yugoslavia;
-const NORDIC=FORMABLE_NATIONS&&FORMABLE_NATIONS.nordic;
 const isValidFormableNation=nation=>nation&&typeof nation.name==='string'&&nation.name.trim()
   &&typeof nation.color==='string'&&nation.color
   &&typeof nation.flagTag==='string'&&nation.flagTag
   &&Array.isArray(nation.coreNations)&&nation.coreNations.length>0;
-if(!isValidFormableNation(SOVIET_UNION)||!isValidFormableNation(GERMAN_REICH)||!isValidFormableNation(CZECHOSLOVAKIA)||!isValidFormableNation(YUGOSLAVIA)||!isValidFormableNation(NORDIC)){
-  throw new Error('Formable-nation data failed to load. Make sure muodostuvat_valtiot.js loads before app.js.');
+if(!FORMABLE_NATIONS||!Object.keys(FORMABLE_NATIONS).length||!Object.values(FORMABLE_NATIONS).every(isValidFormableNation)){
+  throw new Error('Formable-nation data failed to load. Make sure muodostuvat_valtiot.js loads before ydin.js.');
 }
 const MAPW=2600,MAPH=2540;
 const MIN_MAP_ZOOM_WIDTH=40;
@@ -48,37 +43,42 @@ const isMapPreview=new URLSearchParams(window.location.search).get('preview')===
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
 const ids=Object.keys(R),$=i=>document.getElementById(i);
-const formableCoreNationIds=[...new Set(Object.values(FORMABLE_NATIONS).flatMap(nation=>nation.coreNations))];
-const regionsByCoreNation=new Map(formableCoreNationIds.map(id=>[id,[]]));
+const regionsByCoreNation=new Map(nationIds.map(id=>[id,[]]));
 const cityIdFor=(country,city)=>`${country.trim().toLocaleLowerCase('en')}:${city.trim().toLocaleLowerCase('en')}`;
 ids.forEach(id=>{
   const coreRegions=regionsByCoreNation.get(R[id].core);
   if(coreRegions)coreRegions.push(id);
 });
-let sovietUnionFormed=false;
-let germanReichFormed=false;
-let czechoslovakiaFormed=false;
-let yugoslaviaFormed=false;
-let yugoslaviaPlayerId=null;
-let nordicUnionFormed=false;
-let nordicUnionPlayerId=null;
-const nationName=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.name
-  :id==='de'&&germanReichFormed?GERMAN_REICH.name
-  :id==='cz'&&czechoslovakiaFormed?CZECHOSLOVAKIA.name
-  :id===yugoslaviaPlayerId&&yugoslaviaFormed?YUGOSLAVIA.name
-  :id===nordicUnionPlayerId&&nordicUnionFormed?NORDIC.name:N[id].name;
-const nationColor=id=>id==='ru'&&sovietUnionFormed?SOVIET_UNION.color
-  :id==='de'&&germanReichFormed?GERMAN_REICH.color
-  :id==='cz'&&czechoslovakiaFormed?CZECHOSLOVAKIA.color
-  :id===yugoslaviaPlayerId&&yugoslaviaFormed?YUGOSLAVIA.color
-  :id===nordicUnionPlayerId&&nordicUnionFormed?NORDIC.color:N[id].color;
+// Muodostetut valtiot: muodostettavan valtion avain -> valtio, joka sen muodosti.
+const formedNationByKey=new Map();
+const formedKeyByNation=new Map();
+function rebuildFormedIndex(){
+  formedKeyByNation.clear();
+  for(const key of Object.keys(FORMABLE_NATIONS)){
+    const nationId=formedNationByKey.get(key);
+    if(nationId&&!formedKeyByNation.has(nationId))formedKeyByNation.set(nationId,key);
+  }
+}
+function setNationFormed(key,nationId){
+  formedNationByKey.set(key,nationId);
+  rebuildFormedIndex();
+}
+function resetFormedNations(){
+  formedNationByKey.clear();
+  formedKeyByNation.clear();
+}
+const formedIdentity=id=>{
+  const key=formedKeyByNation.get(id);
+  return key?FORMABLE_NATIONS[key]:null;
+};
+const nationName=id=>(formedIdentity(id)||N[id]).name;
+const nationColor=id=>(formedIdentity(id)||N[id]).color;
+const nationLabelText=id=>id==='ba'&&!formedIdentity('ba')?'Bosnia':nationName(id);
+function refreshNationLabels(){
+  labelRecords.forEach(record=>{record.label.textContent=nationLabelText(record.id)});
+}
 function getNationFlagTag(nationId){
-  if(nationId==='ru'&&sovietUnionFormed)return SOVIET_UNION.flagTag;
-  if(nationId==='de'&&germanReichFormed)return GERMAN_REICH.flagTag;
-  if(nationId==='cz'&&czechoslovakiaFormed)return CZECHOSLOVAKIA.flagTag;
-  if(nationId===yugoslaviaPlayerId&&yugoslaviaFormed)return YUGOSLAVIA.flagTag;
-  if(nationId===nordicUnionPlayerId&&nordicUnionFormed)return NORDIC.flagTag;
-  return N[nationId]?.flagTag||nationId;
+  return formedIdentity(nationId)?.flagTag||N[nationId]?.flagTag||nationId;
 }
 function getNationFlagPath(nationId){
   const tag=getNationFlagTag(nationId);
@@ -97,8 +97,7 @@ const combatToast=$('combat-toast');
 const timeGui=$('time-gui');
 const lawsOverlay=$('laws-overlay'),lawsFrame=$('laws-frame');
 const troopInterfaceOverlay=$('troop-interface'),troopInterfaceFrame=$('troop-interface-frame');
-const warWidget=$('war-widget'),warSurrenderProgress=$('war-surrender-progress');
-const warEnemyButton=$('war-enemy-button'),warEnemyFlag=$('war-enemy-flag');
+const warWidget=$('war-widget'),warEnemyFlags=$('war-enemy-flags');
 const peaceOptions=$('peace-options'),whitePeace=$('white-peace'),forceDemands=$('force-demands');
 const peaceClose=$('peace-close'),surrenderButton=$('surrender');
 let activeTroopRegion=null;
@@ -111,6 +110,16 @@ function validateMapData(borderElements){
   for(const [name,formableNation] of Object.entries(FORMABLE_NATIONS)){
     for(const id of formableNation.coreNations){
       if(!nationIdSet.has(id))errors.push(`Formable nation "${name}" references unknown core nation "${id}".`);
+    }
+    const decision=formableNation.decision;
+    if(decision){
+      const allowed=decision.nations;
+      if(allowed!=='core'&&!(Array.isArray(allowed)&&allowed.length&&allowed.every(id=>nationIdSet.has(id)))){
+        errors.push(`Formable nation "${name}" has a decision with an invalid "nations" list.`);
+      }
+      ['eyebrow','title','button','formedButton','formedStatus'].forEach(field=>{
+        if(typeof decision[field]!=='string'||!decision[field].trim())errors.push(`Formable nation "${name}" decision is missing "${field}".`);
+      });
     }
   }
   const paths=[...land.querySelectorAll('.r')];
@@ -246,6 +255,17 @@ function updateCityLabelSizes(){
 const owner={},initialOwner={},initialCount={};
 const regionIdsByOwner=new Map(nationIds.map(id=>[id,new Set()]));
 const troopsByRegion=new Map(ids.map(id=>[id,[]]));
+const troopRegionById=new Map();
+function registerTroopRegion(troop,regionId){
+  if(troop?.id!==undefined)troopRegionById.set(troop.id,regionId);
+}
+function unregisterTroopRegion(troop){
+  if(troop?.id!==undefined)troopRegionById.delete(troop.id);
+}
+function rebuildTroopRegionIndex(){
+  troopRegionById.clear();
+  troopsByRegion.forEach((troops,regionId)=>troops.forEach(troop=>registerTroopRegion(troop,regionId)));
+}
 let nextTroopId=1;
 let troopMoveSelection=null;
 const troopMovements=new Map();

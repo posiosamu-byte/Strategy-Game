@@ -28,6 +28,7 @@ function createValidator() {
     const CONSCRIPTION_LEVELS=new Map([[1,0],[2,0],[3,0],[5,0],[10,0],[15,0]]);
     const TAXATION_REVENUE_PER_100K=new Map([[10,0],[15,0],[20,0],[25,0],[30,0],[40,0]]);
     const CORPORATE_TAX_LEVELS=[0,...TAXATION_REVENUE_PER_100K.keys()];
+    const readSavedFormedNations=()=>new Map();
     ${source.slice(start, end)}
   `, context);
   return saved => {
@@ -99,7 +100,7 @@ test('rejects invalid map bounds before a save can be restored', () => {
 });
 
 test('campaign snapshots preserve unpaid loan interest', () => {
-  const context = vm.createContext({});
+  const context = vm.createContext({getRandomEventSave:()=>undefined});
   vm.runInContext(`
     const me='de';
     const GameTime={state:{timestamp:1,speed:1,paused:false},getDayProgress:()=>0};
@@ -119,8 +120,9 @@ test('campaign snapshots preserve unpaid loan interest', () => {
     const nextTroopId=1,nextAircraftId=1,nextShipId=1,nextConstructionId=1;
     const entrenchmentByRegion=new Map(),frontlineAssignments=new Map();
     const frontlineEnabledEnemyId=null,autoAdvanceEnabled=false;
-    const alliances=new Map(),worldWars=new Set(),justifiedWarGoals=new Map();
+    const alliances=new Map(),worldWars=new Set(),justifiedWarGoals=new Map(),pendingAllianceProposal=null;
     const warGoalJustifications=new Map(),aiWarJustifications=new Map(),warCasualties=new Map();
+    const formedNationByKey=new Map();
     const sovietUnionFormed=false,germanReichFormed=false,czechoslovakiaFormed=false;
     const yugoslaviaFormed=false,yugoslaviaPlayerId=null,nordicUnionFormed=false,nordicUnionPlayerId=null;
     const supportBuildingDamage=new Map(),supportMissiles=[],vb={x:0,y:0,w:1,h:1};
@@ -136,7 +138,10 @@ test('campaign snapshots preserve unpaid loan interest', () => {
 });
 
 test('campaign saves round-trip tax, war goals, territory baselines and AI justifications', () => {
-  const context = vm.createContext({console});
+  let eventState={daysUntil:0,pending:{id:'border',costs:[10,30]},
+    active:[{id:'medical',option:1,daysLeft:42}],lastEvent:'medical'};
+  const context = vm.createContext({console,getRandomEventSave:()=>eventState,
+    validateRandomEvents:()=>{},restoreRandomEvents:state=>{eventState=state;}});
   const restoreEnd = source.indexOf('\nfunction postSaveManagerMessage(', end);
   assert.ok(restoreEnd > end);
   vm.runInContext(`
@@ -144,7 +149,9 @@ test('campaign saves round-trip tax, war goals, territory baselines and AI justi
     let nextTroopId=1,nextAircraftId=1,nextShipId=1,nextConstructionId=1;
     let sovietUnionFormed=false,germanReichFormed=false,czechoslovakiaFormed=false;
     let yugoslaviaFormed=false,yugoslaviaPlayerId=null,nordicUnionFormed=false,nordicUnionPlayerId=null;
-    let sel=null,selectedCityId=null,supportOrdersActive=false;
+    let sel=null,selectedCityId=null,supportOrdersActive=false,pendingAllianceProposal='fr';
+    const formedNationByKey=new Map();
+    function rebuildFormedIndex(){}
     const CONSCRIPTION_LEVELS=new Map([[1,0],[2,0],[3,0],[5,0],[10,0],[15,0]]);
     const TAXATION_REVENUE_PER_100K=new Map([[10,0],[15,0],[20,0],[25,0],[30,0],[40,0]]);
     const CORPORATE_TAX_LEVELS=[0,...TAXATION_REVENUE_PER_100K.keys()];
@@ -173,28 +180,37 @@ test('campaign saves round-trip tax, war goals, territory baselines and AI justi
     const window={POPULATION_DATA:{getSaveState:()=>[['de',1]],restoreSaveState:()=>{}},
       AI_ECONOMY:{getSaveState:()=>[],restoreSaveState:()=>{}},
       AI_MILITARY:{getSaveState:()=>({frontlines:[],processedPeaceMonths:[]}),restoreSaveState:()=>{}}};
-    function render(){} function apply(){} function updateNationFlag(){} function updateWarWidget(){}
+    function render(){} function apply(){} function updateNationFlag(){} function updateWarWidget(){} function showAllianceProposal(){}
     ${source.slice(0,restoreEnd)}
     const saved=JSON.parse(JSON.stringify(gameSaveState()));
-    laws.corporateTax=0; aiWarJustifications.clear(); worldWars.clear();
+    laws.corporateTax=0; aiWarJustifications.clear(); worldWars.clear(); pendingAllianceProposal=null;
     restoreGameSave(saved);
   `, context);
   assert.equal(vm.runInContext('laws.corporateTax', context), 25);
+  assert.equal(vm.runInContext('pendingAllianceProposal', context), 'fr');
   assert.equal(vm.runInContext("aiWarJustifications.get('fr').remainingDays", context), 45);
   assert.equal(vm.runInContext("[...worldWars][0].goal.regionIds.has('region1')", context), true);
   assert.equal(vm.runInContext("[...worldWars][0].defenderRegions.has('region1')", context), true);
   assert.equal(vm.runInContext("justifiedWarGoals.get('fr').regionIds.has('region1')", context), true);
   assert.equal(vm.runInContext("warGoalJustifications.get('fr').regionIds.has('region1')", context), true);
+  eventState=null;
+  vm.runInContext('restoreGameSave(saved)',context);
+  assert.equal(eventState.pending.id,'border');
+  assert.equal(eventState.active[0].daysLeft,42);
   vm.runInContext(`
     delete saved.data.wars[0].attackerRegions;
     delete saved.data.wars[0].defenderRegions;
     delete saved.data.aiWarJustifications;
     delete saved.data.laws.corporateTax;
+    delete saved.data.randomEvents;
+    delete saved.data.pendingAllianceProposal;
     restoreGameSave(saved);
   `, context);
   assert.equal(vm.runInContext('laws.corporateTax', context), 0);
+  assert.equal(vm.runInContext('pendingAllianceProposal', context), null);
   assert.equal(vm.runInContext('aiWarJustifications.size', context), 0);
   assert.equal(vm.runInContext("[...worldWars][0].defenderRegions.has('region1')", context), true);
+  assert.equal(eventState,undefined);
 });
 
 test('validates new law levels and rejects malformed saved diplomacy', () => {
@@ -210,6 +226,16 @@ test('validates new law levels and rejects malformed saved diplomacy', () => {
   saved.data.aiWarJustifications = [];
   saved.data.laws.conscription = 40;
   assert.throws(() => createValidator()(saved), /invalid values/);
+});
+
+test('validates the nation behind a pending alliance proposal', () => {
+  const saved=validSave();
+  saved.data.pendingAllianceProposal='fr';
+  assert.doesNotThrow(()=>createValidator()(saved));
+  for(const id of ['de','unknown',42]){
+    saved.data.pendingAllianceProposal=id;
+    assert.throws(()=>createValidator()(saved),/invalid values/);
+  }
 });
 
 test('accepts negative treasury balances and validates saved loan balances', () => {
