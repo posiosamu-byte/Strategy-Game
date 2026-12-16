@@ -216,6 +216,11 @@ function processWorldDiplomacy(date){
       if(playerInvolved){
         peaceOptions.hidden=true;
         showBattleMessage(sel,`${nationName(war.attacker)} enforced its war demands.`);
+        if(war.attacker===me){
+          showEndScreen('won');
+        }else if(war.defender===me){
+          showEndScreen('lost');
+        }
       }
       changed=true;
       continue;

@@ -30,7 +30,7 @@ function createGameMenu() {
     document.frames.push({contentDocument: child});
     const ids = [
       'game-menu', 'game-menu-resume', 'game-menu-save', 'game-menu-reset',
-      'game-menu-main', 'save-manager-overlay'
+      'game-menu-main', 'save-manager-overlay', 'end-screen', 'end-screen-title'
     ];
     const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
     elements['save-manager-overlay'].hidden = true;
@@ -107,6 +107,17 @@ test('reset and main menu navigate the whole campaign to their respective screen
   assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/paa_valikko.html');
 });
 
+test('a defeat shows over the map while victories keep using the standalone end screen', () => {
+  const ctx = createGameMenu();
+  vm.runInContext("showEndScreen('lost')", ctx);
+  assert.equal(vm.runInContext("$('end-screen').hidden", ctx), false);
+  assert.equal(vm.runInContext('document.activeElement === elements["end-screen-title"]', ctx), true);
+  assert.equal(vm.runInContext('window.top.location.href', ctx), undefined);
+  vm.runInContext("showEndScreen('won')", ctx);
+  assert.equal(vm.runInContext('window.top.location.href', ctx),
+    'http://localhost/loppunaytto.html?result=won');
+});
+
 test('opening the menu blocks game time and missile updates without changing the pause state', () => {
   const events = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'tapahtumat.js'), 'utf8').replace(/\r\n/g, '\n');
   const start = events.indexOf('setInterval(()=>{\n  const menuOpen=');
@@ -114,8 +125,8 @@ test('opening the menu blocks game time and missile updates without changing the
   assert.ok(start >= 0 && end > start);
   const ctx = vm.createContext({});
   vm.runInContext(`
-    const menu={hidden:false}, calls=[];
-    const $=()=>menu;
+    const menu={hidden:false},endScreen={hidden:true},calls=[];
+    const $=id=>id==='end-screen'?endScreen:menu;
     const GameTime={state:{paused:false},tick:blocked=>{calls.push(['tick',blocked]);return false;}};
     function updateSupportMissilePositions(){calls.push(['missiles']);}
     function postTimeState(){}
@@ -129,4 +140,7 @@ test('opening the menu blocks game time and missile updates without changing the
   vm.runInContext('menu.hidden=true; runInterval()', ctx);
   assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(calls.slice(1))', ctx)),
     [['tick', false], ['missiles']]);
+  vm.runInContext("endScreen.hidden=false; runInterval()", ctx);
+  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(calls.slice(-1))', ctx)),
+    [['tick', true]]);
 });

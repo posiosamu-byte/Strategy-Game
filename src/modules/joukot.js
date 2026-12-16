@@ -704,6 +704,7 @@ function setRegionOwner(id,nextOwner,transferredRegions=new Set()){
     if(marker.dataset.region===id)syncConstructionMarker(id,marker.dataset.building,marker.dataset.cityId||null);
   });
   updateConstructionInterface();
+  if(previousOwner===me&&!regionIdsByOwner.get(me).size)showEndScreen('lost');
 }
 function refreshAllBorders(){
   edges.forEach(({el,a,b})=>{
