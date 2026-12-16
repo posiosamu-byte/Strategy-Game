@@ -128,8 +128,9 @@ function randomEventOption(active){
   return definitions.get(active.id).options[active.option];
 }
 function getEventModifier(nationId,key){
-  if(nationId!==me)return 1;
-  return randomEventState.active.reduce((value,active)=>{
+  const state=nationId===me?randomEventState:window.LAN_PROFILES?.[nationId]?.randomEvents;
+  if(!state)return 1;
+  return state.active.reduce((value,active)=>{
     const option=randomEventOption(active);
     return value*(option.effects[key]??1);
   },1);
@@ -186,14 +187,32 @@ function roundedEventPrices(basic,premium){
   if(![roundedBasic,roundedPremium].every(Number.isSafeInteger))throw new Error('Event cost exceeds the safe integer limit.');
   return [roundedBasic,roundedPremium];
 }
-function eventCosts(){
-  const income=calculateMonthlyEconomy(me).income;
+function eventCosts(nationId=me){
+  const income=calculateMonthlyEconomy(nationId).income;
   const [basic,premium]=roundedEventPrices(Math.max(250000,income*2),Math.max(750000,income*5));
   // Keep the third cost for version-2 save compatibility; skipping is free.
   return [basic,premium,0];
 }
 function processRandomEvents(){
   if(isMapPreview)return;
+  if(window.LAN_MODE){
+    for(const [nationId,profile] of Object.entries(window.LAN_PROFILES)){
+      if(nationId===me||!profile.randomEvents)continue;
+      const state=profile.randomEvents;
+      const previousEffects=state.active.length;
+      state.active.forEach(effect=>effect.daysLeft--);
+      state.active=state.active.filter(effect=>effect.daysLeft>0);
+      if(state.active.length!==previousEffects)invalidateEconomyCache(nationId);
+      if(!state.pending){
+        if(state.daysUntil>0)state.daysUntil--;
+        if(state.daysUntil===0){
+          const choices=RANDOM_EVENTS.filter(event=>event.id!==state.lastEvent);
+          const event=choices[Math.floor(Math.random()*choices.length)];
+          state.pending={id:event.id,costs:eventCosts(nationId)};
+        }
+      }
+    }
+  }
   const previousEffects=randomEventState.active.length;
   randomEventState.active.forEach(effect=>effect.daysLeft--);
   randomEventState.active=randomEventState.active.filter(effect=>effect.daysLeft>0);

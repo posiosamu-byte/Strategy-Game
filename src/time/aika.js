@@ -22,12 +22,12 @@ const GameTime = (() => {
       last = performance.now();
     },
     // Ajan pysäyttäminen jäädyttää kellon muuttamatta pelaajan taukoasetusta.
-    tick(blocked = false) {
+    tick(blocked = false, maxDays = MAX_DAYS_PER_TICK) {
       const now = performance.now(), dt = now - last;
       last = now;
       if (state.paused || blocked) return false;
       carry += Math.min(Math.max(0,dt),MAX_DT_MS) * state.speed;
-      const days = Math.min(Math.floor(carry / DAY_MS),MAX_DAYS_PER_TICK);
+      const days = Math.min(Math.floor(carry / DAY_MS),MAX_DAYS_PER_TICK,maxDays);
       if (days <= 0) return false;
       carry -= days * DAY_MS;
       for(let index=0;index<days;index++){

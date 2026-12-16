@@ -110,7 +110,7 @@
   }
 
   function onAttack(nationId,attackerId){
-    if(!nationId||nationId===me||!attackerId||attackerId===nationId)return false;
+    if(!nationId||nationId===me||window.LAN_HUMAN_NATIONS?.has(nationId)||!attackerId||attackerId===nationId)return false;
     if(!regionIdsByOwner.has(nationId))return false;
     aiFrontlines.set(nationId,attackerId);
     const borderRegions=getBorderRegions(nationId,attackerId);
@@ -335,7 +335,7 @@
     if(date.getUTCDate()!==1)return;
     const monthKey=`${date.getUTCFullYear()}-${date.getUTCMonth()+1}`;
     nationIds.forEach(nationId=>{
-      if(nationId===me)return;
+      if(nationId===me||window.LAN_HUMAN_NATIONS?.has(nationId))return;
       if(processedPeaceMonths.get(nationId)===monthKey)return;
       processedPeaceMonths.set(nationId,monthKey);
       if(typeof calculateMonthlyEconomy!=='function')return;

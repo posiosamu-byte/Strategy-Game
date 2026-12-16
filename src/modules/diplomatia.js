@@ -46,7 +46,7 @@ function getWarringAINations(){
   const nations=new Set();
   for(const war of worldWars){
     for(const id of [...war.attackers,...war.defenders]){
-      if(id!==me)nations.add(id);
+      if(id!==me&&!window.LAN_HUMAN_NATIONS?.has(id))nations.add(id);
     }
   }
   return nations;
@@ -61,8 +61,13 @@ function validateAlliance(first,second){
   if(nationHasWar(first)||nationHasWar(second)){
     return {success:false,message:'Both nations must be at peace to form an alliance.'};
   }
-  if((first===me&&(justifiedWarGoals.has(second)||warGoalJustifications.has(second)))
-    ||(second===me&&(justifiedWarGoals.has(first)||warGoalJustifications.has(first)))
+  const hasPlayerGoal=(nationId,target)=>{
+    if(nationId===me)return justifiedWarGoals.has(target)||warGoalJustifications.has(target);
+    const profile=window.LAN_PROFILES?.[nationId];
+    return Boolean(profile&&[...(profile.justifiedWarGoals||[]),...(profile.warGoalJustifications||[])]
+      .some(([id])=>id===target));
+  };
+  if(hasPlayerGoal(first,second)||hasPlayerGoal(second,first)
     ||aiWarJustifications.get(first)?.defender===second
     ||aiWarJustifications.get(second)?.defender===first){
     return {success:false,message:'Cancel the war goal before proposing an alliance.'};
@@ -117,6 +122,13 @@ function offerAlliance(first,second){
     pendingAllianceProposal=first;
     showAllianceProposal();
     return {success:true,message:`${nationName(first)} proposed a defensive alliance.`};
+  }
+  if(window.LAN_HUMAN_NATIONS?.has(second)){
+    if(window.LAN_PROPOSALS.some(proposal=>proposal.to===second)){
+      return {success:false,message:'That player already has a pending alliance proposal.'};
+    }
+    window.LAN_PROPOSALS.push({from:first,to:second});
+    return {success:true,message:`Alliance proposal sent to ${nationName(second)}.`};
   }
   if(Math.random()>=allianceAcceptanceChance(first,second)){
     return {success:false,message:`${nationName(second)} declined the defensive alliance.`};
@@ -229,6 +241,16 @@ function endWorldWar(war){
     justifiedWarGoals.delete(enemyId);
     warGoalJustifications.delete(enemyId);
   }
+  if(window.LAN_MODE){
+    for(const [nationId,profile] of Object.entries(window.LAN_PROFILES)){
+      if(nationId===me)continue;
+      const opponents=war.attackers.has(nationId)?war.defenders:
+        war.defenders.has(nationId)?war.attackers:null;
+      if(!opponents)continue;
+      if(profile.justifiedWarGoals)profile.justifiedWarGoals=profile.justifiedWarGoals.filter(([id])=>!opponents.has(id));
+      if(profile.warGoalJustifications)profile.warGoalJustifications=profile.warGoalJustifications.filter(([id])=>!opponents.has(id));
+    }
+  }
   if(window.AI_MILITARY){
     war.attackers.forEach(attacker=>war.defenders.forEach(defender=>{
       window.AI_MILITARY.endWar(attacker,defender,true);
@@ -260,7 +282,7 @@ function getAIBorderWarGoal(attacker,defender){
 }
 
 function startAIWarJustification(attacker,defender,annexFully){
-  if(attacker===me||attacker===defender||!regionIdsByOwner.get(attacker)?.size
+  if(attacker===me||window.LAN_HUMAN_NATIONS?.has(attacker)||attacker===defender||!regionIdsByOwner.get(attacker)?.size
     ||!regionIdsByOwner.get(defender)?.size||aiWarJustifications.has(attacker)
     ||nationHasWar(attacker)||nationHasWar(defender)||areAllied(attacker,defender)
     ||!nationsBorder(attacker,defender))return false;
@@ -298,7 +320,7 @@ function processWorldDiplomacy(date){
     const playerInvolved=war.attackers.has(me)||war.defenders.has(me);
     const attackerExists=regionIdsByOwner.get(war.attacker).size>0;
     const defenderExists=regionIdsByOwner.get(war.defender).size>0;
-    if(war.attacker!==me&&war.goal&&attackerExists
+    if(war.attacker!==me&&!window.LAN_HUMAN_NATIONS?.has(war.attacker)&&war.goal&&attackerExists
       &&(!defenderExists||calculateSurrenderProgress(war.defender,war.attackers)>=80)){
       endWorldWar(war);
       transferred.push(...transferWarGoalRegions(war.attacker,war.defender,war.goal));
@@ -311,8 +333,8 @@ function processWorldDiplomacy(date){
     }
     if(war.days>=365){
       const {attackerLosses,defenderLosses}=getWarTerritoryScore(war);
-      if((war.attacker!==me&&defenderLosses>=attackerLosses)
-        ||(war.defender!==me&&attackerLosses>=defenderLosses)){
+      if((war.attacker!==me&&!window.LAN_HUMAN_NATIONS?.has(war.attacker)&&defenderLosses>=attackerLosses)
+        ||(war.defender!==me&&!window.LAN_HUMAN_NATIONS?.has(war.defender)&&attackerLosses>=defenderLosses)){
         endWorldWar(war);
         if(playerInvolved){
           peaceOptions.hidden=true;
@@ -353,7 +375,7 @@ function processWorldDiplomacy(date){
     const allianceProposers=[];
     const livingNations=[...regionIdsByOwner].filter(([,regions])=>regions.size).map(([id])=>id);
     for(const [nationId,regionIds] of regionIdsByOwner){
-      if(nationId===me||!regionIds.size||nationHasWar(nationId))continue;
+      if(nationId===me||window.LAN_HUMAN_NATIONS?.has(nationId)||!regionIds.size||nationHasWar(nationId))continue;
       allianceProposers.push(nationId);
       const neighbours=new Set();
       for(const regionId of regionIds){

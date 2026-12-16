@@ -53,6 +53,31 @@ test('alliances can cross borders but require peace and no war goal',()=>{
   assert.equal(vm.runInContext("offerAlliance('player','a').success",ctx),false);
 });
 
+test('LAN human war goals block alliances and clear when their war ends',()=>{
+  const ctx=createDiplomacy();
+  vm.runInContext(`window.LAN_MODE=true;window.LAN_PROFILES={a:{
+    justifiedWarGoals:[['b',{}]],warGoalJustifications:[['b',{}]]
+  }}`,ctx);
+  assert.equal(vm.runInContext("validateAlliance('a','b').success",ctx),false);
+  vm.runInContext("const war=startWorldWar('a','b').war;endWorldWar(war)",ctx);
+  assert.equal(vm.runInContext("window.LAN_PROFILES.a.justifiedWarGoals.length",ctx),0);
+  assert.equal(vm.runInContext("window.LAN_PROFILES.a.warGoalJustifications.length",ctx),0);
+});
+
+test('LAN war justifications progress while another player is active',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'..','src','modules','lan_game.js'),'utf8');
+  const start=source.indexOf('  function advanceOtherPlayersWarGoals(){');
+  const end=source.indexOf('  GameTime.onDay(advanceOtherPlayersWarGoals);',start);
+  assert.ok(start>=0&&end>start);
+  const ctx=vm.createContext({window:{LAN_PROFILES:{guest:{
+    warGoalJustifications:[['target',{elapsedDays:0,totalDays:1,remainingDays:1,
+      complete:false,regionIds:['target-state'],annexFully:false}]]
+  }}}});
+  vm.runInContext(`const me='host';${source.slice(start,end)} advanceOtherPlayersWarGoals();`,ctx);
+  assert.equal(ctx.window.LAN_PROFILES.guest.warGoalJustifications[0][1].complete,true);
+  assert.equal(ctx.window.LAN_PROFILES.guest.justifiedWarGoals[0][0],'target');
+});
+
 test('AI weighs proposer strength and stronger hostile neighbors when accepting',()=>{
   const ctx=createDiplomacy();
   vm.runInContext(`

@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Warfront – strategy map</title>
 <link rel="icon" type="image/svg+xml" href="../Menu_kuvat/command-emblem.svg?v=warfront">
-<link rel="stylesheet" href="../tyylit.css?v=settings-diplomacy">
-<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=settings-diplomacy">
+<link rel="stylesheet" href="../tyylit.css?v=lan-settings">
+<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=lan-settings">
+<script src="../modules/lan_bootstrap.js"></script>
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -5336,26 +5337,39 @@
 <script src="maatiedot.js?v=monaco-flag" defer></script>
 <script src="../Populaatio/vaesto.js" defer></script>
 <script src="../muodostuvat_valtiot.js" defer></script>
-<script src="../troops/joukot.js?v=unit-sprites2" defer></script>
+<script>
+  document.write(window.LAN_MODE
+    ? '<script src="../troops/joukot_lan.js" defer><\/script>'
+    : '<script src="../troops/joukot.js?v=unit-sprites2" defer><\/script>');
+  if (window.LAN_MODE) {
+    for (const id of ['control-panel', 'troop-interface-frame']) {
+      document.getElementById(id).src += '&mode=lan';
+    }
+  }
+</script>
 <script src="../troops/laivasto.js?v=unit-sprites2" defer></script>
 <script src="../troops/ilmavoimat.js?v=unit-sprites2" defer></script>
 <script src="../troops/merireititys.js?v=naval-range" defer></script>
-<script src="../modules/ydin.js?v=settings-diplomacy" defer></script>
-<script src="../modules/asetukset.js?v=1" defer></script>
-<script src="../modules/joukot.js?v=settings-diplomacy" defer></script>
-<script src="../modules/diplomatia.js?v=settings-diplomacy" defer></script>
-<script src="../modules/talous.js?v=settings-diplomacy" defer></script>
-<script src="../modules/satunnaistapahtumat.js?v=settings-diplomacy" defer></script>
-<script src="../modules/tukijarjestelma.js?v=settings-diplomacy" defer></script>
-<script src="../modules/tapahtumat.js?v=settings-diplomacy" defer></script>
-<script src="../modules/piirto.js?v=settings-diplomacy" defer></script>
-<script src="../modules/peli.js?v=settings-diplomacy" defer></script>
+<script src="../modules/ydin.js?v=war-flags" defer></script>
+<script src="../modules/asetukset.js?v=lan-settings" defer></script>
+<script src="../modules/joukot.js?v=owned-facility-travel" defer></script>
+<script>
+  if (window.LAN_MODE) document.write('<script src="../modules/lan_economy_compat.js" defer><\/script>');
+</script>
+<script src="../modules/diplomatia.js?v=aggressive-ai" defer></script>
+<script src="../modules/talous.js?v=owned-facility-travel" defer></script>
+<script src="../modules/satunnaistapahtumat.js?v=5" defer></script>
+<script src="../modules/tukijarjestelma.js?v=owned-facility-travel" defer></script>
+<script src="../modules/tapahtumat.js?v=plain-war-flags" defer></script>
+<script src="../modules/piirto.js?v=owned-facility-travel" defer></script>
+<script src="../modules/peli.js?v=owned-facility-travel" defer></script>
 <script src="../modules/tilastot.js?v=rankings1" defer></script>
-<script src="../modules/kartta.js?v=settings-diplomacy" defer></script>
-<script src="../modules/pelivalikko.js?v=settings-diplomacy" defer></script>
+<script src="../modules/kartta.js?v=merge-naval" defer></script>
+<script src="../modules/pelivalikko.js?v=lan-settings" defer></script>
 <script src="../ai_nation/tekoaly_talous.js?v=ai-economy" defer></script>
 <script src="../ai_nation/tekoaly_sotavoima.js?v=ai-peace-buildup1" defer></script>
 <script src="../modules/tallennukset.js?v=alliance-proposals" defer></script>
+<script src="../modules/lan_game.js" defer></script>
 <script>
 window.addEventListener('load', () => {
   if (window.parent !== window) window.parent.postMessage({ type: 'campaign-map-ready' }, '*');

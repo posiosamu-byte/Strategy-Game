@@ -663,13 +663,14 @@ function createFacilityTravelContext(){
     const hasCityBuilding=(id,type)=>cityFacilities.get(id)[type]>0;
     const troop={id:1,speed:4},troopsByRegion=new Map(Object.keys(owner).map(id=>[id,[]]));
     troopsByRegion.get('home').push(troop);
-    const troopMovements=new Map(),frontlineAssignments=new Map(),autoAdvanceEnabled=false;
+    const troopMovements=new Map(),frontlineAssignments=new Map(),autoAdvanceEnabled=false,frontlineEnabledEnemyId=null;
+    const window={LAN_PROFILES:{}},nationsAtWar=(first,second)=>first!==second;
     const processTroopRegeneration=()=>false,render=()=>{},getTroopSpeed=unit=>unit.speed;
     const markTroopMarkersDirty=()=>{},markMoveTargetsDirty=()=>{},isAtWarWith=()=>false;
     const findTroopRegion=id=>{for(const [regionId,troops] of troopsByRegion){const unit=troops.find(t=>t.id===id);if(unit)return {regionId,troops,troop:unit};}return null;};
     let troopMoveSelection=null;
     ${section('function getShortestOwnedPath(', 'function createTroop(')}
-    ${section('function getTroopTravelSchedule(', 'function startTroopAdvanceAgainst(')}
+    ${section('function getTroopTravelSchedule(', 'function cancelTroopMovement(')}
     ${section('function cancelTroopMovement(', 'function showBattleMessage(')}
     ${section('function moveSelectedTroop(', '// Palauttaa kaikki omistukset')}
     function order(from,destination){
@@ -679,6 +680,24 @@ function createFacilityTravelContext(){
   `,ctx);
   return ctx;
 }
+
+test('LAN frontlines and facility routes continue for inactive players',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    for(const id of ['home','port','island','inland'])owner[id]='host';
+    regionBuildings.get('port').port=1;cityFacilities.get('island').port=1;
+    neighborsByRegion.get('inland').add('enemy');
+    window.LAN_PROFILES.host={autoAdvanceEnabled:true,frontlineEnabledEnemyId:'enemy',
+      frontlineAssignments:[[1,'enemy']]};
+  `,ctx);
+  assert.equal(vm.runInContext("startTroopMovementToOwnedRegion(troop,'home','inland','host')",ctx),true);
+  for(let day=0;day<30;day++){
+    vm.runInContext('processTroopMovements()',ctx);
+    if(vm.runInContext("troop.movement?.destinationId==='enemy'",ctx))break;
+  }
+  assert.equal(vm.runInContext("troop.movement?.destinationId",ctx),'enemy');
+  assert.equal(vm.runInContext("troop.movement?.enemyCapture",ctx),true);
+});
 
 test('owned matching ports and airports connect otherwise unreachable states',()=>{
   const ctx=createFacilityTravelContext();

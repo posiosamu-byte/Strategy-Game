@@ -200,6 +200,7 @@ test('monthly finance breakdown separates base, buildings, development, taxes an
       sources.set('ground:infantry',{label:'Infantry',amount:125});
       return 125;
     };
+    ${economy.slice(economy.indexOf('function getNationLaws('),economy.indexOf('function getTaxManpowerPenalty('))}
     ${events.slice(start,end)}
   `,ctx);
 
@@ -312,7 +313,7 @@ test('troop regeneration is halved and pauses for units in battle', () => {
   const rateStart=core.indexOf('const REGEN_HEALTH_PER_DAY=');
   const rateEnd=core.indexOf(';',rateStart)+1;
   assert.ok(rateStart>=0&&rateEnd>rateStart);
-  const ctx=vm.createContext({});
+  const ctx=vm.createContext({window:{}});
   vm.runInContext(`
     ${core.slice(rateStart,rateEnd)}
     const AI_REGEN_RATE_MULTIPLIER=0.5;
@@ -335,6 +336,28 @@ test('troop regeneration is halved and pauses for units in battle', () => {
   assert.equal(vm.runInContext("troopsByRegion.get('ai')[1].health",ctx),500);
 });
 
+test('LAN human armies use their own manpower for regeneration', () => {
+  const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
+  const ctx=vm.createContext({window:{LAN_HUMAN_NATIONS:new Set(['guest']),
+    LAN_PROFILES:{guest:{manpowerSpent:0}}}});
+  vm.runInContext(`
+    const REGEN_HEALTH_PER_DAY=0.015,AI_REGEN_RATE_MULTIPLIER=0.5;
+    const me='host',owner={a:'guest'};
+    const troopsByRegion=new Map([['a',[{id:1,type:'infantry',health:500}]]]);
+    const troopMovements=new Map(),GROUND_UNITS={infantry:{maxHealth:1000,manpower:100}};
+    const getTroopMaxHealth=()=>1000,getTroopHealth=troop=>troop.health;
+    let available=1000,manpowerSpent=0;
+    const getAvailableManpower=()=>available;
+    ${economy.slice(economy.indexOf('function processTroopRegeneration()'),
+      economy.indexOf('function processEntrenchment()'))}
+  `,ctx);
+  vm.runInContext('processTroopRegeneration()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('a')[0].health",ctx),515);
+  assert.equal(vm.runInContext('window.LAN_PROFILES.guest.manpowerSpent',ctx),1.5);
+  vm.runInContext('available=0;processTroopRegeneration()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('a')[0].health",ctx),515);
+});
+
 test('tax laws change revenue, manpower and purchase prices at the exact level boundaries', () => {
     const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
     const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
@@ -352,8 +375,8 @@ test('tax laws change revenue, manpower and purchase prices at the exact level b
       const CONSTRUCTION_TYPES={factory:{name:'Factory',scope:'state',cost:450000,days:20,maxLevel:10},barracks:{}};
       const calculateTroopUpkeep=()=>0,calculateManpowerUsed=()=>5000,troopRecruitmentQueue=[];
       let manpowerSpent=0;
-      ${section(economy,'function getTaxManpowerPenalty()', 'function calculateManpowerUsed()')}
-      ${section(economy,'function getAvailableManpower()', 'function processTroopRegeneration()')}
+      ${section(economy,'function getNationLaws(', 'function calculateManpowerUsed(')}
+      ${section(economy,'function getAvailableManpower(', 'function processTroopRegeneration()')}
       ${section(economy,'function calculateMonthlyEconomy(', 'function postLawsState(')}
       ${section(economy,'function getBuildingIncome(', 'function getFarmGrowthBonuses(')}
       ${section(economy,'function getConstructionOption(', 'function getRegionConstructionProjects(')}
@@ -426,7 +449,7 @@ test('laws state reports whole available manpower and the visible tax capacity l
   const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
   const economy=fs.readFileSync(path.join(__dirname,'..','src','modules','talous.js'),'utf8');
   const section=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
-  const ctx=vm.createContext({getEventModifier:()=>1});
+  const ctx=vm.createContext({window:{},getEventModifier:()=>1});
   vm.runInContext(`
     ${section(core,'const CONSCRIPTION_LEVELS=', '// Käytetty miesvoima')}
     const me='player',N={player:{population:1000000}};
@@ -435,7 +458,7 @@ test('laws state reports whole available manpower and the visible tax capacity l
     const nationName=id=>id;
     let sent;
     const lawsFrame={contentWindow:{postMessage:data=>{sent=data;}}};
-    ${section(economy,'function getTaxManpowerPenalty()', 'function calculateManpowerUsed()')}
+    ${section(economy,'function getNationLaws(', 'function calculateManpowerUsed(')}
     ${section(economy,'function postLawsState()', 'function openLaws()')}
     postLawsState();
   `,ctx);
@@ -466,6 +489,7 @@ test('corporate tax is based on controlled building income, including developmen
     const cityBuildings=new Map([['city',{bank:1}]]);
     const constructionMarkerKey=(region,building,cityId)=>JSON.stringify([region,building,cityId]);
     const calculateTroopUpkeep=()=>0;
+    ${section(economy,'function getNationLaws(', 'function getTaxManpowerPenalty(')}
     ${section(economy,'function calculateMonthlyEconomy(', 'function postLawsState(')}
     ${section(economy,'function getBuildingIncome(', 'function getInfantryRecruitmentCost(')}
   `,ctx);
@@ -485,6 +509,8 @@ test('corporate tax is based on controlled building income, including developmen
   assert.equal(vm.runInContext("calculateMonthlyEconomy().income",ctx),107360);
   vm.runInContext('laws.corporateTax=0',ctx);
   assert.equal(vm.runInContext("calculateMonthlyEconomy().income",ctx),89760);
+  vm.runInContext("window.LAN_PROFILES={enemy:{laws:{taxation:20,conscription:5,corporateTax:20}}}",ctx);
+  assert.equal(vm.runInContext("calculateMonthlyEconomy('enemy').income",ctx),377400);
 });
 
 test('monthly payouts accumulate direct construction income with modifiers and ownership changes', () => {
@@ -526,6 +552,7 @@ test('monthly payouts accumulate direct construction income with modifiers and o
     const GameTime={onDay:fn=>{day=fn;}};
     const advanceConstruction=()=>{},accrueBankLoanInterest=()=>{interestAccruals++;};
     const postEconomyState=()=>{updates++;},postControlState=()=>{};
+    ${section('function getNationLaws(', 'function getTaxManpowerPenalty(')}
     ${section('function calculateMonthlyEconomy(', 'function postLawsState(')}
     ${section('function getBuildingIncome(', 'function getInfantryRecruitmentCost(')}
     ${section('GameTime.onDay(date=>{', 'GameTime.onDay(processTroopMovements);')}

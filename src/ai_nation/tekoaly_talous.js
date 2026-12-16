@@ -41,7 +41,7 @@
   function initialize(){
     processedQuarters.clear();
     nationIds.forEach(nationId=>{
-      if(nationId===me)return;
+      if(nationId===me||window.LAN_HUMAN_NATIONS?.has(nationId))return;
       const capitalRegion=getOwnedCapitalOrFallback(nationId);
       if(!capitalRegion)return;
       regionBuildings.get(capitalRegion).factory=Math.max(1,regionBuildings.get(capitalRegion).factory||0);
@@ -116,7 +116,7 @@
     if(date.getUTCDate()!==1||![0,3,6,9].includes(date.getUTCMonth()))return;
     const quarterKey=`${date.getUTCFullYear()}-${Math.floor(date.getUTCMonth()/3)+1}`;
     nationIds.forEach(nationId=>{
-      if(nationId===me)return;
+      if(nationId===me||window.LAN_HUMAN_NATIONS?.has(nationId))return;
       if(processedQuarters.get(nationId)===quarterKey)return;
       processedQuarters.set(nationId,quarterKey);
       if(Math.random()<0.5)return;

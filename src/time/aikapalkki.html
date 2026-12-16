@@ -170,6 +170,10 @@
       populationChangeEl.classList.toggle('positive', d.populationChangePercent > 0);
       populationChangeEl.classList.toggle('negative', d.populationChangePercent < 0);
       pauseBtn.textContent = d.paused ? '▶' : '❚❚';
+      pauseBtn.disabled = Boolean(d.lanTurnBased);
+      speedBtns.forEach(b => { b.disabled = Boolean(d.lanTurnBased); });
+      document.getElementById('controls').title = d.lanTurnBased
+        ? 'Time advances automatically after every player ends their turn.' : '';
       pauseBtn.classList.toggle('active', d.paused);
       speedBtns.forEach(b => b.classList.toggle('active', !d.paused && Number(b.dataset.speed) === d.speed));
     });

@@ -58,7 +58,11 @@
   <div id="units"></div>
   <p id="status" role="status" aria-live="polite"></p>
 
-  <script src="joukot.js?v=unit-sprites2"></script>
+  <script>
+    document.write(new URLSearchParams(location.search).get('mode') === 'lan'
+      ? '<script src="joukot_lan.js"><\/script>'
+      : '<script src="joukot.js?v=unit-sprites2"><\/script>');
+  </script>
   <script src="../economy/talous.js"></script>
   <script>
     const stateId = new URLSearchParams(window.location.search).get('state');

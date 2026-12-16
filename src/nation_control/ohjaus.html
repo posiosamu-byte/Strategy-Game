@@ -438,7 +438,11 @@
     </footer>
   </main>
   <script src="../economy/talous.js"></script>
-  <script src="../troops/joukot.js?v=unit-sprites2"></script>
+  <script>
+    document.write(new URLSearchParams(location.search).get('mode') === 'lan'
+      ? '<script src="../troops/joukot_lan.js"><\/script>'
+      : '<script src="../troops/joukot.js?v=unit-sprites2"><\/script>');
+  </script>
   <script src="../troops/laivasto.js?v=unit-sprites2"></script>
   <script src="../troops/ilmavoimat.js?v=unit-sprites2"></script>
   <script>
@@ -451,6 +455,8 @@
     let decisionSignature = '';
     const troopPanel = document.getElementById('troop-panel');
     const troopFrame = document.getElementById('troop-frame');
+    const lanMode = new URLSearchParams(location.search).get('mode') === 'lan';
+    if (lanMode) troopFrame.src += '&mode=lan';
     const recruitPanel = document.getElementById('recruit-panel');
     const recruitFrame = document.getElementById('recruit-frame');
     const warGoalPanel = document.getElementById('war-goal-panel');
@@ -1017,7 +1023,7 @@
         recruitingStateId = latestState.selected.id;
         recruitPanel.hidden = false;
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
-          recruitFrame.src = `../troops/rekrytointi.html?v=unit-sprites2&ui=military&prices=discount&state=${encodeURIComponent(recruitingStateId)}`;
+          recruitFrame.src = `../troops/rekrytointi.html?v=unit-sprites2&ui=military&prices=discount${lanMode?'&mode=lan':''}&state=${encodeURIComponent(recruitingStateId)}`;
         }
         sendRecruitmentState();
         return;
