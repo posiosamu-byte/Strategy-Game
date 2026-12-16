@@ -240,6 +240,97 @@
     });
   }
 
+  // ---- Peacetime build-up: any ground unit, ship or aircraft, as long as the budget stays positive ----
+  const PEACE_RECRUIT_CHANCE=0.45;
+  // Relative odds of picking each category on a given month (categories with no valid site are skipped).
+  const PEACE_CATEGORY_WEIGHTS=[['ground',0.5],['ship',0.25],['aircraft',0.25]];
+  // The AI has no orders for transports (it never ferries cargo), so they would only cost upkeep.
+  // Empty this set if you want the AI to build them anyway.
+  const AI_SKIP_SUPPORT_TYPES=new Set(['Transport']);
+
+  function getRecruitDefinitions(category){
+    return category==='ground'?GROUND_UNITS:category==='aircraft'?AIR_UNITS:NAVAL_ASSETS;
+  }
+
+  function getQueuedUpkeep(nationId){
+    return troopRecruitmentQueue.reduce((total,project)=>{
+      if(project.nationId!==nationId)return total;
+      const definition=getRecruitmentDefinition(project.category||'ground',project.unitId);
+      return total+(definition&&definition.upkeep||0);
+    },0);
+  }
+
+  // Finds every place the nation can start a recruitment right now.
+  // Ships need a port with open water to launch into, aircraft need an airport.
+  function getPeaceRecruitSites(nationId){
+    const sites={ground:[],ship:[],aircraft:[]};
+    const canCheckPorts=typeof supportPortAvailable==='function';
+    [...regionIdsByOwner.get(nationId)||[]].forEach(regionId=>{
+      if(owner[regionId]!==nationId||getRegionRecruitmentQueue(regionId).length>0)return;
+      sites.ground.push({regionId,baseId:null});
+      (citiesByRegion.get(regionId)||[]).forEach(city=>{
+        const buildings=cityBuildings.get(city.id);
+        if(!buildings)return;
+        if(buildings.airport>0)sites.aircraft.push({regionId,baseId:city.id});
+        if(canCheckPorts&&buildings.port>0&&city.coastal&&supportPortAvailable(regionId,city)){
+          sites.ship.push({regionId,baseId:city.id});
+        }
+      });
+      const regionPort=regionBuildings.get(regionId);
+      if(canCheckPorts&&regionPort&&regionPort.port>0&&supportPortAvailable(regionId)){
+        sites.ship.push({regionId,baseId:`region:${regionId}`});
+      }
+    });
+    return sites;
+  }
+
+  function getRegionGarrison(regionId){
+    return (troopsByRegion.get(regionId)||[]).reduce((sum,troop)=>sum+(troop.count||1),0);
+  }
+
+  // Orders the usable categories by weighted random draw so the first one with an affordable unit wins.
+  function orderCategories(sites){
+    const pool=PEACE_CATEGORY_WEIGHTS.filter(([category])=>sites[category].length);
+    const ordered=[];
+    while(pool.length){
+      const total=pool.reduce((sum,[,weight])=>sum+weight,0);
+      let roll=Math.random()*total,index=0;
+      while(index<pool.length-1&&roll>=pool[index][1]){roll-=pool[index][1];index++;}
+      ordered.push(pool[index][0]);
+      pool.splice(index,1);
+    }
+    return ordered;
+  }
+
+  function pickPeaceRecruit(nationId,sites,budget){
+    const balance=treasury.total(nationId);
+    for(const category of orderCategories(sites)){
+      const options=Object.entries(getRecruitDefinitions(category)).filter(([unitId,definition])=>{
+        if(category!=='ground'&&AI_SKIP_SUPPORT_TYPES.has(unitId))return false;
+        const cost=getPurchaseCost(definition.money,nationId);
+        // Affordable now, and the monthly budget must still be positive after paying this unit's upkeep.
+        return Number.isSafeInteger(cost)&&balance>=cost&&budget>=(definition.upkeep||0);
+      });
+      if(!options.length)continue;
+      const [unitId]=options[Math.floor(Math.random()*options.length)];
+      let site;
+      if(category==='ground'){
+        site=sites.ground.slice().sort((a,b)=>getRegionGarrison(a.regionId)-getRegionGarrison(b.regionId))[0];
+      }else{
+        site=sites[category][Math.floor(Math.random()*sites[category].length)];
+      }
+      return {category,unitId,site};
+    }
+    return null;
+  }
+
+  function recruitUnit(nationId,choice){
+    const definition=getRecruitDefinitions(choice.category)[choice.unitId];
+    const cost=getPurchaseCost(definition.money,nationId);
+    if(!treasury.spend(nationId,cost))return false;
+    return Boolean(startTroopRecruitment(choice.site.regionId,choice.unitId,cost,choice.category,choice.site.baseId));
+  }
+
   function processPeaceRecruitment(date){
     if(date.getUTCDate()!==1)return;
     const monthKey=`${date.getUTCFullYear()}-${date.getUTCMonth()+1}`;
@@ -249,20 +340,25 @@
       processedPeaceMonths.set(nationId,monthKey);
       if(typeof calculateMonthlyEconomy!=='function')return;
       const economy=calculateMonthlyEconomy(nationId,false);
-      if(economy.netIncome<=0)return;
-      if(Math.random()>0.45)return;
+      // Units still in training will add upkeep when they finish, so count it now.
+      const budget=economy.netIncome-getQueuedUpkeep(nationId);
+      if(economy.netIncome<=0||budget<=0)return;
+      if(Math.random()>PEACE_RECRUIT_CHANCE)return;
+      const atWar=typeof nationHasWar==='function'&&nationHasWar(nationId);
+      if(!atWar){
+        const sites=getPeaceRecruitSites(nationId);
+        const choice=pickPeaceRecruit(nationId,sites,budget);
+        if(choice)recruitUnit(nationId,choice);
+        return;
+      }
+      // At war the AI keeps its old behaviour: reinforce the thinnest state with infantry or tanks.
       const regions=[...regionIdsByOwner.get(nationId)||[]]
         .filter(regionId=>owner[regionId]===nationId
           &&getRegionRecruitmentQueue(regionId).length===0);
       if(!regions.length)return;
-      regions.sort((a,b)=>{
-        const aCount=(troopsByRegion.get(a)||[]).reduce((sum,troop)=>sum+(troop.count||1),0);
-        const bCount=(troopsByRegion.get(b)||[]).reduce((sum,troop)=>sum+(troop.count||1),0);
-        return aCount-bCount;
-      });
-      const regionId=regions[0];
+      regions.sort((a,b)=>getRegionGarrison(a)-getRegionGarrison(b));
       const unitId=AI_RECRUITMENT_TYPES[Math.floor(Math.random()*AI_RECRUITMENT_TYPES.length)];
-      recruitInRegion(nationId,regionId,unitId);
+      recruitInRegion(nationId,regions[0],unitId);
     });
   }
 

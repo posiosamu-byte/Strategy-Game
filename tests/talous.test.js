@@ -708,9 +708,9 @@ test('recruitment panel shows aircraft and ships only with completed facilities'
   assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].title',ctx),'Fighter · €800');
   assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].title',ctx),'Ship · €350');
   assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].data.category',ctx),'ship');
-  vm.runInContext("AIR_UNITS.fighter.sprite='stealth_jet (1).png'; NAVAL_ASSETS.ship.sprite='destrpyer (1).png'; managementRecruitmentRenderKey=null; renderManagementRecruitment()",ctx);
-  assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].icon',ctx),'../troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
-  assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].icon',ctx),'../troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
+  vm.runInContext("AIR_UNITS.fighter.sprite='fighter.png'; NAVAL_ASSETS.ship.sprite='transport_ship.png'; managementRecruitmentRenderKey=null; renderManagementRecruitment()",ctx);
+  assert.equal(vm.runInContext('managementPanelContent.children[2].children[1].children[0].icon',ctx),'../troops/unit_sprite/fighter.png?v=unit-sprites');
+  assert.equal(vm.runInContext('managementPanelContent.children[3].children[1].children[0].icon',ctx),'../troops/unit_sprite/transport_ship.png?v=unit-sprites');
   vm.runInContext('infantryCost=190; renderManagementRecruitment()',ctx);
   assert.equal(vm.runInContext("managementPanelContent.children[1].children[0].querySelector('strong').children[0].textContent",ctx),'€200');
   assert.equal(vm.runInContext("managementPanelContent.children[1].children[0].querySelector('strong').children[1].textContent",ctx),' €190');

@@ -48,6 +48,7 @@ function gameSaveState(){
       frontlineEnabledEnemyId,
       autoAdvanceEnabled,
       alliances:[...alliances.entries()].map(([id,partners])=>[id,[...partners]]),
+      pendingAllianceProposal,
       wars:[...worldWars].map(war=>({
         attacker:war.attacker,
         defender:war.defender,
@@ -188,6 +189,8 @@ function validateGameSave(saved){
       ||typeof goal.annexFully!=='boolean'||!Number.isSafeInteger(goal.remainingDays)
       ||goal.remainingDays<1||goal.remainingDays>90)
     ||new Set((data.aiWarJustifications||[]).map(([id])=>id)).size!==(data.aiWarJustifications||[]).length
+    ||(data.pendingAllianceProposal!=null
+      &&(!nationSet.has(data.pendingAllianceProposal)||data.pendingAllianceProposal===saved.playerId))
     ||data.alliances.length!==nationIds.length
     ||data.alliances.some(([id,partners])=>!nationSet.has(id)||!Array.isArray(partners)
       ||partners.some(partner=>!nationSet.has(partner)))
@@ -276,6 +279,7 @@ function restoreGameSave(saved){
 
   alliances.forEach(partners=>partners.clear());
   data.alliances.forEach(([id,partners])=>partners.forEach(partner=>alliances.get(id).add(partner)));
+  pendingAllianceProposal=data.pendingAllianceProposal??null;
   worldWars.clear();
   activeWars.clear();
   data.wars.forEach(savedWar=>{
@@ -324,6 +328,7 @@ function restoreGameSave(saved){
   selectedTroopIds.clear();
   GameTime.restore(data.time);
   restoreRandomEvents(data.randomEvents);
+  showAllianceProposal();
 
   const selection=data.selection||{};
   if(selection.regionId&&regions.has(selection.regionId)){

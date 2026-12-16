@@ -104,6 +104,10 @@ function handleGameMenuKey(event){
     else closeGameMenu();
     return;
   }
+  if(!$('alliance-overlay').hidden){
+    event.preventDefault();
+    return;
+  }
   if(pendingConstructionPlacement||!constructionOverlay.hidden||!managementPanel.hidden
     ||!troopInterfaceOverlay.hidden||!lawsOverlay.hidden||!rankingsOverlay.hidden||!economyOverlay.hidden
     ||supportOrdersActive)return;

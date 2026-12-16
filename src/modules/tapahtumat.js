@@ -18,7 +18,6 @@ let managementFrontlineOptionsOpen=false;
 let managementMilitaryRenderKey=null;
 let managementRecruitmentRenderKey=null;
 let managementConstructionRenderKey=null;
-let fpsCounterEnabled=false,fpsCounterFrame=null,fpsCounterFrames=0,fpsCounterStart=0;
 let currentFinanceLoan=null;
 let currentFinanceCityId=null;
 const iframeStateCache=new WeakMap();
@@ -152,17 +151,16 @@ function assignPlayerFrontline(enemyId,entries){
   return true;
 }
 
-// Pitää hallintapaneelin synkassa valinnan kanssa: se näytetään vain omalle valtiolle.
 function refreshManagementPanel(){
   if(!managementPanel||managementPanel.hidden)return;
-  if(!sel||owner[sel]!==me){
+  if(activeManagementTab!=='alliances'&&(!sel||owner[sel]!==me)){
     closeManagementPanel();
     return;
   }
   if(activeManagementTab==='military')renderManagementMilitary();
   else if(activeManagementTab==='recruit')renderManagementRecruitment();
   else if(activeManagementTab==='construction')renderManagementConstruction();
-  else if(activeManagementTab==='debug')renderManagementDebug();
+  else if(activeManagementTab==='alliances')renderManagementAlliances();
 }
 
 function closeManagementPanel(){
@@ -175,127 +173,28 @@ function closeManagementPanel(){
   managementConstructionRenderKey=null;
 }
 
-function renderManagementDebug(){
-  managementPanelTitle.textContent='Debug tools';
+function renderManagementAlliances(){
+  const nationId=sel?owner[sel]:me;
+  const partners=[...alliances.get(nationId)].sort((a,b)=>nationName(a).localeCompare(nationName(b)));
+  managementPanelTitle.textContent=`${nationName(nationId)} alliances`;
+  managementPanelStatus.textContent=partners.length?'':'No defensive alliances.';
   managementPanelContent.replaceChildren();
-  const note=document.createElement('p');
-  note.textContent='Temporary developer controls. These actions change the current game.';
-  managementPanelContent.appendChild(note);
-
-  const actions=document.createElement('div');
-  actions.className='management-panel-actions';
-  const addMoney=document.createElement('button');
-  addMoney.type='button';
-  addMoney.dataset.action='management-debug-add-money';
-  addMoney.textContent='Add €1,000,000,000';
-  actions.appendChild(addMoney);
-  const fpsButton=document.createElement('button');
-  fpsButton.type='button';
-  fpsButton.dataset.action='management-debug-toggle-fps';
-  fpsButton.textContent=fpsCounterEnabled?'Hide FPS':'Show FPS';
-  fpsButton.setAttribute('aria-pressed',String(fpsCounterEnabled));
-  actions.appendChild(fpsButton);
-  managementPanelContent.appendChild(actions);
-
-  const nations=nationIds.filter(nationId=>nationId!==me&&!N[nationId].virtual
-    &&regionIdsByOwner.get(nationId)?.size);
-  const nationSection=document.createElement('section');
-  nationSection.className='management-construction-section';
-  const nationLabel=document.createElement('label');
-  nationLabel.textContent='Nation to annex';
-  const nationSelect=document.createElement('select');
-  nationSelect.dataset.debugNation='true';
-  nationSelect.disabled=nations.length===0;
-  nations.forEach(nationId=>{
-    const option=document.createElement('option');
-    option.value=nationId;
-    option.textContent=nationName(nationId);
-    nationSelect.appendChild(option);
-  });
-  nationLabel.appendChild(nationSelect);
-  nationSection.appendChild(nationLabel);
-  const annexNation=document.createElement('button');
-  annexNation.type='button';
-  annexNation.dataset.action='management-debug-annex-nation';
-  annexNation.textContent='Annex nation';
-  annexNation.disabled=nations.length===0;
-  nationSection.appendChild(annexNation);
-  managementPanelContent.appendChild(nationSection);
-
-  const foreignRegions=ids.filter(regionId=>owner[regionId]!==me);
-  const stateSection=document.createElement('section');
-  stateSection.className='management-construction-section';
-  const stateLabel=document.createElement('label');
-  stateLabel.textContent='State to annex';
-  const stateSelect=document.createElement('select');
-  stateSelect.dataset.debugState='true';
-  stateSelect.disabled=foreignRegions.length===0;
-  foreignRegions.forEach(regionId=>{
-    const option=document.createElement('option');
-    option.value=regionId;
-    option.textContent=`${R[regionId].name} — ${nationName(owner[regionId])}`;
-    stateSelect.appendChild(option);
-  });
-  stateLabel.appendChild(stateSelect);
-  stateSection.appendChild(stateLabel);
-  const annexState=document.createElement('button');
-  annexState.type='button';
-  annexState.dataset.action='management-debug-annex-state';
-  annexState.textContent='Annex state';
-  annexState.disabled=foreignRegions.length===0;
-  stateSection.appendChild(annexState);
-  managementPanelContent.appendChild(stateSection);
-}
-
-function updateFpsCounter(now){
-  if(!fpsCounterEnabled)return;
-  fpsCounterFrames++;
-  const elapsed=now-fpsCounterStart;
-  if(elapsed>=1000){
-    const display=document.getElementById('debug-fps-counter');
-    if(display)display.textContent=`FPS: ${Math.round(fpsCounterFrames*1000/elapsed)}`;
-    fpsCounterFrames=0;
-    fpsCounterStart=now;
-  }
-  fpsCounterFrame=requestAnimationFrame(updateFpsCounter);
-}
-
-function setFpsCounterEnabled(enabled){
-  fpsCounterEnabled=enabled;
-  const displayId='debug-fps-counter';
-  let display=document.getElementById(displayId);
-  if(enabled){
-    if(!display){
-      display=document.createElement('output');
-      display.id=displayId;
-      display.className='debug-fps-counter';
-      display.setAttribute('aria-label','Frames per second');
-      display.setAttribute('aria-live','off');
-      document.body.appendChild(display);
+  for(const partner of partners){
+    const row=document.createElement('div');
+    row.className='alliance-list-row';
+    for(const id of [nationId,partner]){
+      const nation=document.createElement('div');
+      nation.className='alliance-list-nation';
+      const flag=document.createElement('img');
+      flag.src=getNationFlagPath(id);
+      flag.alt=`${nationName(id)} flag`;
+      const name=document.createElement('span');
+      name.textContent=nationName(id);
+      nation.append(flag,name);
+      row.appendChild(nation);
     }
-    fpsCounterFrames=0;
-    fpsCounterStart=performance.now();
-    fpsCounterFrame=requestAnimationFrame(updateFpsCounter);
-  }else{
-    if(fpsCounterFrame!==null)cancelAnimationFrame(fpsCounterFrame);
-    fpsCounterFrame=null;
-    display?.remove();
+    managementPanelContent.appendChild(row);
   }
-}
-
-function annexDebugRegions(regionIds){
-  const claimed=[...new Set(regionIds)].filter(regionId=>
-    regions.has(regionId)&&owner[regionId]!==me
-  );
-  if(!claimed.length)return 0;
-  const transferredRegions=new Set(claimed);
-  claimed.forEach(regionId=>setRegionOwner(regionId,me,transferredRegions));
-  updateControlledPopulations();
-  refreshWarFrontlines();
-  render({regionIds:claimed,updateBorders:true,updateLabels:true});
-  postEconomyState();
-  postControlState();
-  return claimed.length;
 }
 
 function createManagementCard(iconPath,title,details,buttonLabel,buttonDisabled=false,buttonData={},fallbackIconPath=null){
@@ -332,7 +231,7 @@ function supportUnitIconPath(definition,icon){
 }
 
 function openManagementPanel(tab){
-  if(!managementPanel||!sel||owner[sel]!==me)return;
+  if(!managementPanel||(tab!=='alliances'&&(!sel||owner[sel]!==me)))return;
   activeManagementTab=tab;
   managementMilitaryRenderKey=null;
   managementRecruitmentRenderKey=null;
@@ -343,7 +242,7 @@ function openManagementPanel(tab){
   if(tab==='recruit')renderManagementRecruitment();
   else if(tab==='construction')renderManagementConstruction();
   else if(tab==='military')renderManagementMilitary();
-  else if(tab==='debug')renderManagementDebug();
+  else if(tab==='alliances')renderManagementAlliances();
   else closeManagementPanel();
 }
 
@@ -741,42 +640,7 @@ managementPanelContent.addEventListener('click',event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||!sel||owner[sel]!==me)return;
   const action=button.dataset.action;
-  if(action==='management-debug-add-money'){
-    treasury.credit(new Map([[`region:${sel}`,1_000_000_000]]));
-    postEconomyState();
-    postControlState();
-    managementPanelStatus.textContent='Added €1,000,000,000 to your treasury.';
-  }else if(action==='management-debug-toggle-fps'){
-    setFpsCounterEnabled(!fpsCounterEnabled);
-    renderManagementDebug();
-  }else if(action==='management-debug-annex-nation'){
-    const select=managementPanelContent.querySelector('select[data-debug-nation]');
-    const nationId=select?.value;
-    const targetRegions=regionIdsByOwner.get(nationId);
-    if(!nationId||nationId===me||N[nationId]?.virtual||!targetRegions?.size){
-      managementPanelStatus.textContent='Choose a nation with territory to annex.';
-      return;
-    }
-    const annexed=annexDebugRegions([...targetRegions]);
-    managementPanelStatus.textContent=annexed
-      ?`Annexed ${nationName(nationId)} (${annexed} states).`
-      :'That nation no longer has any states to annex.';
-    renderManagementDebug();
-  }else if(action==='management-debug-annex-state'){
-    const select=managementPanelContent.querySelector('select[data-debug-state]');
-    const regionId=select?.value;
-    if(!regionId||!regions.has(regionId)||owner[regionId]===me){
-      managementPanelStatus.textContent='Choose a foreign state to annex.';
-      return;
-    }
-    const nationId=owner[regionId];
-    if(annexDebugRegions([regionId])){
-      managementPanelStatus.textContent=`Annexed ${R[regionId].name} from ${nationName(nationId)}.`;
-      renderManagementDebug();
-    }else{
-      managementPanelStatus.textContent='That state is no longer available to annex.';
-    }
-  }else if(action==='management-recruit-unit'){
+  if(action==='management-recruit-unit'){
     const unit=GROUND_UNITS[button.dataset.unitId];
     if(!unit)return;
     const cost=button.dataset.unitId==='infantry'?getInfantryRecruitmentCost(sel,unit.money):getPurchaseCost(unit.money);
@@ -1181,14 +1045,26 @@ if(typeof advanceTroopRecruitment==='function'&&advanceTroopRecruitment())render
     if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
     accrueBankLoanInterest();
     nationIds.forEach(nationId=>{
-      const {credits,upkeep,constructionCredits}=calculateMonthlyEconomy(nationId,true);
-      treasury.credit(credits);
-      constructionCredits.forEach((amount,key)=>{
-        const total=(constructionIncome.get(key)||0)+amount;
-        if(!Number.isSafeInteger(total))throw new Error(`Construction income exceeds the safe integer limit: ${key}`);
-        constructionIncome.set(key,total);
-      });
-      treasury.spend(nationId,upkeep,true);
+      // A nation with no regions has no treasury accounts, so it cannot be paid or charged upkeep
+      // (its leftover ships/aircraft would otherwise make treasury.spend throw and cancel every
+      // later nation's income, including the player's).
+      if(!regionIdsByOwner.get(nationId)?.size){
+        removeNationRemnants(nationId);
+        return;
+      }
+      try{
+        const {credits,upkeep,constructionCredits}=calculateMonthlyEconomy(nationId,true);
+        treasury.credit(credits);
+        constructionCredits.forEach((amount,key)=>{
+          const total=(constructionIncome.get(key)||0)+amount;
+          if(!Number.isSafeInteger(total))throw new Error(`Construction income exceeds the safe integer limit: ${key}`);
+          constructionIncome.set(key,total);
+        });
+        treasury.spend(nationId,upkeep,true);
+      }catch(error){
+        // One nation's failure must never stop the other nations' monthly income.
+        console.error(`Monthly income failed for "${nationId}":`,error);
+      }
     });
   }
   postEconomyState();
@@ -1202,7 +1078,7 @@ GameTime.onDay(processWarGoalJustifications);
 GameTime.onDay(processWorldDiplomacy);
 GameTime.onDay(processRandomEvents);
 setInterval(()=>{
-  const menuOpen=!$('game-menu').hidden;
+  const menuOpen=!$('game-menu').hidden||!$('alliance-overlay').hidden;
   if(GameTime.tick(menuOpen||document.hidden))postTimeState();
   if(!menuOpen)updateSupportMissilePositions();
 },100);
@@ -1213,37 +1089,67 @@ document.addEventListener('keydown',event=>{
 });
 
 let activeWarWidgetNation=null;
+const warFlagEntries=new Map();
+function getWarSurrenderProgress(nationId,war){
+  const captors=war.attackers.has(nationId)?war.defenders:war.attackers;
+  return calculateSurrenderProgress(nationId,captors);
+}
+
 function updateWarWidget(){
-  const activeWar=activeWars.size?[...activeWars.keys()][0]:null;
-  activeWarWidgetNation=activeWar;
-  if(!activeWar){
+  for(const [nationId,entry] of warFlagEntries){
+    if(activeWars.has(nationId))continue;
+    entry.container.remove();
+    warFlagEntries.delete(nationId);
+  }
+  if(activeWarWidgetNation&&!activeWars.has(activeWarWidgetNation)){
+    peaceOptions.hidden=true;
+    activeWarWidgetNation=null;
+  }
+  if(!activeWars.size){
     warWidget.hidden=true;
     peaceOptions.hidden=true;
-    warSurrenderProgress.value=0;
     return;
   }
-  const enemyProgress=calculateSurrenderProgress(activeWar);
-  const ownProgress=calculateNationLossProgress(me);
+  if(!activeWarWidgetNation)activeWarWidgetNation=activeWars.keys().next().value;
   warWidget.hidden=false;
-  warWidget.style.width='';
-  warSurrenderProgress.value=enemyProgress;
-  warEnemyButton.title=`${nationName(me)}–${nationName(activeWar)} War · Enemy surrender ${enemyProgress}%`;
-  warEnemyFlag.alt=`${nationName(activeWar)} flag`;
-  warEnemyFlag.onerror=()=>{
-    warEnemyFlag.hidden=true;
-  };
-  const flagTag=N[activeWar]?.flagTag||activeWar;
-  if(!/^[a-z0-9_]+$/i.test(flagTag)){
-    warEnemyFlag.hidden=true;
-  }else{
-    warEnemyFlag.hidden=false;
-    warEnemyFlag.src=getNationFlagPath(activeWar);
+  for(const [nationId,{war}] of activeWars){
+    let entry=warFlagEntries.get(nationId);
+    if(!entry){
+      const container=document.createElement('div');
+      container.className='war-enemy';
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.nationId=nationId;
+      button.setAttribute('aria-haspopup','menu');
+      const flag=document.createElement('img');
+      flag.onerror=()=>{flag.hidden=true;};
+      button.appendChild(flag);
+      container.appendChild(button);
+      warEnemyFlags.appendChild(container);
+      entry={container,button,flag};
+      warFlagEntries.set(nationId,entry);
+    }
+    const progress=getWarSurrenderProgress(nationId,war);
+    const name=nationName(nationId);
+    const title=`${nationName(me)}–${name} War · Enemy surrender ${progress}%`;
+    entry.button.title=title;
+    entry.button.setAttribute('aria-label',title);
+    entry.flag.alt=`${name} flag`;
+    const flagPath=getNationFlagPath(nationId);
+    if(entry.flag.getAttribute('src')!==flagPath){
+      entry.flag.hidden=false;
+      entry.flag.src=flagPath;
+    }
   }
+  const activeWar=activeWarWidgetNation;
+  const war=activeWars.get(activeWar).war;
+  const enemyProgress=getWarSurrenderProgress(activeWar,war);
+  const ownProgress=getWarSurrenderProgress(me,war);
   $('peace-own-name').textContent=nationName(me);
   $('peace-enemy-name').textContent=nationName(activeWar);
   $('peace-war-name').textContent=`${nationName(me)}–${nationName(activeWar)} War`;
   $('peace-own-progress').value=ownProgress;
-  $('peace-own-progress-text').textContent=`${ownProgress}% lost`;
+  $('peace-own-progress-text').textContent=`${ownProgress}% surrendered`;
   $('peace-enemy-progress').value=enemyProgress;
   $('peace-enemy-progress-text').textContent=`${enemyProgress}% surrendered`;
   $('peace-own-casualties').textContent=new Intl.NumberFormat().format(getNationCasualties(me));
@@ -1254,9 +1160,12 @@ function updateWarWidget(){
   forceDemands.disabled=enemyProgress<80;
   surrenderButton.disabled=ownProgress<50;
   $('peace-requirements').textContent=
-    `Force demands: enemy surrender 80% (current ${enemyProgress}%). Surrender: your territory loss 50% (current ${ownProgress}%). White peace: no requirements.`;
+    `Force demands: enemy surrender 80% (current ${enemyProgress}%). Surrender: your surrender progress 50% (current ${ownProgress}%). White peace: no requirements.`;
 }
-warEnemyButton.addEventListener('click',()=>{
+warEnemyFlags.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-nation-id]');
+  if(!button||!warEnemyFlags.contains(button)||!activeWars.has(button.dataset.nationId))return;
+  activeWarWidgetNation=button.dataset.nationId;
   peaceOptions.hidden=false;
   updateWarWidget();
 });
@@ -1277,9 +1186,9 @@ whitePeace.addEventListener('click',()=>{
 surrenderButton.addEventListener('click',()=>{
   if(!activeWarWidgetNation)return;
   const enemyId=activeWarWidgetNation;
-  const ownProgress=calculateNationLossProgress(me);
+  const ownProgress=getWarSurrenderProgress(me,activeWars.get(enemyId).war);
   if(ownProgress<50){
-    console.error('Surrender requires at least 50% territory loss.');
+    console.error('Surrender requires at least 50% surrender progress.');
     return;
   }
   if(!endWorldWar(activeWars.get(enemyId)?.war)){
@@ -1292,7 +1201,7 @@ surrenderButton.addEventListener('click',()=>{
 });
 forceDemands.addEventListener('click',()=>{
   if(!activeWarWidgetNation)return;
-  const progress=calculateSurrenderProgress(activeWarWidgetNation);
+  const progress=getWarSurrenderProgress(activeWarWidgetNation,activeWars.get(activeWarWidgetNation).war);
   if(progress<80){
     console.error('Force demands requires at least 80% enemy surrender progress.');
     return;

@@ -38,7 +38,7 @@
 }
 
 .game-map :is(#peace-dialog, #construction-interface-card, #laws-card,
-  #troop-interface-card, #management-panel-card, #economy-card, #event-card,
+  #troop-interface-card, #management-panel-card, #economy-card, #event-card, #alliance-card,
   #game-menu-card, #settings-card, #save-manager-card, #rankings-card) {
   border: 1px solid var(--ui-border);
   border-radius: 10px 3px;
@@ -47,7 +47,7 @@
   box-shadow: var(--ui-inset);
 }
 
-.game-map :is(#construction-placement, #tip, #war-widget, #zoom button) {
+.game-map :is(#construction-placement, #combat-toast, #tip, #war-widget, #zoom button) {
   border: 1px solid var(--ui-border);
   border-radius: 4px;
   background: var(--ui-panel);
@@ -69,8 +69,17 @@
   box-shadow: inset 0 1px #dce2e655, inset 0 0 0 2px #171d21;
 }
 
+.game-map .war-enemy button {
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px 3px;
+  background: var(--ui-panel-fill);
+  box-shadow: inset 0 1px #dce2e655, inset 0 0 0 2px #171d21, 0 3px 8px #0006;
+}
+
 .game-map :is(#construction-title, #management-panel-title, #peace-war-name,
-  #economy-title, #economy-card h3, #event-card h2, #event-card h3, .management-construction-section h3) {
+  #economy-title, #economy-card h3, #event-card h2, #event-card h3, #alliance-card h2, .management-construction-section h3) {
   font-family: Georgia, "Times New Roman", serif;
   color: #e2e7ea;
 }
@@ -80,7 +89,7 @@
   #construction-placement-cancel, #laws-close, #troop-interface-close,
   #management-panel-close, #peace-options button, .ship-management-row button,
   .aircraft-management-row button, .management-panel-card button,
-  .management-panel-actions button, #economy-overlay button, #event-card button, #event-open, .game-menu-actions button, #settings-back) {
+  .management-panel-actions button, #economy-overlay button, #event-card button, #alliance-card button, #event-open, .game-menu-actions button, #settings-back) {
   border: 1px solid #dce2e6;
   border-radius: 3px;
   background: var(--ui-button-fill);

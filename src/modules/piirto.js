@@ -769,6 +769,8 @@ function sellConstructionLevel(){
   if(!purchases.length)constructionPurchases.delete(key);
   const buildings=cityId?cityBuildings.get(cityId):regionBuildings.get(regionId);
   buildings[buildingId]-=1;
+  if((buildingId==='port'||buildingId==='airport')
+    &&typeof invalidateTroopTransferRoutes==='function')invalidateTroopTransferRoutes();
   if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
   if(!buildings[buildingId])supportBuildingDamage.delete(key);
   if(!buildings[buildingId]&&(buildingId==='airport'||buildingId==='port')){

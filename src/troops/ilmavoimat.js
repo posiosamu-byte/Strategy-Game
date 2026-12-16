@@ -5,6 +5,7 @@
 const AIR_UNITS = {
     Fighter: {
         name: "Fighter",
+        sprite: "fighter.png",
         AirAttack: 300,
         attack: 120,
         AirDefence: 200,
@@ -15,7 +16,7 @@ const AIR_UNITS = {
     },
     Stealth_Fighter: {
         name: "Stealth Fighter",
-        sprite: "stealth_jet (1).png",
+        sprite: "stealth_fighter.png",
         AirAttack: 500,
         attack: 180,
         AirDefence: 500,
@@ -26,6 +27,7 @@ const AIR_UNITS = {
     },
     Bomber: {
         name: "Bomber",
+        sprite: "bomber.png",
         attack: 800,
         AirDefence: 100,
         speed: 15,
@@ -35,7 +37,7 @@ const AIR_UNITS = {
     },
     GroundAttack: {
         name: "Ground Attack Aircraft",
-        sprite: "atackker (1).png",
+        sprite: "ground_attack_aircraft.png",
         attack: 500,
         AirDefence: 150,
         speed: 18,
@@ -45,6 +47,7 @@ const AIR_UNITS = {
     },
     Transport: {
         name: "Transport Aircraft",
+        sprite: "transport_aircraft.png",
         AirAttack: 0,
         AirDefence: 50,
         speed: 10,

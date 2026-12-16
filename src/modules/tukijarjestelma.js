@@ -1,6 +1,13 @@
 // Ilma- ja meriyksiköiden liikkeet, tukikohdat ja taistelukäskyt.
 let supportOrdersActive=false;
 let supportWaterGrid=null;
+// Raster of the map (1 = land, 0 = water), built once on first use. Ship pathfinding asks "is this
+// point water?" hundreds of thousands of times per search; answering from an array is O(1), while
+// DOMPoint + SVGPathElement.isPointInFill against the live SVG made one failed search freeze the game.
+let supportWaterMask=null,supportWaterMaskFailed=false;
+// Ship routes that were searched and found impossible. The map's water never changes, so a failed
+// search can never succeed later and must not be repeated (the AI used to retry it every few days).
+const supportRouteFailures=new Set();
 const supportBuildingDamage=new Map();
 const supportCoastalAvailability=new Map();
 const supportMissiles=[];
@@ -209,8 +216,39 @@ function supportInRange(unit,point,definitions){
     &&Math.hypot(point.x-base.x,point.y-base.y)<=definitions[unit.type].range);
 }
 
+function buildSupportWaterMask(){
+  try{
+    const canvas=document.createElement('canvas');
+    canvas.width=MAPW;canvas.height=MAPH;
+    const context=canvas.getContext('2d',{willReadFrequently:true});
+    if(!context||typeof Path2D!=='function')return null;
+    context.fillStyle='#000';
+    regions.forEach(path=>context.fill(new Path2D(path.getAttribute('d'))));
+    const pixels=context.getImageData(0,0,MAPW,MAPH).data;
+    const mask=new Uint8Array(MAPW*MAPH);
+    for(let index=0;index<mask.length;index++)mask[index]=pixels[index*4+3]>=128?1:0;
+    return mask;
+  }catch(error){
+    console.error('Cannot build the water mask; falling back to slow SVG hit-testing.',error);
+    return null;
+  }
+}
+
+function ensureSupportWaterMask(){
+  if(!supportWaterMask&&!supportWaterMaskFailed){
+    supportWaterMask=buildSupportWaterMask();
+    supportWaterMaskFailed=!supportWaterMask;
+  }
+  return supportWaterMask;
+}
+
 function isSupportWater(point){
   if(point.x<0||point.y<0||point.x>MAPW||point.y>MAPH)return false;
+  if(ensureSupportWaterMask()){
+    const column=Math.min(MAPW-1,Math.floor(point.x)),row=Math.min(MAPH-1,Math.floor(point.y));
+    return supportWaterMask[row*MAPW+column]===0;
+  }
+  // Fallback: exact but slow hit-testing against the SVG paths.
   const cellSize=50;
   if(!supportWaterGrid){
     supportWaterGrid=new Map();
@@ -256,15 +294,69 @@ function supportPortAvailable(regionId,city=null){
   return supportCoastalAvailability.get(key);
 }
 
+// Cheap "is there any water connection at all?" test, flood-filling the water mask pixel by pixel inside the
+// ship's range. A route needs an unbroken chain of water pixels from start to destination (the grid search
+// samples every 0.25 units, so its path is always one), so when this finds none the expensive grid search
+// cannot succeed either and is skipped. It only ever rules routes out; true means "maybe, go search".
+let supportFloodVisited=new Uint8Array(0),supportFloodQueue=new Int32Array(0);
+function supportWaterConnected(start,destination,base,range){
+  if(!ensureSupportWaterMask())return true;
+  const radius=Math.ceil(range)+2;
+  const x0=Math.max(0,Math.floor(base.x)-radius),x1=Math.min(MAPW-1,Math.floor(base.x)+radius);
+  const y0=Math.max(0,Math.floor(base.y)-radius),y1=Math.min(MAPH-1,Math.floor(base.y)+radius);
+  const width=x1-x0+1,height=y1-y0+1,limit=(range+2)*(range+2);
+  const pixel=(point,axis)=>Math.floor(axis==='x'?point.x:point.y);
+  const open=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1&&supportWaterMask[y*MAPW+x]===0
+    &&(x+0.5-base.x)*(x+0.5-base.x)+(y+0.5-base.y)*(y+0.5-base.y)<=limit;
+  const sx=pixel(start,'x'),sy=pixel(start,'y'),tx=pixel(destination,'x'),ty=pixel(destination,'y');
+  // If either end is not open water the grid search rejects it immediately and cheaply on its own.
+  if(!open(sx,sy)||!open(tx,ty))return true;
+  if(supportFloodVisited.length<width*height){
+    supportFloodVisited=new Uint8Array(width*height);
+    supportFloodQueue=new Int32Array(width*height);
+  }else supportFloodVisited.fill(0,0,width*height);
+  const visited=supportFloodVisited,queue=supportFloodQueue;
+  let head=0,tail=0;
+  const startIndex=(sy-y0)*width+(sx-x0);
+  visited[startIndex]=1;queue[tail++]=startIndex;
+  while(head<tail){
+    const index=queue[head++],x=x0+index%width,y=y0+Math.floor(index/width);
+    if(x===tx&&y===ty)return true;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      if(!dx&&!dy)continue;
+      const nx=x+dx,ny=y+dy;
+      if(!open(nx,ny))continue;
+      const next=(ny-y0)*width+(nx-x0);
+      if(visited[next])continue;
+      visited[next]=1;queue[tail++]=next;
+    }
+  }
+  return false;
+}
+
 function supportShipRoute(ship,destination){
   if(!supportInRange(ship,destination,NAVAL_ASSETS))return null;
+  // A search that finds no route has to flood every reachable water node inside the ship's range, which is
+  // by far the most expensive thing the game does. The result depends only on the (static) map, the ship's
+  // base and range, and the two endpoints, so remember failures and never search the same one twice.
+  const base=supportBase(ship);
+  const failureKey=[ship.type,base?Math.round(base.x):'',base?Math.round(base.y):'',
+    Math.round(ship.x/4),Math.round(ship.y/4),Math.round(destination.x/4),Math.round(destination.y/4)].join('|');
+  if(supportRouteFailures.has(failureKey))return null;
+  if(!supportWaterConnected(ship,destination,base,NAVAL_ASSETS[ship.type].range)){
+    supportRouteFailures.add(failureKey);
+    return null;
+  }
   const navigable=point=>supportInRange(ship,point,NAVAL_ASSETS)&&isSupportWater(point);
   for(const spacing of [2,12,8,4]){
     const route=window.NAVAL_NAVIGATION.findWaterRoute(
-      ship,destination,navigable,MAPW,MAPH,spacing,spacing===2?3000:Infinity
+      // Real routes expand well under 1000 nodes at these spacings; the cap only stops a runaway search.
+      ship,destination,navigable,MAPW,MAPH,spacing,spacing===2?3000:15000
     );
     if(route)return route;
   }
+  if(supportRouteFailures.size>20000)supportRouteFailures.clear();
+  supportRouteFailures.add(failureKey);
   return null;
 }
 
@@ -675,10 +767,12 @@ function processSupportAI(){
             .map(point=>Math.hypot(point.x-ship.x,point.y-ship.y)));
           return distance(a)-distance(b);
         });
-      for(const [regionId] of targets){
+      // Only try the few nearest coasts: each failed attempt is a full route search, and trying every enemy
+      // coast for every idle ship on every retry is what made the game collapse to ~2 fps.
+      for(const [regionId] of targets.slice(0,3)){
         if(orderSupportBombardment(ship,regionId).success)return;
       }
-      ship.aiWait=5;
+      ship.aiWait=10;
     });
     for(const plane of owned){
       if(plane.grounded||plane.attack||plane.target)continue;
@@ -778,6 +872,9 @@ function damageSupportBuilding(target,attack,damage){
   if(target.buildings[attack.buildingId]!==initialLevel&&typeof invalidateEconomyCache==='function'){
     invalidateEconomyCache();
   }
+  if(target.buildings[attack.buildingId]!==initialLevel
+    &&(attack.buildingId==='airport'||attack.buildingId==='port')
+    &&typeof invalidateTroopTransferRoutes==='function')invalidateTroopTransferRoutes();
   if(!target.buildings[attack.buildingId]
     &&(attack.buildingId==='airport'||attack.buildingId==='port')
     &&typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();

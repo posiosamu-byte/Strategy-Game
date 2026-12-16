@@ -6,6 +6,10 @@ let renderedRegionIds=new Set(),lastMoveSelectionSignature=null;
 function markTroopMarkersDirty(){troopMarkersDirty=true;}
 function markSupportMarkersDirty(){supportMarkersDirty=true;}
 function markMoveTargetsDirty(){moveTargetsDirty=true;}
+function invalidateTroopTransferRoutes(){
+  markMoveTargetsDirty();
+  if(troopMoveSelection)render({regionIds:[],updateBorders:false,updateLabels:false});
+}
 
 function renderFrame({regionIds,updateBorders,updateLabels}){
   regionIds.forEach(id=>{
@@ -142,11 +146,14 @@ function moveSelectedTroop(destinationId){
   }
   const troop=sourceTroops[troopIndex];
   const attackDays=enemyCapture?getTroopAttackTravelDays(troop,owner[troopMoveSelection.fromRegionId]):0;
-  const travelSchedule=enemyCapture?{hopDays:[attackDays],totalDays:attackDays}:getTroopTravelSchedule(troop,path);
+  const travelSchedule=enemyCapture?{hopDays:[attackDays],totalDays:attackDays}:getTroopTravelSchedule(troop,path,true);
   const totalDays=travelSchedule.totalDays;
-  if(!totalDays){
+  if(totalDays===0){
+    const transferred=transferTroopInstantly(troop,troopMoveSelection.fromRegionId,destinationId);
     troopMoveSelection=null;
-    return false;
+    markMoveTargetsDirty();
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    return transferred;
   }
   const movement={
     fromRegionId:troopMoveSelection.fromRegionId,

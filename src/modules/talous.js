@@ -688,6 +688,8 @@ function advanceConstruction(){
       ?cityBuildings.get(project.cityId)
       :regionBuildings.get(project.regionId);
     buildings[project.buildingId]+=1;
+    if((project.buildingId==='port'||project.buildingId==='airport')
+      &&typeof invalidateTroopTransferRoutes==='function')invalidateTroopTransferRoutes();
     if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
     const key=constructionMarkerKey(project.regionId,project.buildingId,project.cityId);
     if(!constructionPurchases.has(key))constructionPurchases.set(key,[]);

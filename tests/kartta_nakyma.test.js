@@ -36,6 +36,28 @@ function createViewport(width, height) {
   return context;
 }
 
+test('country data loads before the core and game scripts', () => {
+  const map=fs.readFileSync(path.join(__dirname,'..','src','map','kartta.html'),'utf8');
+  const scripts=[...map.matchAll(/<script\b([^>]*)>/gi)].map(match=>match[1]);
+  const names=['maatiedot.js','ydin.js','peli.js'];
+  const indices=names.map(name=>scripts.findIndex(attributes=>{
+    const src=attributes.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    return src&&src[1].split('?')[0].split('/').pop()===name;
+  }));
+  assert.ok(indices.every(index=>index>=0));
+  assert.ok(indices[0]<indices[1]&&indices[1]<indices[2]);
+  indices.forEach(index=>{
+    assert.match(scripts[index],/\bdefer\b/i);
+    assert.doesNotMatch(scripts[index],/\basync\b|\btype\s*=\s*["']module["']/i);
+  });
+  const data=fs.readFileSync(path.join(__dirname,'..','src','map','maatiedot.js'),'utf8');
+  const core=fs.readFileSync(path.join(__dirname,'..','src','modules','ydin.js'),'utf8');
+  const guard=core.slice(0,core.indexOf('const FORMABLE_NATIONS='));
+  const context=vm.createContext({window:{}});
+  vm.runInContext(data,context);
+  assert.doesNotThrow(()=>vm.runInContext(guard,context));
+});
+
 test('default view fills wide and tall viewports while keeping every edge reachable', () => {
   const ctx = createViewport(1600, 900);
   vm.runInContext('resetMapView()', ctx);
@@ -438,8 +460,8 @@ test('completed aircraft and ships render at their bases and scale with the map'
       &&y>=vb.y-padding&&y<=vb.y+vb.h+padding;
     const me='player',isMapPreview=false,R={a:{name:'A',lp:[10,20]}},owner={a:'player'};
     let targetX=100;
-    const isAtWarWith=()=>false,friendlyNations=()=>false,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:targetX,y:20});
-    const AIR_UNITS={fighter:{name:'Fighter',sprite:'stealth_jet (1).png',AirMaxHealth:1000,range:280}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'destrpyer (1).png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};
+    const isAtWarWith=()=>false,friendlyNations=()=>false,isShipVisibleTo=()=>true,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:targetX,y:20});
+    const AIR_UNITS={fighter:{name:'Fighter',sprite:'fighter.png',AirMaxHealth:1000,range:280}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'transport_ship.png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};
     const troopsByRegion=new Map([['a',[{id:10,type:'aa'}]]]),selectedTroopIds=new Set([10]);
     const supportMissiles=[{x:10,y:20,angle:0,attack:{}}],SUPPORT_MISSILE_SPEED=40;
     let progress=0.5;
@@ -460,8 +482,8 @@ test('completed aircraft and ships render at their bases and scale with the map'
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].attributes.role",ctx),'button');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].dataset.kind",ctx),'aircraft');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].selected",ctx),true);
-  assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
-  assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
+  assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/fighter.png?v=unit-sprites');
+  assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/transport_ship.png?v=unit-sprites');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[4].attributes.width",ctx),'13.5');
   assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[4].attributes.width",ctx),'4.5');
   vm.runInContext("aircraft[0].target={x:70,y:80}; ships[0].route=[{x:20,y:30},{x:40,y:50}]; renderSupportMarkers()",ctx);
