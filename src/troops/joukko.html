@@ -56,7 +56,11 @@
   <p id="empty">No troops stationed here.</p>
   <p id="movement-status" role="status" aria-live="polite"></p>
   <div id="units"></div>
-  <script src="joukot.js?v=unit-sprites2"></script>
+  <script>
+    document.write(new URLSearchParams(location.search).get('mode') === 'lan'
+      ? '<script src="joukot_lan.js"><\/script>'
+      : '<script src="joukot.js?v=unit-sprites2"><\/script>');
+  </script>
   <script src="../economy/talous.js"></script>
   <script>
     const stateName = document.getElementById('state-name');

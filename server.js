@@ -9,6 +9,7 @@ const {
 } = require('node:crypto');
 const { promisify } = require('node:util');
 const { Pool } = require('pg');
+const { createLobby } = require('./multiplayer');
 
 const scrypt = promisify(scryptCallback);
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
@@ -104,6 +105,7 @@ function clearSessionCookie(request) {
 }
 
 function createApiServer(pool) {
+  const lobby = createLobby();
   async function requireAccount(request) {
     const token = parseCookies(request.headers.cookie).session;
     if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
@@ -131,6 +133,59 @@ function createApiServer(pool) {
         sendJson(response, 403, { error: 'Cross-origin requests are not allowed.' });
         return;
       }
+    }
+
+    if (request.method === 'POST' && pathname === '/api/lan/rooms') {
+      sendJson(response, 201, lobby.create(await readJson(request)));
+      return;
+    }
+    const roomPath = pathname.match(/^\/api\/lan\/rooms\/([A-F0-9]{8})(?:\/(join|leave|prepare|start|world|turn|commands|commit))?$/);
+    if (roomPath) {
+      const [, code, action] = roomPath;
+      const token = request.headers.authorization?.replace(/^Bearer /, '');
+      if (request.method === 'POST' && action === 'join') {
+        sendJson(response, 201, lobby.join(code, await readJson(request)));
+        return;
+      }
+      if (request.method === 'POST' && action === 'leave') {
+        sendJson(response, 200, lobby.leave(code, token));
+        return;
+      }
+      if (request.method === 'POST' && action === 'prepare') {
+        sendJson(response, 200, lobby.prepare(code, token));
+        return;
+      }
+      if (request.method === 'POST' && action === 'start') {
+        const body = await readJson(request);
+        sendJson(response, 200, lobby.start(code, token, body?.snapshot));
+        return;
+      }
+      if (request.method === 'POST' && action === 'commands') {
+        sendJson(response, 201, lobby.submitCommand(code, token, await readJson(request)));
+        return;
+      }
+      if (request.method === 'GET' && action === 'commands') {
+        sendJson(response, 200, lobby.commands(code, token));
+        return;
+      }
+      if (request.method === 'GET' && action === 'world') {
+        sendJson(response, 200, lobby.world(code, token));
+        return;
+      }
+      if (request.method === 'POST' && action === 'turn') {
+        sendJson(response, 200, lobby.endTurn(code, token, await readJson(request)));
+        return;
+      }
+      if (request.method === 'POST' && action === 'commit') {
+        sendJson(response, 200, lobby.commit(code, token, await readJson(request)));
+        return;
+      }
+      if (request.method === 'GET' && !action) {
+        sendJson(response, 200, lobby.status(code, token));
+        return;
+      }
+      sendJson(response, 404, { error: 'Not found.' });
+      return;
     }
 
     if (request.method === 'GET' && pathname === '/api/auth/me') {

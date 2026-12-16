@@ -5,28 +5,32 @@ function invalidateEconomyCache(nationId=null){
   else monthlyEconomyCache.delete(nationId);
 }
 
-function getTaxManpowerPenalty(){
+function getNationLaws(nationId){
+  return nationId===me?laws:window.LAN_PROFILES?.[nationId]?.laws
+    ||{conscription:3,taxation:20,corporateTax:0};
+}
+function getTaxManpowerPenalty(nationId=me){
   const levels=[...TAXATION_REVENUE_PER_100K.keys()];
-  return Math.max(0,levels.indexOf(laws.taxation)-levels.indexOf(15));
+  return Math.max(0,levels.indexOf(getNationLaws(nationId).taxation)-levels.indexOf(15));
 }
 function getPurchaseCost(baseCost,nationId=me){
   const PURCHASE_COST_MULTIPLIER=1.5;
-  const corporateTax=nationId===me?laws.corporateTax:0;
+  const corporateTax=getNationLaws(nationId).corporateTax;
   const level=CORPORATE_TAX_LEVELS.indexOf(corporateTax);
   if(level<0)throw new Error(`Invalid corporate tax level "${corporateTax}".`);
   return Math.round(baseCost*2*PURCHASE_COST_MULTIPLIER*(100+level*5)/100);
 }
-function getControlledPopulation(){
-  return Math.max(0,Math.floor(N[me].population||0));
+function getControlledPopulation(nationId=me){
+  return Math.max(0,Math.floor(N[nationId].population||0));
 }
-function getManpowerCapacity(){
-  return Math.floor(getControlledPopulation()*Math.max(0,laws.conscription-getTaxManpowerPenalty())/100
-    *getEventModifier(me,'manpower'));
+function getManpowerCapacity(nationId=me){
+  return Math.floor(getControlledPopulation(nationId)*Math.max(0,getNationLaws(nationId).conscription-getTaxManpowerPenalty(nationId))/100
+    *getEventModifier(nationId,'manpower'));
 }
-function calculateManpowerUsed(){
+function calculateManpowerUsed(nationId=me){
   let used=0;
   troopsByRegion.forEach((troops,regionId)=>{
-    if(owner[regionId]!==me)return;
+    if(owner[regionId]!==nationId)return;
     troops.forEach(troop=>{
       const definition=GROUND_UNITS[troop.type];
       if(!definition||!Number.isFinite(definition.manpower))return;
@@ -34,25 +38,26 @@ function calculateManpowerUsed(){
     });
   });
   aircraft.forEach(unit=>{
-    if(unit.ownerId!==me)return;
+    if(unit.ownerId!==nationId)return;
     used+=AIR_UNITS[unit.type].manpower;
     (unit.cargo||[]).forEach(troop=>{used+=GROUND_UNITS[troop.type].manpower*getTroopCount(troop);});
   });
   ships.forEach(unit=>{
-    if(unit.ownerId!==me)return;
+    if(unit.ownerId!==nationId)return;
     used+=NAVAL_ASSETS[unit.type].manpower;
     (unit.cargo||[]).forEach(troop=>{used+=GROUND_UNITS[troop.type].manpower*getTroopCount(troop);});
   });
   return used;
 }
-function getAvailableManpower(){
+function getAvailableManpower(nationId=me){
   const queuedManpower=troopRecruitmentQueue
-    .filter(project=>owner[project.regionId]===me)
+    .filter(project=>owner[project.regionId]===nationId)
     .reduce((total,project)=>{
       const definition=getRecruitmentDefinition(project.category||'ground',project.unitId);
       return total+Math.max(0,Math.floor(definition?.manpower||0));
     },0);
-  return Math.max(0,getManpowerCapacity()-calculateManpowerUsed()-manpowerSpent-queuedManpower);
+  const spent=nationId===me?manpowerSpent:window.LAN_PROFILES?.[nationId]?.manpowerSpent||0;
+  return Math.max(0,getManpowerCapacity(nationId)-calculateManpowerUsed(nationId)-spent-queuedManpower);
 }
 // AI armies do not track manpower, so they heal for free at a reduced rate.
 const AI_REGEN_RATE_MULTIPLIER=0.5;
@@ -61,7 +66,7 @@ function processTroopRegeneration(){
   troopsByRegion.forEach((troops,regionId)=>{
     const regionOwner=owner[regionId];
     if(!regionOwner)return;
-    const isPlayer=regionOwner===me;
+    const isPlayer=regionOwner===me||window.LAN_HUMAN_NATIONS?.has(regionOwner);
     troops.forEach(troop=>{
       const definition=GROUND_UNITS[troop.type];
       const movement=troopMovements.get(troop.id);
@@ -75,7 +80,7 @@ function processTroopRegeneration(){
         return;
       }
       const manpowerPerHealth=definition.manpower/definition.maxHealth;
-      const available=getAvailableManpower();
+      const available=getAvailableManpower(regionOwner);
       const heal=Math.min(
         maxHealth-health,
         maxHealth*REGEN_HEALTH_PER_DAY,
@@ -83,7 +88,8 @@ function processTroopRegeneration(){
       );
       if(heal<=0)return;
       troop.health=health+heal;
-      manpowerSpent+=heal*manpowerPerHealth;
+      if(regionOwner===me)manpowerSpent+=heal*manpowerPerHealth;
+      else window.LAN_PROFILES[regionOwner].manpowerSpent+=heal*manpowerPerHealth;
       changed=true;
     });
   });
@@ -277,7 +283,8 @@ function advanceTroopRecruitment(){
         if(typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();
       }
       if(typeof invalidateEconomyCache==='function')invalidateEconomyCache(project.nationId);
-      if(category==='ground'&&project.nationId!==me&&window.AI_MILITARY&&typeof window.AI_MILITARY.redistributeNation==='function'){
+      if(category==='ground'&&project.nationId!==me&&!window.LAN_HUMAN_NATIONS?.has(project.nationId)
+        &&window.AI_MILITARY&&typeof window.AI_MILITARY.redistributeNation==='function'){
         window.AI_MILITARY.redistributeNation(project.nationId);
       }
     }
@@ -304,7 +311,7 @@ function calculateMonthlyEconomyUncached(nationId,trackConstructionIncome,includ
   const ownedCities=[];
   const incomeParts=[];
   const sourceParts=[];
-  const corporateTax=nationId===me?laws.corporateTax:0;
+  const corporateTax=getNationLaws(nationId).corporateTax;
   for(const regionId of regionIdsByOwner.get(nationId)){
     const cities=citiesByRegion.get(regionId);
     const baseIncome=cities.reduce((sum,city)=>sum+(city.capital?2000:1000),0);
@@ -360,8 +367,7 @@ function calculateMonthlyEconomyUncached(nationId,trackConstructionIncome,includ
     }
   }
   const population=ownedCities.reduce((sum,city)=>sum+city.population,0);
-  const taxation=nationId===me?laws.taxation:20;
-  const conscription=nationId===me?laws.conscription:3;
+  const {taxation,conscription}=getNationLaws(nationId);
   const tax=Math.floor(population/100000)*11*TAXATION_REVENUE_PER_100K.get(taxation)
     *TAXATION_REVENUE_MULTIPLIER;
   if(includeBreakdown&&tax)sourceParts.push({key:'tax',label:'Taxes',amount:tax});

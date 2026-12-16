@@ -15,6 +15,25 @@ Starting a campaign fades the menu to the map, then zooms toward the selected
 nation, including when reduced motion is enabled. Dragging or zooming manually
 stops the automatic camera movement.
 
+### LAN multiplayer
+
+Up to five players can play separate nations in a turn-based LAN room. On the
+host computer, run `docker compose up --build` and find its local IPv4 address
+with `ipconfig`. Everyone on the same network opens `http://HOST-IP:8082`,
+chooses **LAN multiplayer** in the main menu, and selects a different nation.
+The host creates a room, shares its code, and starts the game after everyone
+joins. Allow port 8082 through the host's firewall if necessary.
+
+Only the active player can give orders or advance game time. Select **End turn**
+to hand the shared world to the next player. Keep the host tab open: rooms are
+temporary, close when the host disconnects, and are lost if the server restarts.
+A disconnected player can return in the same browser tab, but unsubmitted
+actions are lost on reload. Everyone must return for their turns; there is no
+skip-player control. Automatic frontline orders may stop while another player
+advances time; re-enable them on your turn. LAN games require the Node API,
+are separate from single-player saves, and do not work on GitHub Pages. Use a
+trusted network.
+
 For GitHub Pages, set **Settings → Pages → Build and deployment → Source** to
 **GitHub Actions**. The Pages workflow deploys `src` when changes are pushed
 to `main`; the site is available after that workflow succeeds.
@@ -169,7 +188,7 @@ Decisions, temporary effects and the countdown are saved.
 The adjusted direct income is an estimate after development and conscription,
 excluding taxes and troop upkeep. Development can also increase other income.
 State income is shared between its cities in proportion to their base and city
-building income; population taxes are shared by population. Non-player countries
+building income; population taxes are shared by population. AI countries
 use the default tax and conscription laws and 0% corporate tax. HUD values are abbreviated, while
 accounting uses whole euros; hover over the treasury or monthly net for the
 exact amount. These values are game-balancing estimates, not real fiscal data.

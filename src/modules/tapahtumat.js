@@ -1079,8 +1079,9 @@ GameTime.onDay(processWorldDiplomacy);
 GameTime.onDay(processRandomEvents);
 setInterval(()=>{
   const menuOpen=!$('game-menu').hidden||!$('alliance-overlay').hidden;
-  if(GameTime.tick(menuOpen||document.hidden))postTimeState();
-  if(!menuOpen)updateSupportMissilePositions();
+  const lanWaiting=Boolean(window.LAN_MODE&&!window.LAN_TURN_ACTIVE);
+  if(GameTime.tick(menuOpen||document.hidden||lanWaiting))postTimeState();
+  if(!menuOpen&&!lanWaiting)updateSupportMissilePositions();
 },100);
 
 document.addEventListener('keydown',event=>{

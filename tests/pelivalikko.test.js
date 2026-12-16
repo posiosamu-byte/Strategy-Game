@@ -112,7 +112,7 @@ test('opening the menu blocks game time and missile updates without changing the
   const start = events.indexOf('setInterval(()=>{\n  const menuOpen=');
   const end = events.indexOf('},100);', start);
   assert.ok(start >= 0 && end > start);
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({window:{}});
   vm.runInContext(`
     const menu={hidden:false}, alliance={hidden:true}, calls=[], document={hidden:false};
     const $=id=>id==='alliance-overlay'?alliance:menu;

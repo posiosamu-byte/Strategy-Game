@@ -67,6 +67,23 @@ test('events arrive without forcing a popup or requiring funds, and do not immed
   assert.equal(vm.runInContext('randomEventState.pending.id', ctx), 'exercise');
 });
 
+test('LAN players retain event effects and countdowns during another player’s turn', () => {
+  const ctx=createEventsContext();
+  vm.runInContext(`
+    restoreRandomEvents({version:2,daysUntil:10,pending:null,active:[],lastEvent:null});
+    window.LAN_MODE=true;
+    window.LAN_PROFILES={guest:{randomEvents:{version:2,daysUntil:2,pending:null,
+      active:[{id:'equipment',option:0,daysLeft:1}],lastEvent:null}}};
+    globalThis.invalidateEconomyCache=()=>{};
+  `,ctx);
+  assert.equal(vm.runInContext("getEventModifier('guest','attack')",ctx),1.1);
+  vm.runInContext('processRandomEvents()',ctx);
+  assert.equal(vm.runInContext("getEventModifier('guest','attack')",ctx),1);
+  assert.equal(vm.runInContext('window.LAN_PROFILES.guest.randomEvents.daysUntil',ctx),1);
+  vm.runInContext('processRandomEvents()',ctx);
+  assert.equal(vm.runInContext('window.LAN_PROFILES.guest.randomEvents.pending.id',ctx),'factory');
+});
+
 test('decision prices are rounded and the displayed price is charged', () => {
   const ctx=createEventsContext();
   vm.runInContext(`

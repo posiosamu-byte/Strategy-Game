@@ -5,7 +5,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-COPY server.js ./
+COPY server.js multiplayer.js ./
+COPY src/map/maatiedot.js ./src/map/maatiedot.js
 
 EXPOSE 3000
 
