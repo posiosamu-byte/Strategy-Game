@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campaign ended</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --text: #f2ead8;
+      --muted: #bbc6c6;
+      --line: #77868b;
+      --gold: #dbb484;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--text);
+      background:
+        linear-gradient(rgba(8, 20, 25, .88), rgba(11, 24, 28, .94)),
+        url("Menu_kuvat/Flag_Map_of_Europe.jpg") center / cover no-repeat;
+    }
+
+    .end-panel {
+      position: relative;
+      width: min(620px, 100%);
+      padding: clamp(42px, 8vw, 72px);
+      border: 1px solid var(--line);
+      background:
+        repeating-linear-gradient(115deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 5px),
+        linear-gradient(145deg, rgba(45, 65, 69, .97), rgba(17, 29, 33, .98));
+      box-shadow: inset 0 0 0 5px #17272c, inset 0 0 0 6px #93a2a263,
+        0 25px 70px #000b;
+      text-align: center;
+    }
+
+    .end-panel::before,
+    .end-panel::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+    }
+
+    .end-panel::before {
+      top: 13px;
+      left: 13px;
+      border-top: 2px solid var(--gold);
+      border-left: 2px solid var(--gold);
+    }
+
+    .end-panel::after {
+      right: 13px;
+      bottom: 13px;
+      border-right: 2px solid var(--gold);
+      border-bottom: 2px solid var(--gold);
+    }
+
+    .insignia {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 24px;
+      place-items: center;
+      border: 1px solid #c6a579;
+      background: #263b3d;
+      color: var(--gold);
+      font-size: 20px;
+      transform: rotate(45deg);
+    }
+
+    .insignia span { transform: rotate(-45deg); }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(48px, 10vw, 78px);
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .result {
+      margin: 16px 0 30px;
+      color: var(--muted);
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    .menu-button {
+      display: block;
+      width: 100%;
+      min-height: 58px;
+      padding: 18px 20px;
+      border: 1px solid #e0c49c;
+      background: linear-gradient(#e4d0ad, #bc9a6d 48%, #9f7d54 51%, #c3a378);
+      box-shadow: inset 0 0 0 2px #6c523b80, 0 4px 12px #0009;
+      color: #182024;
+      cursor: pointer;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    .menu-button:hover,
+    .menu-button:focus-visible {
+      filter: brightness(1.12);
+      outline: 2px solid #fff;
+      outline-offset: 3px;
+    }
+  </style>
+  <link rel="stylesheet" href="osoitin.css?v=7">
+</head>
+<body>
+  <main class="end-panel" role="main" aria-live="polite">
+    <div class="insignia" aria-hidden="true"><span id="insignia-symbol">✦</span></div>
+    <h1 id="end-title">Campaign ended</h1>
+    <p class="result" id="end-message"></p>
+    <a class="menu-button" href="paa_valikko.html">Return to main menu</a>
+  </main>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("result");
+    const title = document.getElementById("end-title");
+    const message = document.getElementById("end-message");
+    const insignia = document.getElementById("insignia-symbol");
+
+    if (result === "won") {
+      title.textContent = "You won";
+      message.textContent = "Good job!";
+      insignia.textContent = "★";
+      document.title = "Victory";
+    } else if (result === "lost") {
+      title.textContent = "You lost";
+      message.textContent = "Nice try.";
+      insignia.textContent = "✦";
+      document.title = "Defeat";
+    }
+  </script>
+</body>
+</html>

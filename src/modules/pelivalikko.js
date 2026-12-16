@@ -6,6 +6,15 @@ const gameMenuButtons=[
 ];
 let gameMenuPreviousFocus=null;
 
+function showEndScreen(result){
+  if(result==='lost'){
+    $('end-screen').hidden=false;
+    $('end-screen-title').focus();
+    return;
+  }
+  window.top.location.href=new URL(`../loppunaytto.html?result=${encodeURIComponent(result)}`,window.location.href).href;
+}
+
 function closeGameMenu(){
   gameMenu.hidden=true;
   if(gameMenuPreviousFocus)gameMenuPreviousFocus.focus();

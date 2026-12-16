@@ -243,6 +243,8 @@ function captureGame() {
     const troopMovements=new Map(),selectedTroopIds=new Set(),frontlineAssignments=new Map();
     const citiesByRegion=new Map(),dirtyLabels=new Set(),entrenchmentByRegion=new Map(),constructionMarkers=new Map();
     const pendingConstructionPlacement=null,autoAdvanceEnabled=false,frontlineEnabledEnemyId=null,window={};
+    let endResult=null;
+    const showEndScreen=result=>{endResult=result;};
     let troopMoveSelection=null;
     const getTroopHealth=troop=>troop.health,getTroopCount=troop=>troop.count;
     const processTroopRegeneration=()=>false,releaseSupportFacility=()=>{},refreshAllBorders=()=>{},updateConstructionInterface=()=>{},postEconomyState=()=>{},render=()=>{},showBattleMessage=()=>{};
@@ -256,6 +258,20 @@ function captureGame() {
   `,ctx);
   return ctx;
 }
+
+test('the campaign ends in defeat only when the player loses their final territory',()=>{
+  const ctx=captureGame();
+  vm.runInContext(`
+    owner.home2='player';
+    regionIdsByOwner.get('player').add('home2');
+    R.home2={name:'Home 2'};
+    troopsByRegion.set('home2',[]);
+    setRegionOwner('home','enemy');
+  `,ctx);
+  assert.equal(vm.runInContext('endResult',ctx),null);
+  vm.runInContext("setRegionOwner('home2','enemy')",ctx);
+  assert.equal(vm.runInContext('endResult',ctx),'lost');
+});
 
 test('separate allied armies do not merge into one attacker during a battle',()=>{
   const ctx=captureGame();

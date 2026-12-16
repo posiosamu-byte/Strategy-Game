@@ -1186,6 +1186,7 @@ surrenderButton.addEventListener('click',()=>{
   peaceOptions.hidden=true;
   showBattleMessage(sel,`${nationName(me)} surrendered to ${nationName(enemyId)}.`);
   render({regionIds:[],updateBorders:false,updateLabels:false});
+  showEndScreen('lost');
 });
 forceDemands.addEventListener('click',()=>{
   if(!activeWarWidgetNation)return;
@@ -1204,6 +1205,7 @@ forceDemands.addEventListener('click',()=>{
   const claimedRegions=transferWarGoalRegions(me,enemyId,goal);
   peaceOptions.hidden=true;
   render({regionIds:claimedRegions,updateBorders:true,updateLabels:true});
+  showEndScreen('won');
 });
 
 function postControlState(){

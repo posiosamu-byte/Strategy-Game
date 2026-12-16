@@ -107,6 +107,17 @@ test('reset and main menu navigate the whole campaign to their respective screen
   assert.equal(vm.runInContext('window.top.location.href', ctx), 'http://localhost/paa_valikko.html');
 });
 
+test('a defeat shows over the map while victories keep using the standalone end screen', () => {
+  const ctx = createGameMenu();
+  vm.runInContext("showEndScreen('lost')", ctx);
+  assert.equal(vm.runInContext("$('end-screen').hidden", ctx), false);
+  assert.equal(vm.runInContext('document.activeElement === elements["end-screen-title"]', ctx), true);
+  assert.equal(vm.runInContext('window.top.location.href', ctx), undefined);
+  vm.runInContext("showEndScreen('won')", ctx);
+  assert.equal(vm.runInContext('window.top.location.href', ctx),
+    'http://localhost/loppunaytto.html?result=won');
+});
+
 test('opening the menu blocks game time and missile updates without changing the pause state', () => {
   const events = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'tapahtumat.js'), 'utf8').replace(/\r\n/g, '\n');
   const start = events.indexOf('setInterval(()=>{\n  const menuOpen=');
