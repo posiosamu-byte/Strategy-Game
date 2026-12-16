@@ -393,19 +393,16 @@ select {
 
 #construction-placement[hidden] { display: none; }
 #construction-placement {
-  position: absolute;
-  z-index: 4;
-  top: 90px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 12px;
+  max-width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--edge);
   border-radius: 8px;
   background: var(--panel);
   color: var(--ink);
+  pointer-events: auto;
 }
 #construction-placement-cancel { cursor: pointer; }
 #map.placing-construction, #map.placing-construction * {
@@ -734,29 +731,37 @@ select {
 #event-current-effects { margin: 6px 0 0; padding-left: 18px; }
 #event-current-effects:empty { display: none; }
 #event-open { margin-top: 9px; padding: 6px 10px; cursor: pointer; }
-#event-notification[hidden] { display: none; }
-#event-notification {
+#notifications {
   position: absolute;
   left: 50%;
   bottom: 20px;
-  z-index: 5;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  width: max-content;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.hide-country-labels #labels { visibility: hidden; }
+#event-notification[hidden] { display: none; }
+#event-notification {
   display: grid;
   gap: 5px;
-  width: max-content;
-  max-width: calc(100% - 24px);
+  max-width: 100%;
   padding: 12px 18px;
-  pointer-events: none;
   text-align: center;
-  transform: translateX(-50%);
-  animation: event-notification-fade 5s ease forwards;
 }
+#event-notification, #combat-toast { animation: event-notification-fade 5s ease forwards; }
 #event-notification strong { font: 700 16px Georgia, "Times New Roman", serif; color: var(--ui-text); }
 @keyframes event-notification-fade {
   0%, 80% { opacity: 1; }
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #event-notification { animation: none; }
+  #event-notification, #combat-toast { animation: none; }
 }
 #event-overlay[hidden] { display: none; }
 #event-overlay {
@@ -814,13 +819,8 @@ select {
 }
 
 #combat-toast {
-  position: fixed;
-  z-index: 14;
-  left: calc((100% - var(--map-overlay-side)) / 2);
-  top: 18px;
-  max-width: min(520px, calc(100vw - var(--map-overlay-side) - 32px));
+  max-width: min(520px, 100%);
   padding: 10px 15px;
-  transform: translateX(-50%);
   border: 1px solid rgba(255, 255, 255, .3);
   border-radius: 9px;
   background: rgba(18, 24, 30, .94);
@@ -829,6 +829,7 @@ select {
   font-size: 13px;
   font-weight: 650;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 #combat-toast[hidden] {
@@ -1055,6 +1056,7 @@ select {
 }
 
 #game-menu[hidden] { display: none; }
+#settings-card[hidden] { display: none; }
 
 #game-menu {
   position: fixed;
@@ -1073,6 +1075,33 @@ select {
   padding: 30px;
   text-align: center;
 }
+
+#settings-card {
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 28px;
+}
+#settings-title { margin: 0 0 18px; font: 700 28px Georgia, "Times New Roman", serif; }
+.settings-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.settings-tabs button {
+  min-width: 0;
+  padding: 10px 4px;
+  border: 1px solid var(--ui-border);
+  border-radius: 3px;
+  background: var(--ui-panel-fill);
+  color: var(--ui-text);
+  cursor: pointer;
+  font: 700 12px system-ui, sans-serif;
+}
+.settings-tabs button[aria-selected="true"] { background: var(--ui-button-fill); color: #1a1f23; }
+.settings-tabs button:focus-visible, #settings-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#settings-card [role="tabpanel"] { padding: 6px 0; }
+#settings-card label { display: flex; justify-content: space-between; gap: 16px; margin-top: 12px; }
+#settings-card input { width: 18px; height: 18px; accent-color: #b7c5ce; }
+#settings-card p:not(.game-menu-kicker) { color: var(--ui-muted); font-size: 13px; line-height: 1.4; }
+#settings-error { color: #ff9b94 !important; }
+#settings-back { width: 100%; min-height: 42px; margin-top: 12px; cursor: pointer; font: inherit; }
 
 .game-menu-kicker {
   margin: 0 0 8px;

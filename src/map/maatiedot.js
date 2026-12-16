@@ -1538,6 +1538,7 @@ window.COUNTRY_FLAGS = {
   lv:"flags/lv_flag.jpg",
   ly:"flags/ly_flag.jpg",
   ma:"flags/ma_flag.jpg",
+  mc:"flags/mc_flag.jpg",
   md:"flags/md_flag.jpg",
   me:"flags/me_flag.jpg",
   mk:"flags/mk_flag.jpg",

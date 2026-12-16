@@ -2,3 +2,13 @@
 :root * {
   cursor: url("kuvake/campaign-cursor.svg?v=7") 3 2, auto !important;
 }
+
+:root {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input, textarea, [contenteditable]:not([contenteditable="false"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}

@@ -15,6 +15,10 @@ Starting a campaign fades the menu to the map, then zooms toward the selected
 nation, including when reduced motion is enabled. Dragging or zooming manually
 stops the automatic camera movement.
 
+Temporary game notifications fade after five seconds at the bottom of the map.
+Use **Settings** in the in-game menu to toggle pop-up notifications or country names.
+These preferences are saved in the browser. Audio is currently disabled.
+
 For GitHub Pages, set **Settings → Pages → Build and deployment → Source** to
 **GitHub Actions**. The Pages workflow deploys `src` when changes are pushed
 to `main`; the site is available after that workflow succeeds.

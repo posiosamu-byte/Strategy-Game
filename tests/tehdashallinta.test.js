@@ -373,6 +373,21 @@ test('AI construction pays the actual upgrade price and follows the construction
   assert.equal(vm.runInContext("treasury.total('player')",context),1500000);
 });
 
+test('construction completion notifies the player without playing a sound',()=>{
+  const ctx=createAiEconomy(),sounds=[],notices=[];
+  ctx.WarfrontAudio={play:sound=>sounds.push(sound)};
+  ctx.showBattleMessage=(region,message)=>notices.push({region,message});
+  vm.runInContext(`
+    constructionQueue.push(
+      {id:41,regionId:'capital',nationId:'ai',buildingId:'factory',cityId:null,cost:0,remainingDays:1},
+      {id:42,regionId:'player-region',nationId:'player',buildingId:'factory',cityId:null,cost:0,remainingDays:1}
+    );
+    advanceConstruction();
+  `,ctx);
+  assert.deepEqual(sounds,[]);
+  assert.deepEqual(notices,[{region:'player-region',message:'Factory completed.'}]);
+});
+
 test('AI only queues affordable buildings and can build after receiving funds', () => {
   const context=createAiEconomy();
   vm.runInContext("treasury.spend('ai',3100000,true); randomValues=[0.6,0.1]",context);
@@ -551,6 +566,24 @@ test('solar construction and queued upgrades each cost 900k', () => {
   assert.equal(vm.runInContext("regionBuildings.get('a').solar",ctx),2);
   assert.equal(vm.runInContext("getConstructionOption('a','solar').cost",ctx),900000);
   assert.equal(vm.runInContext("getConstructionOption('a','farm').cost",ctx),600000);
+});
+
+test('construction placement and completion do not play sounds',()=>{
+  const ctx=createGame(),sounds=[];
+  ctx.WarfrontAudio={play:sound=>sounds.push(sound)};
+  vm.runInContext("startConstruction('a','factory',null)",ctx);
+  assert.deepEqual(sounds,[]);
+  vm.runInContext("finishConstructionPlacement({x:300,y:30})",ctx);
+  assert.deepEqual(sounds,[]);
+  vm.runInContext("cancelConstructionPlacement(); startConstruction('a','factory',null); treasury.balance=0; finishConstructionPlacement({x:20,y:30})",ctx);
+  assert.deepEqual(sounds,[]);
+  vm.runInContext('treasury.balance=2000000',ctx);
+  vm.runInContext("finishConstructionPlacement({x:20,y:30})",ctx);
+  assert.deepEqual(sounds,[]);
+  vm.runInContext("for(let i=0;i<20;i++)advanceConstruction()",ctx);
+  assert.deepEqual(sounds,[]);
+  vm.runInContext("beginConstructionPlacement({mode:'move',regionId:'a',buildingId:'factory',cityId:null})",ctx);
+  assert.deepEqual(sounds,[]);
 });
 
 test('placement charges only after a valid click and shows construction progress', () => {

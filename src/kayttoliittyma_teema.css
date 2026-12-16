@@ -1,4 +1,4 @@
-@import url("osoitin.css?v=7");
+@import url("osoitin.css?v=8");
 @import url("vieritysteema.css?v=steel");
 
 :root {
@@ -39,7 +39,7 @@
 
 .game-map :is(#peace-dialog, #construction-interface-card, #laws-card,
   #troop-interface-card, #management-panel-card, #economy-card, #event-card,
-  #game-menu-card, #save-manager-card, #rankings-card) {
+  #game-menu-card, #settings-card, #save-manager-card, #rankings-card) {
   border: 1px solid var(--ui-border);
   border-radius: 10px 3px;
   background: var(--ui-corner-rivets), var(--ui-panel-fill);
@@ -47,14 +47,14 @@
   box-shadow: var(--ui-inset);
 }
 
-.game-map :is(#construction-placement, #combat-toast, #tip, #war-widget, #zoom button) {
+.game-map :is(#construction-placement, #tip, #war-widget, #zoom button) {
   border: 1px solid var(--ui-border);
   border-radius: 4px;
   background: var(--ui-panel);
   color: var(--ui-text);
 }
 
-.game-map :is(.event-hud-card, #event-notification) {
+.game-map :is(.event-hud-card, #event-notification, #combat-toast) {
   border: 1px solid var(--ui-border);
   border-radius: 9px 3px;
   background: var(--ui-corner-rivets), var(--ui-panel-fill);
@@ -80,7 +80,7 @@
   #construction-placement-cancel, #laws-close, #troop-interface-close,
   #management-panel-close, #peace-options button, .ship-management-row button,
   .aircraft-management-row button, .management-panel-card button,
-  .management-panel-actions button, #economy-overlay button, #event-card button, #event-open, .game-menu-actions button) {
+  .management-panel-actions button, #economy-overlay button, #event-card button, #event-open, .game-menu-actions button, #settings-back) {
   border: 1px solid #dce2e6;
   border-radius: 3px;
   background: var(--ui-button-fill);

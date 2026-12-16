@@ -1,13 +1,20 @@
 // Pelivalikko käsittelee maan valinnan ja siirtymisen kartalle.
 const gameMenu=$('game-menu');
+const gameMenuCard=$('game-menu-card'),settingsCard=$('settings-card');
 const saveManagerOverlay=$('save-manager-overlay');
 const gameMenuButtons=[
   $('game-menu-resume'),$('game-menu-save'),$('game-menu-reset'),$('game-menu-main')
 ];
+const settingsCategories=['audio','notifications','display'];
+const settingsTabs=settingsCategories.map(category=>$(`settings-tab-${category}`));
+const settingsPanels=settingsCategories.map(category=>$(`settings-panel-${category}`));
+let activeSettingsTab=0;
 let gameMenuPreviousFocus=null;
 
 function closeGameMenu(){
   gameMenu.hidden=true;
+  settingsCard.hidden=true;
+  gameMenuCard.hidden=false;
   if(gameMenuPreviousFocus)gameMenuPreviousFocus.focus();
 }
 
@@ -17,6 +24,42 @@ function openGameMenu(){
   gameMenuButtons[0].focus();
 }
 
+function openGameSettings(){
+  gameMenuCard.hidden=true;
+  settingsCard.hidden=false;
+  settingsTabs[activeSettingsTab].focus();
+}
+
+function closeGameSettings(){
+  settingsCard.hidden=true;
+  gameMenuCard.hidden=false;
+  $('game-menu-settings').focus();
+}
+
+function selectSettingsTab(index){
+  activeSettingsTab=index;
+  settingsTabs.forEach((tab,i)=>{
+    tab.setAttribute('aria-selected',String(i===index));
+    tab.tabIndex=i===index?0:-1;
+    settingsPanels[i].hidden=i!==index;
+  });
+}
+settingsTabs.forEach((tab,index)=>{
+  tab.addEventListener('click',()=>selectSettingsTab(index));
+  tab.addEventListener('keydown',event=>{
+    let next;
+    if(event.key==='ArrowRight')next=(index+1)%settingsTabs.length;
+    else if(event.key==='ArrowLeft')next=(index+settingsTabs.length-1)%settingsTabs.length;
+    else if(event.key==='Home')next=0;
+    else if(event.key==='End')next=settingsTabs.length-1;
+    else return;
+    event.preventDefault();
+    selectSettingsTab(next);
+    settingsTabs[next].focus();
+  });
+});
+$('game-menu-settings').addEventListener('click',openGameSettings);
+$('settings-back').addEventListener('click',closeGameSettings);
 gameMenuButtons[0].addEventListener('click',closeGameMenu);
 gameMenuButtons[2].addEventListener('click',()=>{
   window.top.location.href=new URL('../valikko.html',window.location.href).href;
@@ -31,7 +74,8 @@ gameMenu.addEventListener('click',event=>{
 function handleGameMenuKey(event){
   if(isMapPreview)return;
   if(event.key==='Tab'&&!gameMenu.hidden){
-    const first=gameMenuButtons[0],last=gameMenuButtons[gameMenuButtons.length-1];
+    const first=settingsCard.hidden?gameMenuButtons[0]:settingsTabs[activeSettingsTab];
+    const last=settingsCard.hidden?gameMenuButtons[gameMenuButtons.length-1]:$('settings-back');
     if(event.shiftKey&&document.activeElement===first){
       event.preventDefault();
       last.focus();
@@ -56,7 +100,8 @@ function handleGameMenuKey(event){
   }
   if(!gameMenu.hidden){
     event.preventDefault();
-    closeGameMenu();
+    if(!settingsCard.hidden)closeGameSettings();
+    else closeGameMenu();
     return;
   }
   if(pendingConstructionPlacement||!constructionOverlay.hidden||!managementPanel.hidden

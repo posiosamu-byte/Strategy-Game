@@ -590,11 +590,13 @@ function processTroopMovements(){
   });
 }
 function showBattleMessage(regionId,message){
-  if(!combatToast)return;
+  if(!combatToast||!window.WarfrontSettings.notificationsEnabled())return;
+  combatToast.hidden=true;
+  void combatToast.offsetWidth;
   combatToast.textContent=message;
   combatToast.hidden=false;
   clearTimeout(combatToastTimer);
-  combatToastTimer=setTimeout(()=>{combatToast.hidden=true;},6000);
+  combatToastTimer=setTimeout(()=>{combatToast.hidden=true;},5000);
 }
 function captureBattledRegion(destinationId,attackEntries,formerOwner){
   const surviving=attackEntries.filter(entry=>getTroopHealth(entry.troop)>0);

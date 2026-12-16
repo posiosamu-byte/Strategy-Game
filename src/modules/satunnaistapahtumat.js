@@ -111,6 +111,8 @@ function hideEventNotification(){
 }
 function notifyRandomEvent(){
   hideEventNotification();
+  if(!window.WarfrontSettings.notificationsEnabled())return;
+  void $('event-notification').offsetWidth;
   $('event-notification').hidden=false;
   eventNoticeTimer=setTimeout(hideEventNotification,5000);
 }

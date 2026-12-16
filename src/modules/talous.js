@@ -702,7 +702,9 @@ function advanceConstruction(){
       $('construction-notice').textContent=`${CONSTRUCTION_TYPES[project.buildingId].name} upgrade completed.`;
     }
     if(!project.nationId||project.nationId===me){
-      reportConstructionResult(true,`${CONSTRUCTION_TYPES[project.buildingId].name} completed.`);
+      const message=`${CONSTRUCTION_TYPES[project.buildingId].name} completed.`;
+      reportConstructionResult(true,message);
+      if(typeof showBattleMessage==='function')showBattleMessage(project.regionId,message);
     }
   }
 }

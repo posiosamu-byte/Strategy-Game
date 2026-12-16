@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Warfront – strategy map</title>
 <link rel="icon" type="image/svg+xml" href="../Menu_kuvat/command-emblem.svg?v=warfront">
-<link rel="stylesheet" href="../tyylit.css?v=sea-depth">
-<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=steel-management">
+<link rel="stylesheet" href="../tyylit.css?v=settings-tabs">
+<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=game-settings">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -5057,21 +5057,24 @@
 <g id="aircraft-layer"></g>
 </svg>
 <div id="labels" aria-hidden="true"></div>
-<div id="construction-placement" hidden>
-  <span id="construction-placement-message" role="status" aria-live="polite"></span>
-  <button id="construction-placement-cancel" type="button">Cancel</button>
-</div>
 <div id="top-hud">
   <div id="nation-hud">
     <iframe id="nation-gui" src="../nation_control/valtio_nakyma.html?v=steel-corners" title="Controlled nation flag"></iframe>
     <button id="rankings-open" type="button" aria-haspopup="dialog">Country rankings</button>
   </div>
-  <iframe id="time-gui" src="../time/aikapalkki.html?v=income-colors" title="Game date, money, population and speed"></iframe>
+  <iframe id="time-gui" src="../time/aikapalkki.html?v=growth-color" title="Game date, money, population and speed"></iframe>
 </div>
 <div id="zoom"><button data-z="0.7" aria-label="Zoom in">+</button><button data-z="1.4" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⌂</button></div>
-<div id="event-notification" role="status" aria-live="polite" hidden>
-  <strong>Events</strong>
-  <span>You have a new event decision!</span>
+<div id="notifications">
+  <div id="construction-placement" hidden>
+    <span id="construction-placement-message" role="status" aria-live="polite"></span>
+    <button id="construction-placement-cancel" type="button">Cancel</button>
+  </div>
+  <div id="event-notification" role="status" aria-live="polite" hidden>
+    <strong>Events</strong>
+    <span>You have a new event decision!</span>
+  </div>
+  <div id="combat-toast" hidden role="status" aria-live="polite"></div>
 </div>
 <aside id="event-hud" aria-label="National events">
   <section class="event-hud-card" aria-labelledby="event-countdown-title">
@@ -5089,7 +5092,6 @@
 <iframe id="control-panel" src="../nation_control/ohjaus.html?v=escape-menu&amp;panel=decisions&amp;troops=expanded&amp;war-goals=plain&amp;prices=discount&amp;brand=warfront-metal&amp;finish=warfront-crest" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
-<div id="combat-toast" hidden role="status" aria-live="polite"></div>
 <div id="event-overlay" hidden>
   <section id="event-card" role="dialog" aria-modal="true" aria-labelledby="event-title">
     <button id="event-close" type="button">Close</button>
@@ -5284,10 +5286,32 @@
     <div class="game-menu-actions">
       <button id="game-menu-resume" type="button">Resume game</button>
       <button id="game-menu-save" type="button">Save game</button>
+      <button id="game-menu-settings" type="button">Settings</button>
       <button id="game-menu-reset" type="button">Reset game</button>
       <button id="game-menu-main" type="button">Main menu</button>
     </div>
     <p class="game-menu-hint">Resetting or leaving ends the current campaign.</p>
+  </section>
+  <section id="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <p class="game-menu-kicker">Nation command</p>
+    <h2 id="settings-title">Settings</h2>
+    <div class="settings-tabs" role="tablist" aria-label="Settings categories">
+      <button id="settings-tab-audio" type="button" role="tab" aria-selected="true" aria-controls="settings-panel-audio">Audio</button>
+      <button id="settings-tab-notifications" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-notifications" tabindex="-1">Notifications</button>
+      <button id="settings-tab-display" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-display" tabindex="-1">Display</button>
+    </div>
+    <section id="settings-panel-audio" role="tabpanel" aria-labelledby="settings-tab-audio" tabindex="0">
+      <p>There are currently no sound effects.</p>
+    </section>
+    <section id="settings-panel-notifications" role="tabpanel" aria-labelledby="settings-tab-notifications" tabindex="0" hidden>
+      <label><span>Show pop-up notifications</span><input id="settings-notifications" type="checkbox"></label>
+      <p>Placement instructions and the event panel remain visible.</p>
+    </section>
+    <section id="settings-panel-display" role="tabpanel" aria-labelledby="settings-tab-display" tabindex="0" hidden>
+      <label><span>Show country names on map</span><input id="settings-country-labels" type="checkbox"></label>
+    </section>
+    <p id="settings-error" role="status" hidden></p>
+    <button id="settings-back" type="button">Back</button>
   </section>
 </div>
 <div id="save-manager-overlay" hidden>
@@ -5298,7 +5322,7 @@
 <script src="kaupungit.js" defer></script>
 <script src="../economy/talous.js" defer></script>
 <script src="../time/aika.js" defer></script>
-<script src="maatiedot.js" defer></script>
+<script src="maatiedot.js?v=monaco-flag" defer></script>
 <script src="../Populaatio/vaesto.js" defer></script>
 <script src="../muodostuvat_valtiot.js" defer></script>
 <script src="../troops/joukot.js?v=merge-naval-events1" defer></script>
@@ -5306,17 +5330,18 @@
 <script src="../troops/ilmavoimat.js?v=merge-naval" defer></script>
 <script src="../troops/merireititys.js?v=naval-range" defer></script>
 <script src="../modules/ydin.js?v=events-combat-merge1" defer></script>
-<script src="../modules/joukot.js?v=events-combat-merge1" defer></script>
-<script src="../modules/diplomatia.js?v=ai-war-goals" defer></script>
-<script src="../modules/talous.js?v=merge-naval-events1" defer></script>
-<script src="../modules/satunnaistapahtumat.js?v=5" defer></script>
-<script src="../modules/tukijarjestelma.js?v=naval-rework" defer></script>
-<script src="../modules/tapahtumat.js?v=merge-naval-events1" defer></script>
-<script src="../modules/piirto.js?v=batched-labels" defer></script>
-<script src="../modules/peli.js?v=merge-naval-events1" defer></script>
+<script src="../modules/asetukset.js?v=1" defer></script>
+<script src="../modules/joukot.js?v=game-settings" defer></script>
+<script src="../modules/diplomatia.js?v=no-sounds" defer></script>
+<script src="../modules/talous.js?v=no-completion-sound" defer></script>
+<script src="../modules/satunnaistapahtumat.js?v=game-settings" defer></script>
+<script src="../modules/tukijarjestelma.js?v=no-sounds" defer></script>
+<script src="../modules/tapahtumat.js?v=no-sounds" defer></script>
+<script src="../modules/piirto.js?v=no-sounds" defer></script>
+<script src="../modules/peli.js?v=no-sounds" defer></script>
 <script src="../modules/tilastot.js?v=rankings1" defer></script>
-<script src="../modules/kartta.js?v=merge-naval" defer></script>
-<script src="../modules/pelivalikko.js?v=merge1" defer></script>
+<script src="../modules/kartta.js?v=sound1" defer></script>
+<script src="../modules/pelivalikko.js?v=settings-tabs" defer></script>
 <script src="../ai_nation/tekoaly_talous.js?v=ai-economy" defer></script>
 <script src="../ai_nation/tekoaly_sotavoima.js?v=merge-naval-events1" defer></script>
 <script src="../modules/tallennukset.js?v=merge-naval-events1" defer></script>
