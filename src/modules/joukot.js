@@ -47,42 +47,28 @@ function resolveCityNationId(countryName){
   return nationIds.find(id=>normalize(id)===normalized)||null;
 }
 function getNationCities(nationId){
-  return CITIES.filter(city=>{
-    const cityNationId=resolveCityNationId(city.country);
-    return cityNationId===nationId;
-  });
+  return CITIES.filter(city=>city.countryId===nationId);
 }
 function calculateSurrenderProgress(nationId,captors=new Set([me])){
   const cities=getNationCities(nationId);
-  if(!cities.length)return 0;
-  let progress=0;
+  const coreRegions=regionsByCoreNation.get(nationId)||[];
+  let cityProgress=0;
   const capital=cities.find(city=>city.capital);
-  if(capital){
-    const capitalRegion=cityRegionByName.get(capital.city);
-    if(capitalRegion&&captors.has(owner[capitalRegion]))progress+=50;
-  }
   const nonCapitalCities=cities.filter(city=>!city.capital);
-  if(nonCapitalCities.length){
-    const cityShare=50/nonCapitalCities.length;
-    nonCapitalCities.forEach(city=>{
-      const regionId=cityRegionByName.get(city.city);
-      if(regionId&&captors.has(owner[regionId]))progress+=cityShare;
-    });
-  }else if(!capital&&cities.length){
-    const cityShare=100/cities.length;
-    cities.forEach(city=>{
-      const regionId=cityRegionByName.get(city.city);
-      if(regionId&&captors.has(owner[regionId]))progress+=cityShare;
-    });
+  if(capital&&captors.has(owner[capital.regionId])){
+    cityProgress=nonCapitalCities.length?0.5:1;
   }
-  return Math.min(100,Math.round(progress));
-}
-function calculateNationLossProgress(nationId){
-  const initial=initialCount[nationId]||0;
-  if(initial<=0)return 0;
-  const remaining=[...regionIdsByOwner.get(nationId)||[]]
-    .filter(regionId=>owner[regionId]===nationId).length;
-  return Math.max(0,Math.min(100,Math.round((initial-remaining)/initial*100)));
+  if(nonCapitalCities.length){
+    const share=(capital?0.5:1)/nonCapitalCities.length;
+    for(const city of nonCapitalCities){
+      if(captors.has(owner[city.regionId]))cityProgress+=share;
+    }
+  }
+  const coreProgress=coreRegions.length
+    ?coreRegions.filter(regionId=>captors.has(owner[regionId])).length/coreRegions.length:0;
+  if(!cities.length)return Math.round(coreProgress*100);
+  if(!coreRegions.length)return Math.round(cityProgress*100);
+  return Math.round(cityProgress*50+coreProgress*50+Number.EPSILON*100);
 }
 function getNationCasualties(nationId){
   return warCasualties.get(nationId)||0;

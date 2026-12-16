@@ -35,7 +35,7 @@ const GROUND_UNITS = {
         money: 400000,
         upkeep: 13500,
         manpower: 10000,
-        sprite: "motorised.png",
+        sprite: "motorized_infantry.png",
         role: "Fast infantry that trades some defence for mobility."
     },
     tank: {
@@ -75,7 +75,7 @@ const GROUND_UNITS = {
         money: 650000,
         upkeep: 24000,
         manpower: 7500,
-        sprite: "selfpropelledartillery.png",
+        sprite: "self_propelled_artillery.png",
         role: "Mobile artillery with better protection than towed guns."
     },
     aa: {
@@ -90,7 +90,7 @@ const GROUND_UNITS = {
         money: 350000,
         upkeep: 12000,
         manpower: 5000,
-        sprite: "antiair.png",
+        sprite: "anti_aircraft.png",
         role: "Specialist air defense with limited ground combat ability."
     }
 };

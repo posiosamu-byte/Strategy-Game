@@ -460,8 +460,8 @@ test('completed aircraft and ships render at their bases and scale with the map'
       &&y>=vb.y-padding&&y<=vb.y+vb.h+padding;
     const me='player',isMapPreview=false,R={a:{name:'A',lp:[10,20]}},owner={a:'player'};
     let targetX=100;
-    const isAtWarWith=()=>false,friendlyNations=()=>false,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:targetX,y:20});
-    const AIR_UNITS={fighter:{name:'Fighter',sprite:'stealth_jet (1).png',AirMaxHealth:1000,range:280}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'destrpyer (1).png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};
+    const isAtWarWith=()=>false,friendlyNations=()=>false,isShipVisibleTo=()=>true,supportBase=unit=>({x:unit.x,y:unit.y}),supportTarget=()=>({x:targetX,y:20});
+    const AIR_UNITS={fighter:{name:'Fighter',sprite:'fighter.png',AirMaxHealth:1000,range:280}},NAVAL_ASSETS={ship:{name:'Ship',sprite:'transport_ship.png',range:280,airRange:120,maxHealth:10000}},GROUND_UNITS={aa:{airRange:120}};
     const troopsByRegion=new Map([['a',[{id:10,type:'aa'}]]]),selectedTroopIds=new Set([10]);
     const supportMissiles=[{x:10,y:20,angle:0,attack:{}}],SUPPORT_MISSILE_SPEED=40;
     let progress=0.5;
@@ -482,8 +482,8 @@ test('completed aircraft and ships render at their bases and scale with the map'
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].attributes.role",ctx),'button');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].dataset.kind",ctx),'aircraft');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].selected",ctx),true);
-  assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/stealth_jet%20(1).png?v=unit-sprites');
-  assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/destrpyer%20(1).png?v=unit-sprites');
+  assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/fighter.png?v=unit-sprites');
+  assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[2].attributes.href",ctx),'../troops/unit_sprite/transport_ship.png?v=unit-sprites');
   assert.equal(vm.runInContext("layers['aircraft-layer'].children[0].children[4].attributes.width",ctx),'13.5');
   assert.equal(vm.runInContext("layers['ships-layer'].children[0].children[4].attributes.width",ctx),'4.5');
   vm.runInContext("aircraft[0].target={x:70,y:80}; ships[0].route=[{x:20,y:30},{x:40,y:50}]; renderSupportMarkers()",ctx);

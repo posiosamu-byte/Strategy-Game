@@ -374,7 +374,7 @@
       <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
     </section>
     <section id="troop-panel" hidden aria-label="Troops stationed in this state">
-      <iframe id="troop-frame" class="unit-frame" src="../troops/joukko.html?v=unit-sprites&amp;ui=military" title="Troops stationed in selected state"></iframe>
+      <iframe id="troop-frame" class="unit-frame" src="../troops/joukko.html?v=unit-sprites2&amp;ui=military" title="Troops stationed in selected state"></iframe>
     </section>
     <section id="recruit-panel" hidden aria-label="Recruit units">
       <header>
@@ -438,9 +438,9 @@
     </footer>
   </main>
   <script src="../economy/talous.js"></script>
-  <script src="../troops/joukot.js?v=naval-rework"></script>
-  <script src="../troops/laivasto.js?v=naval-rework"></script>
-  <script src="../troops/ilmavoimat.js?v=air-rework"></script>
+  <script src="../troops/joukot.js?v=unit-sprites2"></script>
+  <script src="../troops/laivasto.js?v=unit-sprites2"></script>
+  <script src="../troops/ilmavoimat.js?v=unit-sprites2"></script>
   <script>
     const modeTitle = document.getElementById('mode-title');
     const playerName = document.getElementById('player-name');
@@ -1017,7 +1017,7 @@
         recruitingStateId = latestState.selected.id;
         recruitPanel.hidden = false;
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
-          recruitFrame.src = `../troops/rekrytointi.html?v=unit-sprites&ui=military&prices=discount&state=${encodeURIComponent(recruitingStateId)}`;
+          recruitFrame.src = `../troops/rekrytointi.html?v=unit-sprites2&ui=military&prices=discount&state=${encodeURIComponent(recruitingStateId)}`;
         }
         sendRecruitmentState();
         return;

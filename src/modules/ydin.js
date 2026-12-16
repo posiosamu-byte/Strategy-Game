@@ -43,8 +43,7 @@ const isMapPreview=new URLSearchParams(window.location.search).get('preview')===
 const home=id=>R[id].owner||id;
 const nationIds=Object.keys(N);
 const ids=Object.keys(R),$=i=>document.getElementById(i);
-const formableCoreNationIds=[...new Set(Object.values(FORMABLE_NATIONS).flatMap(nation=>nation.coreNations))];
-const regionsByCoreNation=new Map(formableCoreNationIds.map(id=>[id,[]]));
+const regionsByCoreNation=new Map(nationIds.map(id=>[id,[]]));
 const cityIdFor=(country,city)=>`${country.trim().toLocaleLowerCase('en')}:${city.trim().toLocaleLowerCase('en')}`;
 ids.forEach(id=>{
   const coreRegions=regionsByCoreNation.get(R[id].core);
@@ -98,8 +97,7 @@ const combatToast=$('combat-toast');
 const timeGui=$('time-gui');
 const lawsOverlay=$('laws-overlay'),lawsFrame=$('laws-frame');
 const troopInterfaceOverlay=$('troop-interface'),troopInterfaceFrame=$('troop-interface-frame');
-const warWidget=$('war-widget'),warSurrenderProgress=$('war-surrender-progress');
-const warEnemyButton=$('war-enemy-button'),warEnemyFlag=$('war-enemy-flag');
+const warWidget=$('war-widget'),warEnemyFlags=$('war-enemy-flags');
 const peaceOptions=$('peace-options'),whitePeace=$('white-peace'),forceDemands=$('force-demands');
 const peaceClose=$('peace-close'),surrenderButton=$('surrender');
 let activeTroopRegion=null;

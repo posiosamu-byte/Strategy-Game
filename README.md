@@ -58,7 +58,13 @@ there is a 25% chance of one AI alliance attempt. Each month there is a 50%
 chance of one AI war-justification attempt. An AI can justify against only
 one neighbour at a time; it spends 90 days preparing and chooses either all of
 that neighbour's border states or full annexation. An AI attacker enforces its
-goal once the defender reaches 80% surrender. After one year, a primary AI
+goal once the defender reaches 80% surrender. Surrender progress is based half
+on original cities and half on original core states controlled by the opposing
+side. Within the city half, the capital counts for half and the other cities
+share the remainder; if a nation has only one category, that category counts
+for all progress. Select an enemy flag at the bottom of the map to open peace
+options and surrender progress for that opponent. You can surrender at 50%
+progress. After one year, a primary AI
 combatant that has not lost more starting states to the enemy than its side has
 captured makes white peace. White peace retains occupied territory. Defending AIs
 do not enforce territorial demands.

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Warfront – strategy map</title>
 <link rel="icon" type="image/svg+xml" href="../Menu_kuvat/command-emblem.svg?v=warfront">
-<link rel="stylesheet" href="../tyylit.css?v=alliance-list">
-<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=alliance-proposals">
+<link rel="stylesheet" href="../tyylit.css?v=plain-war-flags">
+<link rel="stylesheet" href="../kayttoliittyma_teema.css?v=framed-war-flags">
 <script>
   if (new URLSearchParams(window.location.search).get('preview') === '1') {
     document.documentElement.classList.add('map-preview-mode');
@@ -5086,7 +5086,7 @@
   </section>
 </aside>
 </div>
-<iframe id="control-panel" src="../nation_control/ohjaus.html?v=alliance-list" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/ohjaus.html?v=unit-sprites2" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="combat-toast" hidden role="status" aria-live="polite"></div>
@@ -5114,11 +5114,8 @@
     <p id="event-status" role="status" aria-live="polite"></p>
   </section>
 </div>
-<aside id="war-widget" hidden aria-label="Active war">
-  <progress id="war-surrender-progress" max="100" value="0"></progress>
-  <button id="war-enemy-button" type="button" aria-haspopup="menu">
-    <img id="war-enemy-flag" alt="">
-  </button>
+<aside id="war-widget" hidden aria-label="Active wars">
+  <div id="war-enemy-flags"></div>
   <div id="peace-options" hidden role="menu" aria-label="Peace options">
     <section id="peace-dialog" role="document">
       <button id="peace-close" type="button" aria-label="Close peace menu">Close</button>
@@ -5196,7 +5193,7 @@
 <div id="troop-interface" hidden>
   <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
     <button id="troop-interface-close" type="button">Close</button>
-    <iframe id="troop-interface-frame" src="../troops/joukko_kayttoliittyma.html?v=unit-sprites&amp;ui=military" title="Manage units in selected state"></iframe>
+    <iframe id="troop-interface-frame" src="../troops/joukko_kayttoliittyma.html?v=unit-sprites2&amp;ui=military" title="Manage units in selected state"></iframe>
   </section>
 </div>
 <div id="management-panel" hidden>
@@ -5315,17 +5312,17 @@
 <script src="maatiedot.js" defer></script>
 <script src="../Populaatio/vaesto.js" defer></script>
 <script src="../muodostuvat_valtiot.js" defer></script>
-<script src="../troops/joukot.js?v=merge-naval-events1" defer></script>
-<script src="../troops/laivasto.js?v=naval-rework" defer></script>
-<script src="../troops/ilmavoimat.js?v=merge-naval" defer></script>
+<script src="../troops/joukot.js?v=unit-sprites2" defer></script>
+<script src="../troops/laivasto.js?v=unit-sprites2" defer></script>
+<script src="../troops/ilmavoimat.js?v=unit-sprites2" defer></script>
 <script src="../troops/merireititys.js?v=naval-range" defer></script>
-<script src="../modules/ydin.js?v=events-combat-merge1" defer></script>
-<script src="../modules/joukot.js?v=events-combat-merge1" defer></script>
+<script src="../modules/ydin.js?v=war-flags" defer></script>
+<script src="../modules/joukot.js?v=war-flags" defer></script>
 <script src="../modules/diplomatia.js?v=aggressive-ai" defer></script>
 <script src="../modules/talous.js?v=merge-naval-events1" defer></script>
 <script src="../modules/satunnaistapahtumat.js?v=5" defer></script>
 <script src="../modules/tukijarjestelma.js?v=naval-rework" defer></script>
-<script src="../modules/tapahtumat.js?v=alliance-list" defer></script>
+<script src="../modules/tapahtumat.js?v=plain-war-flags" defer></script>
 <script src="../modules/piirto.js?v=batched-labels" defer></script>
 <script src="../modules/peli.js?v=merge-naval-events1" defer></script>
 <script src="../modules/tilastot.js?v=rankings1" defer></script>

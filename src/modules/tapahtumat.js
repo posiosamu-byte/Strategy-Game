@@ -1077,37 +1077,67 @@ document.addEventListener('keydown',event=>{
 });
 
 let activeWarWidgetNation=null;
+const warFlagEntries=new Map();
+function getWarSurrenderProgress(nationId,war){
+  const captors=war.attackers.has(nationId)?war.defenders:war.attackers;
+  return calculateSurrenderProgress(nationId,captors);
+}
+
 function updateWarWidget(){
-  const activeWar=activeWars.size?[...activeWars.keys()][0]:null;
-  activeWarWidgetNation=activeWar;
-  if(!activeWar){
+  for(const [nationId,entry] of warFlagEntries){
+    if(activeWars.has(nationId))continue;
+    entry.container.remove();
+    warFlagEntries.delete(nationId);
+  }
+  if(activeWarWidgetNation&&!activeWars.has(activeWarWidgetNation)){
+    peaceOptions.hidden=true;
+    activeWarWidgetNation=null;
+  }
+  if(!activeWars.size){
     warWidget.hidden=true;
     peaceOptions.hidden=true;
-    warSurrenderProgress.value=0;
     return;
   }
-  const enemyProgress=calculateSurrenderProgress(activeWar);
-  const ownProgress=calculateNationLossProgress(me);
+  if(!activeWarWidgetNation)activeWarWidgetNation=activeWars.keys().next().value;
   warWidget.hidden=false;
-  warWidget.style.width='';
-  warSurrenderProgress.value=enemyProgress;
-  warEnemyButton.title=`${nationName(me)}–${nationName(activeWar)} War · Enemy surrender ${enemyProgress}%`;
-  warEnemyFlag.alt=`${nationName(activeWar)} flag`;
-  warEnemyFlag.onerror=()=>{
-    warEnemyFlag.hidden=true;
-  };
-  const flagTag=N[activeWar]?.flagTag||activeWar;
-  if(!/^[a-z0-9_]+$/i.test(flagTag)){
-    warEnemyFlag.hidden=true;
-  }else{
-    warEnemyFlag.hidden=false;
-    warEnemyFlag.src=getNationFlagPath(activeWar);
+  for(const [nationId,{war}] of activeWars){
+    let entry=warFlagEntries.get(nationId);
+    if(!entry){
+      const container=document.createElement('div');
+      container.className='war-enemy';
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.nationId=nationId;
+      button.setAttribute('aria-haspopup','menu');
+      const flag=document.createElement('img');
+      flag.onerror=()=>{flag.hidden=true;};
+      button.appendChild(flag);
+      container.appendChild(button);
+      warEnemyFlags.appendChild(container);
+      entry={container,button,flag};
+      warFlagEntries.set(nationId,entry);
+    }
+    const progress=getWarSurrenderProgress(nationId,war);
+    const name=nationName(nationId);
+    const title=`${nationName(me)}–${name} War · Enemy surrender ${progress}%`;
+    entry.button.title=title;
+    entry.button.setAttribute('aria-label',title);
+    entry.flag.alt=`${name} flag`;
+    const flagPath=getNationFlagPath(nationId);
+    if(entry.flag.getAttribute('src')!==flagPath){
+      entry.flag.hidden=false;
+      entry.flag.src=flagPath;
+    }
   }
+  const activeWar=activeWarWidgetNation;
+  const war=activeWars.get(activeWar).war;
+  const enemyProgress=getWarSurrenderProgress(activeWar,war);
+  const ownProgress=getWarSurrenderProgress(me,war);
   $('peace-own-name').textContent=nationName(me);
   $('peace-enemy-name').textContent=nationName(activeWar);
   $('peace-war-name').textContent=`${nationName(me)}–${nationName(activeWar)} War`;
   $('peace-own-progress').value=ownProgress;
-  $('peace-own-progress-text').textContent=`${ownProgress}% lost`;
+  $('peace-own-progress-text').textContent=`${ownProgress}% surrendered`;
   $('peace-enemy-progress').value=enemyProgress;
   $('peace-enemy-progress-text').textContent=`${enemyProgress}% surrendered`;
   $('peace-own-casualties').textContent=new Intl.NumberFormat().format(getNationCasualties(me));
@@ -1118,9 +1148,12 @@ function updateWarWidget(){
   forceDemands.disabled=enemyProgress<80;
   surrenderButton.disabled=ownProgress<50;
   $('peace-requirements').textContent=
-    `Force demands: enemy surrender 80% (current ${enemyProgress}%). Surrender: your territory loss 50% (current ${ownProgress}%). White peace: no requirements.`;
+    `Force demands: enemy surrender 80% (current ${enemyProgress}%). Surrender: your surrender progress 50% (current ${ownProgress}%). White peace: no requirements.`;
 }
-warEnemyButton.addEventListener('click',()=>{
+warEnemyFlags.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-nation-id]');
+  if(!button||!warEnemyFlags.contains(button)||!activeWars.has(button.dataset.nationId))return;
+  activeWarWidgetNation=button.dataset.nationId;
   peaceOptions.hidden=false;
   updateWarWidget();
 });
@@ -1141,9 +1174,9 @@ whitePeace.addEventListener('click',()=>{
 surrenderButton.addEventListener('click',()=>{
   if(!activeWarWidgetNation)return;
   const enemyId=activeWarWidgetNation;
-  const ownProgress=calculateNationLossProgress(me);
+  const ownProgress=getWarSurrenderProgress(me,activeWars.get(enemyId).war);
   if(ownProgress<50){
-    console.error('Surrender requires at least 50% territory loss.');
+    console.error('Surrender requires at least 50% surrender progress.');
     return;
   }
   if(!endWorldWar(activeWars.get(enemyId)?.war)){
@@ -1156,7 +1189,7 @@ surrenderButton.addEventListener('click',()=>{
 });
 forceDemands.addEventListener('click',()=>{
   if(!activeWarWidgetNation)return;
-  const progress=calculateSurrenderProgress(activeWarWidgetNation);
+  const progress=getWarSurrenderProgress(activeWarWidgetNation,activeWars.get(activeWarWidgetNation).war);
   if(progress<80){
     console.error('Force demands requires at least 80% enemy surrender progress.');
     return;

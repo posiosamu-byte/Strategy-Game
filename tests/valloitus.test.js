@@ -352,7 +352,7 @@ test('peace transfers relocate defenders outside all claimed states and remove t
     const activeWars=new Map([['enemy',{goal:{annexFully:false,regionIds:new Set(['enemy','claimed'])}}]]);
     const endWorldWar=()=>{activeWars.delete('enemy');return true;};
     const justifiedWarGoals=new Map(),warGoalJustifications=new Map();
-    const calculateSurrenderProgress=()=>100,getWarGoal=()=>null;
+    const getWarSurrenderProgress=()=>100,getWarGoal=()=>null;
     const forceDemands={addEventListener(_,fn){this.click=fn;}};
     window.POPULATION_DATA={updateControlledPopulations:()=>{}};
     ${transfer}
@@ -995,7 +995,7 @@ test('peace menu contains war flags, war name, casualties and peace requirements
   assert.match(map,/id="peace-casualties"/);
   assert.match(map,/id="surrender"/);
   assert.ok(events.includes('peace-requirements'));
-  assert.ok(events.includes('calculateNationLossProgress'));
+  assert.ok(events.includes('getWarSurrenderProgress'));
   assert.ok(events.includes('getNationCasualties'));
 });
 

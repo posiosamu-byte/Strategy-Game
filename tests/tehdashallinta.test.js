@@ -131,15 +131,24 @@ test('new aircraft and ship sprites are assigned to their matching unit types', 
   for(const file of ['ilmavoimat.js','laivasto.js']){
     vm.runInContext(fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8'),context);
   }
-  const units=vm.runInContext('({...AIR_UNITS,...NAVAL_ASSETS})',context);
+  const units=vm.runInContext('({aircraft:AIR_UNITS,ships:NAVAL_ASSETS})',context);
   const sprites={
-    Stealth_Fighter:'stealth_jet (1).png',GroundAttack:'atackker (1).png',
-    Destroyer:'destrpyer (1).png',Frigate:'frigate (1).png',Cruiser:'cruiser (1).png',
-    aircraftCarrier:'carrier (1).png',Submarine:'submarine (1).png',NuclearSubmarine:'nuclear_submarine (1).png'
+    aircraft:{
+      Fighter:'fighter.png',Stealth_Fighter:'stealth_fighter.png',Bomber:'bomber.png',
+      GroundAttack:'ground_attack_aircraft.png',Transport:'transport_aircraft.png'
+    },
+    ships:{
+      Transport:'transport_ship.png',Destroyer:'destroyer.png',Frigate:'frigate.png',
+      Cruiser:'cruiser.png',aircraftCarrier:'aircraft_carrier.png',Submarine:'submarine.png',
+      NuclearSubmarine:'nuclear_submarine.png'
+    }
   };
-  for(const [unitId,sprite] of Object.entries(sprites)){
-    assert.equal(units[unitId].sprite,sprite);
-    assert.ok(fs.existsSync(path.join(__dirname,'..','src','troops','unit_sprite',sprite)),sprite);
+  for(const [category,definitions] of Object.entries(sprites)){
+    assert.deepEqual(Object.keys(units[category]).sort(),Object.keys(definitions).sort());
+    for(const [unitId,sprite] of Object.entries(definitions)){
+      assert.equal(units[category][unitId].sprite,sprite);
+      assert.ok(fs.existsSync(path.join(__dirname,'..','src','troops','unit_sprite',sprite)),sprite);
+    }
   }
 });
 

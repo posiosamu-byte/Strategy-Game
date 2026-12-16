@@ -343,17 +343,110 @@ test('AI checks surrender after that day’s combat',()=>{
   assert.equal(vm.runInContext('owner.b',ctx),'a');
 });
 
-test('surrender progress counts only the specified captors and keeps the player default',()=>{
+test('surrender weights cities and core states equally and counts only the specified captors',()=>{
   const troops=fs.readFileSync(path.join(__dirname,'..','src','modules','joukot.js'),'utf8');
-  const progress=troops.slice(troops.indexOf('function calculateSurrenderProgress('),troops.indexOf('function calculateNationLossProgress('));
+  const progress=troops.slice(troops.indexOf('function calculateSurrenderProgress('),troops.indexOf('function getNationCasualties('));
   const ctx=vm.createContext({});
   vm.runInContext(`
-    const me='player',owner={capital:'a',first:'ally',second:'player'};
-    const cities=[{city:'Capital',capital:true},{city:'First'},{city:'Second'}];
+    const me='player',owner={capital:'a',first:'ally',second:'player',rural:'b',third:'other'};
+    let cities=[{regionId:'capital',capital:true},{regionId:'first'},{regionId:'second'}];
     const getNationCities=()=>cities;
-    const cityRegionByName=new Map([['Capital','capital'],['First','first'],['Second','second']]);
+    const regionsByCoreNation=new Map([['b',['capital','first','second','rural','third']]]);
     ${progress}
   `,ctx);
-  assert.equal(vm.runInContext("calculateSurrenderProgress('b',new Set(['a','ally']))",ctx),75);
-  assert.equal(vm.runInContext("calculateSurrenderProgress('b')",ctx),25);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('b',new Set(['a','ally']))",ctx),58);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('b')",ctx),23);
+  vm.runInContext("owner.rural='player'; owner.third='player'",ctx);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('b',new Set(['a','ally','player']))",ctx),100);
+});
+
+test('surrender handles nations without cities, without cores, or with only a capital',()=>{
+  const troops=fs.readFileSync(path.join(__dirname,'..','src','modules','joukot.js'),'utf8');
+  const progress=troops.slice(troops.indexOf('function calculateSurrenderProgress('),troops.indexOf('function getNationCasualties('));
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const me='player',owner={capital:'player',other:'nation'};
+    let cities=[{regionId:'capital',capital:true}];
+    const getNationCities=()=>cities;
+    const regionsByCoreNation=new Map([['nation',['capital','other']]]);
+    ${progress}
+  `,ctx);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('nation')",ctx),75);
+  vm.runInContext('cities=[]',ctx);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('nation')",ctx),50);
+  vm.runInContext("cities=[{regionId:'capital',capital:true}]; regionsByCoreNation.set('nation',[])",ctx);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('nation')",ctx),100);
+  vm.runInContext('cities=[]',ctx);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('nation')",ctx),0);
+});
+
+test('surrender progress reaches the peace thresholds at the intended core-state counts',()=>{
+  const troops=fs.readFileSync(path.join(__dirname,'..','src','modules','joukot.js'),'utf8');
+  const progress=troops.slice(troops.indexOf('function calculateSurrenderProgress('),troops.indexOf('function getNationCasualties('));
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    const me='player',owner={};
+    const cores=Array.from({length:50},(_,i)=>'r'+i);
+    cores.forEach((id,i)=>owner[id]=i<29?'player':'nation');
+    const cities=[{regionId:'r0',capital:true},{regionId:'r1'}];
+    const getNationCities=()=>cities;
+    const regionsByCoreNation=new Map([['nation',cores]]);
+    ${progress}
+  `,ctx);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('nation')",ctx),79);
+  vm.runInContext("owner.r29='player'",ctx);
+  assert.equal(vm.runInContext("calculateSurrenderProgress('nation')",ctx),80);
+});
+
+test('each enemy flag opens its own peace options and uses the correct war sides',()=>{
+  const events=fs.readFileSync(path.join(__dirname,'..','src','modules','tapahtumat.js'),'utf8');
+  const widget=events.slice(events.indexOf('let activeWarWidgetNation=null;'),events.indexOf('function postControlState()'));
+  const ctx=vm.createContext({});
+  vm.runInContext(`
+    class Element {
+      constructor(){this.children=[];this.dataset={};this.attributes={};this.hidden=true;this.listeners={};}
+      append(...children){children.forEach(child=>this.appendChild(child));}
+      appendChild(child){child.parent=this;this.children.push(child);}
+      remove(){this.parent.children=this.parent.children.filter(child=>child!==this);}
+      setAttribute(key,value){this.attributes[key]=value;}
+      getAttribute(key){return key==='src'?this.src:this.attributes[key];}
+      addEventListener(type,fn){this.listeners[type]=fn;}
+      closest(){return this;}
+      contains(button){return this.children.some(row=>row.children.includes(button));}
+      click(){this.listeners.click({target:this});}
+    }
+    const document={createElement:()=>new Element()};
+    const elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
+    const warWidget=new Element(),warEnemyFlags=new Element(),peaceOptions=new Element();
+    const peaceClose=new Element(),whitePeace=new Element(),forceDemands=new Element(),surrenderButton=new Element();
+    const me='player',sel='p',nationName=id=>id,getNationFlagPath=id=>id+'.jpg';
+    const warA={attackers:new Set(['player']),defenders:new Set(['a']),goal:null};
+    const warB={attackers:new Set(['b']),defenders:new Set(['player','ally']),goal:null};
+    const activeWars=new Map([['a',{war:warA}],['b',{war:warB}]]);
+    const calculateSurrenderProgress=(id,captors)=>id==='a'&&captors.has('player')?40:
+      id==='b'&&captors.has('player')&&captors.has('ally')?85:
+      id==='player'&&captors.has('b')?60:10;
+    const getNationCasualties=()=>0,getWarGoal=()=>null,showBattleMessage=()=>{};
+    const ended=[],endWorldWar=war=>{ended.push(war);for(const [id,entry] of activeWars)if(entry.war===war)activeWars.delete(id);return true;};
+    const transfers=[],transferWarGoalRegions=(winner,enemy)=>{transfers.push([winner,enemy]);return [];};
+    const render=()=>updateWarWidget();
+    ${widget}
+    updateWarWidget();
+  `,ctx);
+  assert.equal(vm.runInContext('warEnemyFlags.children.length',ctx),2);
+  assert.match(vm.runInContext("warFlagEntries.get('a').button.title",ctx),/40%/);
+  assert.match(vm.runInContext("warFlagEntries.get('b').button.title",ctx),/85%/);
+  vm.runInContext("warEnemyFlags.listeners.click({target:warFlagEntries.get('b').button})",ctx);
+  assert.equal(vm.runInContext('activeWarWidgetNation',ctx),'b');
+  assert.equal(vm.runInContext("$('peace-enemy-name').textContent",ctx),'b');
+  assert.equal(vm.runInContext("$('peace-own-progress').value",ctx),60);
+  assert.equal(vm.runInContext('forceDemands.disabled',ctx),false);
+  assert.equal(vm.runInContext('surrenderButton.disabled',ctx),false);
+  vm.runInContext('updateWarWidget(); forceDemands.click()',ctx);
+  assert.equal(vm.runInContext('ended[0]===warB',ctx),true);
+  assert.equal(vm.runInContext('activeWars.has("a")',ctx),true);
+  assert.equal(vm.runInContext('warEnemyFlags.children.length',ctx),1);
+  assert.deepEqual(Array.from(vm.runInContext('transfers[0]',ctx)),['player','b']);
+  vm.runInContext("warEnemyFlags.listeners.click({target:warFlagEntries.get('a').button}); whitePeace.click()",ctx);
+  assert.equal(vm.runInContext('warWidget.hidden',ctx),true);
 });

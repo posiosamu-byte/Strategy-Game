@@ -7,6 +7,7 @@
 const NAVAL_ASSETS = {
     Transport: {
         name: "Transport Ship",
+        sprite: "transport_ship.png",
         attack: 0,
         defence: 100,
         speed: 4,
@@ -15,7 +16,7 @@ const NAVAL_ASSETS = {
     },
     Destroyer: {
         name: "Destroyer",
-        sprite: "destrpyer (1).png",
+        sprite: "destroyer.png",
         attack: 400, navalAttack: 350, navalRange: 85, detect: 110, asw: 1.3,
         airAttack: 400, airRange: 120,
         defence: 300,
@@ -25,7 +26,7 @@ const NAVAL_ASSETS = {
     },
     Frigate: {
         name: "Frigate",
-        sprite: "frigate (1).png",
+        sprite: "frigate.png",
         attack: 200, navalAttack: 220, navalRange: 70, detect: 130, asw: 1.5,
         airAttack: 150, airRange: 90,
         defence: 150,
@@ -35,7 +36,7 @@ const NAVAL_ASSETS = {
     },
     Cruiser: {
         name: "Cruiser",
-        sprite: "cruiser (1).png",
+        sprite: "cruiser.png",
         attack: 600, navalAttack: 650, navalRange: 110, detect: 80,
         airAttack: 600, airRange: 120,
         defence: 500,
@@ -45,7 +46,7 @@ const NAVAL_ASSETS = {
     }, 
     aircraftCarrier: {
         name: "Aircraft Carrier",
-        sprite: "carrier (1).png",
+        sprite: "aircraft_carrier.png",
         attack: 400, navalAttack: 150, navalRange: 60, detect: 100,
         airAttack: 300, airRange: 100, airCover: 2,
         defence: 800,
@@ -55,7 +56,7 @@ const NAVAL_ASSETS = {
     },
     Submarine: {
         name: "Submarine",
-        sprite: "submarine (1).png",
+        sprite: "submarine.png",
         attack: 400, navalAttack: 500, navalRange: 55, reload: 4, stealth: true, pierce: 0.5, detect: 70,
         defence: 100,
         speed: 7.5,
@@ -64,7 +65,7 @@ const NAVAL_ASSETS = {
     },
     NuclearSubmarine: {
         name: "Nuclear Submarine",
-        sprite: "nuclear_submarine (1).png",
+        sprite: "nuclear_submarine.png",
         attack: 800, navalAttack: 800, navalRange: 65, reload: 4, stealth: true, pierce: 0.5, detect: 90,
         defence: 300,
         speed: 10,
