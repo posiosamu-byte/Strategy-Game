@@ -15,6 +15,10 @@ Starting a campaign fades the menu to the map, then zooms toward the selected
 nation, including when reduced motion is enabled. Dragging or zooming manually
 stops the automatic camera movement.
 
+Temporary game notifications fade after five seconds at the bottom of the map.
+Use **Settings** in the in-game menu to toggle pop-up notifications or country names.
+These preferences are saved in the browser. Audio is currently disabled.
+
 ### LAN multiplayer
 
 Up to five players can play separate nations in a turn-based LAN room. On the

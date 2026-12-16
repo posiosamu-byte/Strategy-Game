@@ -10,8 +10,9 @@ function createGameMenu() {
   const ctx = vm.createContext({ URL });
   vm.runInContext(`
     class Element {
-      constructor() { this.hidden = true; this.listeners = {}; }
+      constructor() { this.hidden = true; this.listeners = {}; this.attributes = {}; }
       addEventListener(type, fn) { this.listeners[type] = fn; }
+      setAttribute(name, value) { this.attributes[name] = value; }
       focus() { document.activeElement = this; }
       click() { this.listeners.click({target: this}); }
     }
@@ -30,10 +31,14 @@ function createGameMenu() {
     document.frames.push({contentDocument: child});
     const ids = [
       'game-menu', 'game-menu-resume', 'game-menu-save', 'game-menu-reset',
-      'game-menu-main', 'save-manager-overlay', 'alliance-overlay'
+      'game-menu-main', 'save-manager-overlay', 'alliance-overlay', 'game-menu-card', 'settings-card',
+      'game-menu-settings', 'settings-back', 'settings-tab-audio', 'settings-tab-notifications',
+      'settings-tab-display', 'settings-panel-audio', 'settings-panel-notifications', 'settings-panel-display'
     ];
     const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
     elements['save-manager-overlay'].hidden = true;
+    elements['game-menu-card'].hidden = false;
+    elements['settings-panel-audio'].hidden = false;
     const $ = id => elements[id];
     const window = {location: {href: 'http://localhost/map/kartta.html?country=de'}, top: {location: {}}};
     let isMapPreview = false, pendingConstructionPlacement = null, supportOrdersActive = false;
@@ -65,6 +70,38 @@ test('Escape toggles the menu and restores focus; Tab stays inside', () => {
   vm.runInContext("key(document, 'Escape')", ctx);
   assert.equal(vm.runInContext('gameMenu.hidden', ctx), true);
   assert.equal(vm.runInContext('document.activeElement === originalFocus', ctx), true);
+});
+
+test('settings opens from the game menu, traps focus and returns with Escape', () => {
+  const ctx = createGameMenu();
+  vm.runInContext("key(document,'Escape'); elements['game-menu-settings'].click()",ctx);
+  assert.equal(vm.runInContext('gameMenu.hidden',ctx),false);
+  assert.equal(vm.runInContext('gameMenuCard.hidden && !settingsCard.hidden',ctx),true);
+  assert.equal(vm.runInContext("document.activeElement===elements['settings-tab-audio']",ctx),true);
+  vm.runInContext("key(document,'Tab',{shiftKey:true})",ctx);
+  assert.equal(vm.runInContext("document.activeElement===elements['settings-back']",ctx),true);
+  vm.runInContext("key(document,'Tab'); key(document,'Escape')",ctx);
+  assert.equal(vm.runInContext('!gameMenuCard.hidden && settingsCard.hidden',ctx),true);
+  assert.equal(vm.runInContext("document.activeElement===elements['game-menu-settings']",ctx),true);
+  vm.runInContext("elements['game-menu-settings'].click(); elements['settings-back'].click(); key(document,'Escape')",ctx);
+  assert.equal(vm.runInContext('gameMenu.hidden',ctx),true);
+  assert.equal(vm.runInContext('document.activeElement===originalFocus',ctx),true);
+});
+
+test('settings category buttons switch panels and support keyboard navigation', () => {
+  const ctx=createGameMenu();
+  vm.runInContext("key(document,'Escape'); elements['game-menu-settings'].click(); elements['settings-tab-notifications'].click()",ctx);
+  assert.equal(vm.runInContext("settingsPanels[0].hidden && !settingsPanels[1].hidden && settingsPanels[2].hidden",ctx),true);
+  assert.equal(vm.runInContext("settingsTabs[1].attributes['aria-selected']",ctx),'true');
+  assert.equal(vm.runInContext('settingsTabs[1].tabIndex',ctx),0);
+  vm.runInContext("settingsTabs[1].listeners.keydown(new KeyboardEvent('keydown',{key:'ArrowRight'}))",ctx);
+  assert.equal(vm.runInContext("document.activeElement===settingsTabs[2] && !settingsPanels[2].hidden",ctx),true);
+  vm.runInContext("key(document,'Tab',{shiftKey:true})",ctx);
+  assert.equal(vm.runInContext("document.activeElement===elements['settings-back']",ctx),true);
+  vm.runInContext("key(document,'Tab')",ctx);
+  assert.equal(vm.runInContext('document.activeElement===settingsTabs[2]',ctx),true);
+  vm.runInContext("settingsTabs[2].listeners.keydown(new KeyboardEvent('keydown',{key:'Home'}))",ctx);
+  assert.equal(vm.runInContext("document.activeElement===settingsTabs[0] && !settingsPanels[0].hidden",ctx),true);
 });
 
 test('Escape closes save management before closing the game menu', () => {

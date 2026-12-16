@@ -34,7 +34,7 @@ function createEventsContext() {
     const GameTime={state:{timestamp:Date.UTC(2024,0,15)}};
     const treasury={total:()=>cash,spend:(_,cost)=>{if(cash<cost)return false;cash-=cost;return true;}};
     const calculateMonthlyEconomy=()=>({income});
-    const window={};
+    const window={WarfrontSettings:{notificationsEnabled:()=>true}};
     function postTimeState(){} function postControlState(){} function postLawsState(){}
     function refreshManagementPanel(){}
     Math.random=()=>0;
@@ -65,6 +65,50 @@ test('events arrive without forcing a popup or requiring funds, and do not immed
   assert.equal(vm.runInContext("$('event-current-summary').textContent",ctx),'');
   vm.runInContext('randomEventState.daysUntil=1;processRandomEvents()', ctx);
   assert.equal(vm.runInContext('randomEventState.pending.id', ctx), 'exercise');
+});
+
+test('a repeated event notification restarts its five-second timer',()=>{
+  const ctx=createEventsContext();
+  vm.runInContext('notifyRandomEvent(); notifyRandomEvent()',ctx);
+  assert.equal(vm.runInContext('timers.size',ctx),1);
+  assert.equal(vm.runInContext('[...timers.values()][0].delay',ctx),5000);
+  assert.equal(vm.runInContext("$('event-notification').hidden",ctx),false);
+  vm.runInContext('[...timers.values()][0].callback()',ctx);
+  assert.equal(vm.runInContext("$('event-notification').hidden",ctx),true);
+});
+
+test('disabled pop-up notifications do not show event messages',()=>{
+  const ctx=createEventsContext();
+  vm.runInContext("window.WarfrontSettings.notificationsEnabled=()=>false; notifyRandomEvent()",ctx);
+  assert.equal(vm.runInContext("$('event-notification').hidden",ctx),true);
+  assert.equal(vm.runInContext('timers.size',ctx),0);
+});
+
+test('combat notifications restart their five-second timer when replaced',()=>{
+  const troops=fs.readFileSync(path.join(__dirname,'..','src','modules','joukot.js'),'utf8');
+  const start=troops.indexOf('function showBattleMessage(');
+  const end=troops.indexOf('function captureBattledRegion(',start);
+  assert.ok(start>=0&&end>start);
+  const timers=new Map();
+  let nextTimer=0,resetCount=0;
+  const combatToast={hidden:true,textContent:'',get offsetWidth(){if(this.hidden)resetCount++;return 0;}};
+  const window={WarfrontSettings:{notificationsEnabled:()=>true}};
+  const ctx=vm.createContext({combatToast,timers,window,
+    setTimeout:(callback,delay)=>{const id=++nextTimer;timers.set(id,{callback,delay});return id;},
+    clearTimeout:id=>timers.delete(id)});
+  vm.runInContext(`let combatToastTimer=null; ${troops.slice(start,end)} showBattleMessage(null,'first'); showBattleMessage(null,'second');`,ctx);
+  assert.equal(resetCount,2);
+  assert.equal(combatToast.hidden,false);
+  assert.equal(combatToast.textContent,'second');
+  assert.equal(timers.size,1);
+  assert.equal([...timers.values()][0].delay,5000);
+  [...timers.values()][0].callback();
+  assert.equal(combatToast.hidden,true);
+  window.WarfrontSettings.notificationsEnabled=()=>false;
+  timers.clear();
+  vm.runInContext("showBattleMessage(null,'suppressed')",ctx);
+  assert.equal(combatToast.hidden,true);
+  assert.equal(timers.size,0);
 });
 
 test('LAN players retain event effects and countdowns during another player’s turn', () => {
