@@ -102,6 +102,37 @@ test('money HUD opens the detailed finance popup with a click or keyboard activa
   assert.equal(messages.at(-1).type,'economy-details-open');
 });
 
+test('monthly net income distinguishes gains, losses and zero', () => {
+  const html=fs.readFileSync(path.join(__dirname,'..','src','time','aikapalkki.html'),'utf8');
+  const script=html.slice(html.lastIndexOf('<script>')+'<script>'.length,html.lastIndexOf('</script>'));
+  const listeners={},elements={};
+  const parent={postMessage(){}};
+  const document={
+    getElementById(id){
+      if(!elements[id]){
+        const classes=new Set();
+        elements[id]={textContent:'',classes,classList:{toggle:(name,on)=>on?classes.add(name):classes.delete(name)},
+          addEventListener(){}};
+      }
+      return elements[id];
+    },
+    querySelectorAll:()=>[]
+  };
+  const ctx=vm.createContext({window:{parent,ECONOMY:context.window.ECONOMY,
+    addEventListener:(type,fn)=>listeners[type]=fn},document,Intl,Date,console});
+  vm.runInContext(script,ctx);
+  const data={type:'time-state',timestamp:Date.UTC(2022,0,1),money:0,income:100,upkeep:50,
+    netIncome:50,population:0,availableManpower:0,populationChangePercent:0,paused:false,speed:1};
+  const net=elements['monthly-net'];
+  for(const [amount,positive,negative,sign] of [[50,true,false,'+'],[-50,false,true,'−'],[0,false,false,'+']]){
+    data.netIncome=amount;
+    listeners.message({source:parent,data});
+    assert.equal(net.classes.has('positive'),positive);
+    assert.equal(net.classes.has('negative'),negative);
+    assert.equal(net.textContent,`Monthly ${sign}€${Math.abs(amount)}`);
+  }
+});
+
 test('treasury HUD displays a negative balance', () => {
   const html = fs.readFileSync(
     path.join(__dirname, '..', 'src', 'economy', 'talouspalkki.html'),
