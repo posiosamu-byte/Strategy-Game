@@ -15,6 +15,8 @@ const MAX_ROOMS = 100;
 const MAX_PLAYERS = 5;
 const MAX_PENDING_COMMANDS = 256;
 const MAX_COMMAND_BYTES = 8192;
+const ROUND_DAYS = 14;
+const DAY_MS = 86_400_000;
 const PLAYER_FIELDS = [
   'laws', 'manpowerSpent', 'randomEvents', 'frontlineAssignments', 'frontlineEnabledEnemyId',
   'autoAdvanceEnabled', 'pendingAllianceProposal', 'justifiedWarGoals', 'warGoalJustifications',
@@ -127,6 +129,11 @@ function createLobby({ now = Date.now } = {}) {
       || typeof snapshot.data !== 'object' || Array.isArray(snapshot.data)
       || snapshot.data.version !== 1) {
       throw roomError(400, 'Invalid host game snapshot.');
+    }
+    const time = snapshot.data.time;
+    if (!time || !Number.isSafeInteger(time.timestamp) || time.speed !== 2
+      || time.paused !== true || time.dayProgress !== 0) {
+      throw roomError(400, 'Invalid LAN game clock.');
     }
   }
 
@@ -253,6 +260,13 @@ function createLobby({ now = Date.now } = {}) {
         throw roomError(409, 'The game revision has changed.');
       }
       validateSnapshot(body.snapshot, player.nationId);
+      const lastPlayer = game.turnIndex === room.players.length - 1;
+      const expectedTime = game.snapshot.data.time.timestamp + (lastPlayer ? ROUND_DAYS * DAY_MS : 0);
+      if (body.snapshot.data.time.timestamp !== expectedTime) {
+        throw roomError(409, lastPlayer
+          ? 'The round must advance exactly 14 days.'
+          : 'Time cannot advance until every player has ended their turn.');
+      }
       if (body.snapshot.data.lanProfiles) {
         for (const other of room.players) {
           if (other !== player && body.snapshot.data.lanProfiles[other.nationId]) {

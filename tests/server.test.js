@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { createApiServer, validGameState, validUsername } = require('../server');
 const { createLobby } = require('../multiplayer');
+const lanTime = () => ({ timestamp: Date.UTC(2022, 1, 1), speed: 2, paused: true, dayProgress: 0 });
 
 test('account names accept only the documented ASCII characters and length', () => {
   assert.equal(validUsername('frontline_12'), true);
@@ -105,7 +106,7 @@ test('only the host starts a game and legacy commits cannot change a turn-based 
   const host = lobby.create({ name: 'Host', nationId: 'de' });
   const code = host.room.code;
   const guest = lobby.join(code, { name: 'Guest', nationId: 'fi' });
-  const snapshot = { version: 1, playerId: 'de', savedAt: 1, data: { version: 1, value: 0 } };
+  const snapshot = { version: 1, playerId: 'de', savedAt: 1, data: { version: 1, value: 0, time: lanTime() } };
   assert.throws(() => lobby.start(code, guest.token, snapshot), { status: 403 });
   assert.throws(() => lobby.start(code, host.token, { ...snapshot, playerId: 'fi' }), { status: 400 });
   assert.deepEqual(lobby.start(code, host.token, snapshot), { revision: 0 });
@@ -135,7 +136,7 @@ test('started games retain disconnected guest sessions while the host remains ac
   const host = lobby.create({ name: 'Host', nationId: 'de' });
   const code = host.room.code;
   const guest = lobby.join(code, { name: 'Guest', nationId: 'fi' });
-  lobby.start(code, host.token, { version: 1, playerId: 'de', savedAt: 1, data: { version: 1 } });
+  lobby.start(code, host.token, { version: 1, playerId: 'de', savedAt: 1, data: { version: 1, time: lanTime() } });
   time += 179_000;
   lobby.status(code, host.token);
   time += 2_000;
@@ -149,7 +150,7 @@ test('turn handoff preserves each nation’s own settings and the shared world',
   const guest = lobby.join(code, { name: 'Guest', nationId: 'fi' });
   const state = {
     version: 1, playerId: 'de', savedAt: 1,
-    data: { version: 1, owners: { a: 'de' }, laws: { taxation: 25 }, manpowerSpent: 12,
+    data: { version: 1, time: lanTime(), owners: { a: 'de' }, laws: { taxation: 25 }, manpowerSpent: 12,
       lanProfiles: { fi: { laws: { taxation: 15 }, manpowerSpent: 3 } },
       frontlineAssignments: [[7, 'fr']], justifiedWarGoals: [], warGoalJustifications: [] }
   };
@@ -171,6 +172,7 @@ test('turn handoff preserves each nation’s own settings and the shared world',
   incoming.snapshot.data.owners.a = 'fi';
   incoming.snapshot.data.laws.taxation = 10;
   incoming.snapshot.data.lanProfiles.de = { ...incoming.profiles.de, manpowerSpent: 20 };
+  incoming.snapshot.data.time.timestamp += 14 * 86400000;
   lobby.endTurn(code, guest.token, {
     requestId: 'abcdefab-1234-1234-1234-123456789abc', revision: 1, snapshot: incoming.snapshot
   });
@@ -180,6 +182,44 @@ test('turn handoff preserves each nation’s own settings and the shared world',
   assert.equal(returned.snapshot.data.laws.taxation, 25);
   assert.equal(returned.snapshot.data.manpowerSpent, 20);
   assert.deepEqual(returned.snapshot.data.frontlineAssignments, [[7, 'fr']]);
+});
+
+test('LAN time advances exactly two weeks after every player has ended a turn', () => {
+  const lobby = createLobby();
+  const host = lobby.create({ name: 'Host', nationId: 'de' });
+  const code = host.room.code;
+  const second = lobby.join(code, { name: 'Second', nationId: 'fi' });
+  const third = lobby.join(code, { name: 'Third', nationId: 'fr' });
+  const initial = { version: 1, playerId: 'de', savedAt: 1, data: { version: 1, time: lanTime() } };
+  lobby.start(code, host.token, initial);
+  const requestId = '12345678-1234-1234-1234-123456789abc';
+  const early = structuredClone(initial);
+  early.data.time.timestamp += 86400000;
+  assert.throws(() => lobby.endTurn(code, host.token, { requestId, revision: 0, snapshot: early }), { status: 409 });
+  lobby.endTurn(code, host.token, { requestId, revision: 0, snapshot: initial });
+  const secondState = lobby.world(code, second.token).snapshot;
+  lobby.endTurn(code, second.token, { requestId, revision: 1, snapshot: secondState });
+  const lastState = lobby.world(code, third.token).snapshot;
+  assert.equal(lastState.data.time.timestamp, initial.data.time.timestamp);
+  lastState.data.time.timestamp += 13 * 86400000;
+  assert.throws(() => lobby.endTurn(code, third.token, { requestId, revision: 2, snapshot: lastState }), { status: 409 });
+  lastState.data.time.timestamp += 2 * 86400000;
+  assert.throws(() => lobby.endTurn(code, third.token, { requestId, revision: 2, snapshot: lastState }), { status: 409 });
+  lastState.data.time.timestamp -= 86400000;
+  lobby.endTurn(code, third.token, { requestId, revision: 2, snapshot: lastState });
+  assert.equal(lobby.world(code, host.token).snapshot.data.time.timestamp, initial.data.time.timestamp + 14 * 86400000);
+  assert.equal(lobby.world(code, host.token).turnNation, 'de');
+  assert.deepEqual(lobby.endTurn(code, third.token, { requestId, revision: 2, snapshot: lastState }), {
+    revision: 3, turnNation: 'de'
+  });
+  const nextId = 'abcdefab-1234-1234-1234-123456789abc';
+  lobby.endTurn(code, host.token, { requestId: nextId, revision: 3, snapshot: lobby.world(code, host.token).snapshot });
+  lobby.endTurn(code, second.token, { requestId: nextId, revision: 4, snapshot: lobby.world(code, second.token).snapshot });
+  const nextLast = lobby.world(code, third.token).snapshot;
+  assert.equal(nextLast.data.time.timestamp, initial.data.time.timestamp + 14 * 86400000);
+  nextLast.data.time.timestamp += 14 * 86400000;
+  lobby.endTurn(code, third.token, { requestId: nextId, revision: 5, snapshot: nextLast });
+  assert.equal(lobby.world(code, host.token).snapshot.data.time.timestamp, initial.data.time.timestamp + 28 * 86400000);
 });
 
 test('LAN game protocol rejects legacy commits over HTTP', async () => {
@@ -195,7 +235,7 @@ test('LAN game protocol rejects legacy commits over HTTP', async () => {
     const host = await (await post(base, { name: 'Host', nationId: 'de' })).json();
     const roomUrl = `${base}/${host.room.code}`;
     const guest = await (await post(`${roomUrl}/join`, { name: 'Guest', nationId: 'fi' })).json();
-    const snapshot = { version: 1, playerId: 'de', savedAt: 1, data: { version: 1, turn: 1 } };
+    const snapshot = { version: 1, playerId: 'de', savedAt: 1, data: { version: 1, turn: 1, time: lanTime() } };
     assert.equal((await post(`${roomUrl}/start`, { snapshot }, guest.token)).status, 403);
     assert.equal((await post(`${roomUrl}/start`, { snapshot }, host.token)).status, 200);
     const submitted = await post(`${roomUrl}/commands`, {

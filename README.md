@@ -24,13 +24,14 @@ chooses **LAN multiplayer** in the main menu, and selects a different nation.
 The host creates a room, shares its code, and starts the game after everyone
 joins. Allow port 8082 through the host's firewall if necessary.
 
-Only the active player can give orders or advance game time. Select **End turn**
-to hand the shared world to the next player. Keep the host tab open: rooms are
+Only the active player can give orders, and game time is paused during turns.
+Select **End turn** to hand the shared world to the next player. After every
+player has finished a turn, the game advances exactly 14 days at 2× speed
+before the next round starts. Keep the host tab open: rooms are
 temporary, close when the host disconnects, and are lost if the server restarts.
 A disconnected player can return in the same browser tab, but unsubmitted
 actions are lost on reload. Everyone must return for their turns; there is no
-skip-player control. Automatic frontline orders may stop while another player
-advances time; re-enable them on your turn. LAN games require the Node API,
+skip-player control. LAN games require the Node API,
 are separate from single-player saves, and do not work on GitHub Pages. Use a
 trusted network.
 

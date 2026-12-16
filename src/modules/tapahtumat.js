@@ -973,6 +973,7 @@ function postTimeState(){
   const payload={
     type:'time-state',
     ...GameTime.state,
+    lanTurnBased:Boolean(window.LAN_MODE),
     money:moneyBalance,
     income,upkeep,netIncome,
     population:nation.population,
@@ -1079,9 +1080,12 @@ GameTime.onDay(processWorldDiplomacy);
 GameTime.onDay(processRandomEvents);
 setInterval(()=>{
   const menuOpen=!$('game-menu').hidden||!$('alliance-overlay').hidden;
-  const lanWaiting=Boolean(window.LAN_MODE&&!window.LAN_TURN_ACTIVE);
-  if(GameTime.tick(menuOpen||document.hidden||lanWaiting))postTimeState();
-  if(!menuOpen&&!lanWaiting)updateSupportMissilePositions();
+  const lanAdvancing=Boolean(window.LAN_MODE&&window.LAN_ROUND_TARGET!==null);
+  const blocked=window.LAN_MODE?!lanAdvancing:menuOpen||document.hidden;
+  const remaining=lanAdvancing?(window.LAN_ROUND_TARGET-GameTime.state.timestamp)/86400000:undefined;
+  if(GameTime.tick(blocked,remaining))postTimeState();
+  if(lanAdvancing)window.LAN_AFTER_CLOCK_TICK();
+  if(window.LAN_MODE?lanAdvancing:!menuOpen)updateSupportMissilePositions();
 },100);
 
 document.addEventListener('keydown',event=>{

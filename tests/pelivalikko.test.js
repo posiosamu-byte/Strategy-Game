@@ -132,3 +132,28 @@ test('opening the menu blocks game time and missile updates without changing the
   vm.runInContext('alliance.hidden=false; runInterval()', ctx);
   assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(calls.slice(3))', ctx)), [['tick', true]]);
 });
+
+test('LAN time runs only during the automatic round advance', () => {
+  const events = fs.readFileSync(path.join(__dirname, '..', 'src', 'modules', 'tapahtumat.js'), 'utf8').replace(/\r\n/g, '\n');
+  const start = events.indexOf('setInterval(()=>{\n  const menuOpen=');
+  const end = events.indexOf('},100);', start);
+  assert.ok(start >= 0 && end > start);
+  const ctx = vm.createContext({});
+  vm.runInContext(`
+    const calls=[],document={hidden:true};
+    const window={LAN_MODE:true,LAN_ROUND_TARGET:null,LAN_AFTER_CLOCK_TICK:()=>calls.push(['finish'])};
+    const $=()=>({hidden:false});
+    const GameTime={state:{timestamp:0},tick:(blocked,limit)=>{calls.push(['tick',blocked,limit]);return false;}};
+    function updateSupportMissilePositions(){calls.push(['missiles']);}
+    function postTimeState(){}
+    let runInterval;
+    function setInterval(fn){runInterval=fn;}
+    ${events.slice(start,end+7)}
+    runInterval();
+    window.LAN_ROUND_TARGET=86400000;
+    runInterval();
+  `, ctx);
+  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(calls)', ctx)), [
+    ['tick', true, null], ['tick', false, 1], ['finish'], ['missiles']
+  ]);
+});

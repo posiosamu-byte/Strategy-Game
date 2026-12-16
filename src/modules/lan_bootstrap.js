@@ -3,6 +3,7 @@
 if (new URLSearchParams(window.location.search).get('mode') === 'lan') {
   window.LAN_MODE = true;
   window.LAN_TURN_ACTIVE = false;
+  window.LAN_ROUND_TARGET = null;
   const raw = sessionStorage.getItem('warfront-lan-room');
   if (!raw) throw new Error('LAN room session is missing. Return to the LAN room.');
   const session = JSON.parse(raw);
@@ -16,7 +17,7 @@ if (new URLSearchParams(window.location.search).get('mode') === 'lan') {
   window.LAN_PROFILES = {};
   const gameActions = new Set(['time-control','laws-action','control-action','troop-interface-action']);
   window.addEventListener('message', event => {
-    if (event.data?.type === 'restore-game'
+    if (event.data?.type === 'restore-game' || event.data?.type === 'time-control'
       || (!window.LAN_TURN_ACTIVE && gameActions.has(event.data?.type))) {
       event.stopImmediatePropagation();
     }

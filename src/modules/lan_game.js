@@ -20,7 +20,8 @@ if (window.LAN_MODE) {
   endTurn.hidden=true;
   document.body.append(endTurn);
 
-  let revision=null,localTurn=false,pending=null,polling=false;
+  const ROUND_DAYS=14,DAY_MS=86400000;
+  let revision=null,localTurn=false,pending=null,polling=false,turnEnding=false,lastPlayer=false;
   const disabledElements=new Set();
   function waiting(text){
     window.LAN_TURN_ACTIVE=false;
@@ -80,10 +81,11 @@ if (window.LAN_MODE) {
     }
     revision=world.revision;
     localTurn=true;
+    lastPlayer=world.players[world.players.length-1].nationId===session.nationId;
     showTurnControls();
   }
   async function refresh(){
-    if(polling||pending||!session)return;
+    if(polling||pending||turnEnding||!session)return;
     polling=true;
     try{
       const room=(await lanRequest('')).room;
@@ -96,6 +98,7 @@ if (window.LAN_MODE) {
             randomEvents:{version:2,daysUntil:randomEventDelay(),pending:null,active:[],lastEvent:null}
           };
         }
+        GameTime.restore({timestamp:GameTime.state.timestamp,speed:2,paused:true,dayProgress:0});
         await lanRequest('/start',{
           method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({snapshot:saveLanSnapshot()})
@@ -130,6 +133,7 @@ if (window.LAN_MODE) {
       });
       pending=null;
       localTurn=false;
+      turnEnding=false;
       await refresh();
     }catch(error){
       console.error('LAN turn handoff failed:',error);
@@ -137,23 +141,49 @@ if (window.LAN_MODE) {
       retry.hidden=false;
     }
   }
-  endTurn.addEventListener('click',()=>{
-    if(!localTurn||pending)return;
-    if(pendingAllianceProposal!==null){
-      showBattleMessage(null,'Respond to the alliance proposal before ending your turn.');
-      return;
-    }
+  function prepareHandoff(){
     try{
       pending={requestId:newRequestId(),revision,snapshot:saveLanSnapshot()};
     }catch(error){
       console.error('Could not prepare LAN turn:',error);
-      showBattleMessage(null,`Could not prepare the turn: ${error.message}`);
+      waiting(`Could not prepare the turn: ${error.message}`);
+      retry.hidden=false;
       return;
     }
     waiting('Sending your turn...');
     submitTurn();
+  }
+  window.LAN_AFTER_CLOCK_TICK=()=>{
+    const remaining=(window.LAN_ROUND_TARGET-GameTime.state.timestamp)/DAY_MS;
+    if(remaining>0){
+      message.textContent=`Advancing the round at 2× speed: ${remaining} days remaining.`;
+      return;
+    }
+    if(remaining!==0){
+      window.LAN_ROUND_TARGET=null;
+      GameTime.state.paused=true;
+      waiting('The round clock advanced incorrectly. Reload to restore the last submitted turn.');
+      console.error('LAN round clock advanced beyond its target.');
+      return;
+    }
+    window.LAN_ROUND_TARGET=null;
+    GameTime.restore({timestamp:GameTime.state.timestamp,speed:2,paused:true,dayProgress:0});
+    prepareHandoff();
+  };
+  endTurn.addEventListener('click',()=>{
+    if(!localTurn||pending||turnEnding)return;
+    if(pendingAllianceProposal!==null){
+      showBattleMessage(null,'Respond to the alliance proposal before ending your turn.');
+      return;
+    }
+    turnEnding=true;
+    if(lastPlayer){
+      waiting(`Advancing the round at 2× speed: ${ROUND_DAYS} days remaining.`);
+      window.LAN_ROUND_TARGET=GameTime.state.timestamp+ROUND_DAYS*DAY_MS;
+      GameTime.restore({timestamp:GameTime.state.timestamp,speed:2,paused:false,dayProgress:0});
+    }else prepareHandoff();
   });
-  retry.addEventListener('click',submitTurn);
+  retry.addEventListener('click',()=>pending?submitTurn():prepareHandoff());
   function advanceOtherPlayersWarGoals(){
     for(const [nationId,profile] of Object.entries(window.LAN_PROFILES)){
       if(nationId===me)continue;
