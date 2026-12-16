@@ -872,6 +872,9 @@ function damageSupportBuilding(target,attack,damage){
   if(target.buildings[attack.buildingId]!==initialLevel&&typeof invalidateEconomyCache==='function'){
     invalidateEconomyCache();
   }
+  if(target.buildings[attack.buildingId]!==initialLevel
+    &&(attack.buildingId==='airport'||attack.buildingId==='port')
+    &&typeof invalidateTroopTransferRoutes==='function')invalidateTroopTransferRoutes();
   if(!target.buildings[attack.buildingId]
     &&(attack.buildingId==='airport'||attack.buildingId==='port')
     &&typeof markSupportMarkersDirty==='function')markSupportMarkersDirty();

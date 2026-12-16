@@ -616,6 +616,7 @@ test('ground movement reaches its destination only after the slower travel time'
     const troopMovements=new Map(),frontlineAssignments=new Map(),autoAdvanceEnabled=false;
     const processTroopRegeneration=()=>false,render=()=>{},getTroopSpeed=unit=>unit.speed;
     const getShortestOwnedPath=()=>['a','b'];
+    const canTransferTroops=()=>false;
     const findTroopRegion=id=>{for(const [regionId,troops] of troopsByRegion){const unit=troops.find(t=>t.id===id);if(unit)return {regionId,troops,troop:unit};}return null;};
     ${section('function getTroopTravelSchedule(', 'function startTroopAdvanceAgainst(')}
     ${section('function cancelTroopMovement(', 'function showBattleMessage(')}
@@ -633,6 +634,7 @@ test('ground movement targets require a connected land route', () => {
   vm.runInContext(`
     const me='player',owner={a:'player',b:'player',c:'player',enemy:'enemy',island:'enemy'};
     const regions=new Map(Object.keys(owner).map(id=>[id,{}]));
+    const regionBuildings=new Map(),hasCityBuilding=()=>false;
     const neighborsByRegion=new Map([
       ['a',new Set(['b'])],['b',new Set(['a','enemy'])],['c',new Set()],
       ['enemy',new Set(['b'])],['island',new Set()]
@@ -643,6 +645,107 @@ test('ground movement targets require a connected land route', () => {
   assert.equal(vm.runInContext("getShortestOwnedPath('a','c')",ctx),null);
   assert.deepEqual(Array.from(vm.runInContext("getOwnedMoveTargets('a')",ctx)),['b']);
   assert.deepEqual(Array.from(vm.runInContext("getWarMoveTargets('b')",ctx)),['enemy']);
+});
+
+function createFacilityTravelContext(){
+  const ctx=vm.createContext({console,getEventModifier:()=>1});
+  vm.runInContext(`
+    const me='player',owner={home:'player',port:'player',island:'player',inland:'player',other:'player',enemy:'enemy'};
+    const regions=new Map(Object.keys(owner).map(id=>[id,{}]));
+    const R=Object.fromEntries(Object.keys(owner).map(id=>[id,{name:id}]));
+    const neighborsByRegion=new Map([
+      ['home',new Set(['port'])],['port',new Set(['home'])],
+      ['island',new Set(['inland'])],['inland',new Set(['island'])],
+      ['other',new Set()],['enemy',new Set()]
+    ]);
+    const regionBuildings=new Map(Object.keys(owner).map(id=>[id,{railway:0,port:0}]));
+    const cityFacilities=new Map(Object.keys(owner).map(id=>[id,{port:0,airport:0}]));
+    const hasCityBuilding=(id,type)=>cityFacilities.get(id)[type]>0;
+    const troop={id:1,speed:4},troopsByRegion=new Map(Object.keys(owner).map(id=>[id,[]]));
+    troopsByRegion.get('home').push(troop);
+    const troopMovements=new Map(),frontlineAssignments=new Map(),autoAdvanceEnabled=false;
+    const processTroopRegeneration=()=>false,render=()=>{},getTroopSpeed=unit=>unit.speed;
+    const markTroopMarkersDirty=()=>{},markMoveTargetsDirty=()=>{},isAtWarWith=()=>false;
+    const findTroopRegion=id=>{for(const [regionId,troops] of troopsByRegion){const unit=troops.find(t=>t.id===id);if(unit)return {regionId,troops,troop:unit};}return null;};
+    let troopMoveSelection=null;
+    ${section('function getShortestOwnedPath(', 'function createTroop(')}
+    ${section('function getTroopTravelSchedule(', 'function startTroopAdvanceAgainst(')}
+    ${section('function cancelTroopMovement(', 'function showBattleMessage(')}
+    ${section('function moveSelectedTroop(', '// Palauttaa kaikki omistukset')}
+    function order(from,destination){
+      troopMoveSelection={unitId:troop.id,fromRegionId:from};
+      return moveSelectedTroop(destination);
+    }
+  `,ctx);
+  return ctx;
+}
+
+test('owned matching ports and airports connect otherwise unreachable states',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    regionBuildings.get('port').port=1;
+    cityFacilities.get('island').port=1;
+    cityFacilities.get('other').airport=1;
+    cityFacilities.get('enemy').port=1;
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext("getShortestOwnedPath('home','inland')",ctx)),['home','port','island','inland']);
+  assert.ok(Array.from(vm.runInContext("getOwnedMoveTargets('home')",ctx)).includes('inland'));
+  assert.equal(vm.runInContext("getShortestOwnedPath('home','other')",ctx),null);
+  assert.equal(vm.runInContext("getShortestOwnedPath('home','enemy')",ctx),null);
+  vm.runInContext("cityFacilities.get('island').airport=1",ctx);
+  assert.deepEqual(Array.from(vm.runInContext("getShortestOwnedPath('home','other')",ctx)),['home','port','island','other']);
+});
+
+test('facility transfers are instant while land legs still take time',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    regionBuildings.get('port').port=1;cityFacilities.get('island').port=1;
+    troopsByRegion.get('home').splice(0,1);troopsByRegion.get('port').push(troop);
+  `,ctx);
+  assert.equal(vm.runInContext("order('port','island')",ctx),true);
+  assert.equal(vm.runInContext("troopsByRegion.get('island')[0]===troop && !troop.movement",ctx),true);
+  vm.runInContext(`
+    troopsByRegion.get('island').splice(0,1);troopsByRegion.get('home').push(troop);
+    order('home','inland');
+  `,ctx);
+  assert.deepEqual(Array.from(vm.runInContext('troop.movement.hopDays',ctx)).map(n=>n===0),[false,true,false]);
+  assert.ok(vm.runInContext('troop.movement.totalDays>0',ctx));
+  vm.runInContext('while(troop.movement)processTroopMovements()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('inland')[0]===troop",ctx),true);
+});
+
+test('airports instantly transfer ground troops without an aircraft',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    cityFacilities.get('home').airport=1;cityFacilities.get('other').airport=1;
+  `,ctx);
+  assert.equal(vm.runInContext("order('home','other')",ctx),true);
+  assert.equal(vm.runInContext("troopsByRegion.get('other')[0]===troop && !troop.movement",ctx),true);
+});
+
+test('a pending facility transfer is cancelled if a port is lost',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    regionBuildings.get('port').port=1;cityFacilities.get('island').port=1;
+    order('home','inland');
+    cityFacilities.get('island').port=0;
+    processTroopMovements();
+  `,ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('home')[0]===troop && !troop.movement",ctx),true);
+});
+
+test('losing a port after a transfer does not cancel the rest of the march',()=>{
+  const ctx=createFacilityTravelContext();
+  vm.runInContext(`
+    regionBuildings.get('port').port=1;cityFacilities.get('island').port=1;
+    order('home','inland');
+    while(troop.movement.currentRegionId!=='island')processTroopMovements();
+    cityFacilities.get('island').port=0;
+    processTroopMovements();
+  `,ctx);
+  assert.equal(vm.runInContext('Boolean(troop.movement)',ctx),true);
+  vm.runInContext('while(troop.movement)processTroopMovements()',ctx);
+  assert.equal(vm.runInContext("troopsByRegion.get('inland')[0]===troop",ctx),true);
 });
 
 test('ground attack orders cannot bypass transports to reach non-adjacent enemies', () => {

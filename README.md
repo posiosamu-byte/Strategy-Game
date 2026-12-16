@@ -154,7 +154,9 @@ capturing nation. If surrounded, they fight until destroyed. Peace-deal
 territory transfers move surviving troops to remaining friendly states; troops
 with no territory left after full annexation are removed.
 Ground marches and land attacks take three times their former travel time.
-Crossing water or flying ground troops requires a transport ship or aircraft.
+Ground troops can transfer instantly between owned ports or between owned
+airports, including as part of a longer land journey. Transfers do not require
+transport units; other water crossings and airborne landings still do.
 Ships travel at half their former speed.
 The experimental national events cards sit at the bottom right of the map.
 A new event arrives 6–12 calendar months after the previous decision, never on
