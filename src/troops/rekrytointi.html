@@ -50,10 +50,17 @@
     }
     button:disabled { opacity: .55; cursor: not-allowed; }
     #status { min-height: 20px; margin: 7px 0 0; opacity: .8; }
+    #queue { display: grid; gap: 6px; margin: 0 0 10px; }
+    #queue[hidden] { display: none; }
+    #queue h2 { margin: 0; font-size: 13px; }
+    .queue-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid color-mix(in srgb, CanvasText 18%, transparent); border-radius: 7px; }
+    .queue-item span { min-width: 0; font-size: 12px; }
+    .queue-item button { grid-column: auto; width: auto; margin: 0; padding: 4px 10px; background: #a63d3d; font-size: 12px; }
   </style>
   <link rel="stylesheet" href="../kayttoliittyma_teema.css?v=no-text-selection">
 </head>
 <body>
+  <section id="queue" hidden aria-label="Recruitment queue"></section>
   <h1>Available units</h1>
   <div id="units"></div>
   <p id="status" role="status" aria-live="polite"></p>
@@ -61,7 +68,7 @@
   <script>
     document.write(new URLSearchParams(location.search).get('mode') === 'lan'
       ? '<script src="joukot_lan.js"><\/script>'
-      : '<script src="joukot.js?v=unit-sprites2"><\/script>');
+      : '<script src="joukot.js?v=ground-data1"><\/script>');
   </script>
   <script src="../economy/talous.js"></script>
   <script>
@@ -73,6 +80,34 @@
     let infantryCost = unitDefinitions && unitDefinitions.infantry.money;
     let infantryOriginal = infantryCost;
     const pendingButtons = new Set();
+
+    let pendingNotice = false;
+    const queueBox = document.getElementById('queue');
+    function renderQueue(queue) {
+      queueBox.replaceChildren();
+      queueBox.hidden = queue.length === 0;
+      if (!queue.length) return;
+      const heading = document.createElement('h2');
+      heading.textContent = `In training (${queue.length})`;
+      queueBox.appendChild(heading);
+      queue.forEach(project => {
+        const item = document.createElement('div');
+        item.className = 'queue-item';
+        const label = document.createElement('span');
+        label.textContent = `${project.name} · ${project.queuePosition === 1
+          ? `${project.remainingDays}/${project.totalDays} days` : `queued #${project.queuePosition}`}`;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Remove';
+        remove.title = `Refunds €${window.ECONOMY.formatMoney(project.cost || 0)} and ${new Intl.NumberFormat('en-US').format(project.manpower || 0)} manpower`;
+        remove.addEventListener('click', () => {
+          remove.disabled = true;
+          window.parent.postMessage({ type: 'cancel-recruitment', stateId, projectId: project.id }, '*');
+        });
+        item.append(label, remove);
+        queueBox.appendChild(item);
+      });
+    }
 
     function setRecruitmentPrice(button, unitId, cost) {
       button.textContent = 'Recruit · ';
@@ -147,12 +182,19 @@
             button.disabled = pendingButtons.has(button);
           });
           const queue=Array.isArray(event.data.recruitment)?event.data.recruitment:[];
-          status.textContent=queue.length
-            ?`Recruitment queue: ${queue.map(project=>`${project.name} · ${project.remainingDays}/${project.totalDays} days${project.queuePosition>1?` · Queue #${project.queuePosition}`:''}`).join(' | ')}`
+          renderQueue(queue);
+          if (!pendingNotice) status.textContent=queue.length
+            ?`${queue.length} in training. Remove refunds the money and manpower.`
             :'Recruitment slot available.';
           return;
         }
+        if (event.source === window.parent && event.data && event.data.type === 'recruitment-cancel-result') {
+          pendingNotice = true;
+          status.textContent = event.data.message || (event.data.success ? 'Recruitment removed.' : 'Could not remove that unit.');
+          return;
+        }
         if (event.source !== window.parent || !event.data || event.data.type !== 'recruitment-result') return;
+        pendingNotice = true;
         pendingButtons.forEach(button => { button.disabled = false; });
         pendingButtons.clear();
         const definition = unitDefinitions[event.data.unitId];

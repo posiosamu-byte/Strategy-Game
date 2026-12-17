@@ -14,7 +14,9 @@
     * { box-sizing: border-box; }
     body { margin: 0; padding: 20px; }
     h1 { margin: 0 42px 4px 0; font-size: 19px; }
-    #state-name, #empty, #status, #selection { margin: 0 0 12px; opacity: .8; }
+    #state-name, #summary, #empty, #status, #selection { margin: 0 0 8px; opacity: .8; }
+    #summary { font-size: 12px; }
+    #status:empty, #selection:empty { display: none; }
     #units { display: grid; gap: 10px; }
     .unit {
       display: grid;
@@ -37,6 +39,17 @@
     .portrait img { width: 46px; height: 46px; object-fit: contain; }
     .unit-name { margin: 0 0 3px; font-weight: 700; }
     .unit-stats { margin: 0; opacity: .75; font-size: 12px; }
+    .unit-state { margin: 3px 0 0; font-size: 12px; color: #d3a33c; }
+    .health {
+      height: 6px;
+      margin: 6px 0 0;
+      border-radius: 3px;
+      background: color-mix(in srgb, CanvasText 18%, transparent);
+      overflow: hidden;
+    }
+    .health > span { display: block; height: 100%; background: #3f9b5a; }
+    .health > span.mid { background: #d3a33c; }
+    .health > span.low { background: #c0483f; }
     .actions {
       display: grid;
       grid-column: 1 / -1;
@@ -54,19 +67,34 @@
       font-size: 12px;
       font-weight: 650;
     }
-    button[data-action="disband-unit"] { background: #a63d3d; }
+    button.danger { background: #a63d3d; }
+    button.danger.armed { background: #d8453a; outline: 2px solid #ffd2cd; }
+    button[aria-pressed="true"] { background: #2f6f43; }
     button:disabled { opacity: .45; cursor: not-allowed; }
     #command-actions {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
+      margin: 0 0 10px;
+    }
+    #command-actions button { min-height: 38px; background: #2f6f43; }
+    #command-actions button[data-action="auto-advance"] { background: #8a4c20; }
+    #command-actions button[data-action="set-frontline"] { background: #31547f; }
+    #command-actions button.danger { background: #a63d3d; }
+    #type-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
       margin: 0 0 12px;
     }
-    #command-actions button {
-      min-height: 38px;
-      background: #2f6f43;
+    #type-actions[hidden] { display: none; }
+    #type-actions button {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #3d4d61;
+      font-weight: 600;
     }
-    #command-actions button[data-action="auto-advance"] { background: #8a4c20; }
+    #type-actions button[aria-pressed="true"] { background: #2f6f43; }
     #frontline-options {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -76,6 +104,9 @@
     #frontline-options[hidden] { display: none; }
     #frontline-options button { background: #31547f; }
     #frontline-options button.active { background: #2f6f43; }
+    @media (max-width: 480px) {
+      #command-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     @media (max-width: 380px) {
       body { padding: 14px; }
       .actions { grid-template-columns: 1fr; }
@@ -86,107 +117,190 @@
 <body>
   <h1>Unit management</h1>
   <p id="state-name">Click a troop icon on the map to manage units.</p>
+  <p id="summary"></p>
   <p id="empty">No units are stationed in this state.</p>
   <p id="status" role="status" aria-live="polite"></p>
   <p id="selection" role="status" aria-live="polite"></p>
   <div id="command-actions">
     <button type="button" data-action="select-all-units">Select all units</button>
     <button type="button" data-action="clear-selected-units">Clear selection</button>
+    <button type="button" data-action="merge-all-units">Merge all same type</button>
     <button type="button" data-action="set-frontline" aria-expanded="false">Assign frontline</button>
     <button type="button" data-action="auto-advance">Auto Advance</button>
+    <button type="button" data-action="disband-selected" class="danger">Disband selected</button>
   </div>
   <div id="frontline-options" hidden></div>
+  <div id="type-actions" hidden aria-label="Select units by type"></div>
   <div id="units"></div>
   <script>
     document.write(new URLSearchParams(location.search).get('mode') === 'lan'
       ? '<script src="joukot_lan.js"><\/script>'
-      : '<script src="joukot.js?v=unit-sprites2"><\/script>');
+      : '<script src="joukot.js?v=ground-data1"><\/script>');
   </script>
   <script src="../economy/talous.js"></script>
   <script>
     const stateName = document.getElementById('state-name');
+    const summary = document.getElementById('summary');
     const empty = document.getElementById('empty');
     const status = document.getElementById('status');
     const selection = document.getElementById('selection');
     const unitsContainer = document.getElementById('units');
+    const typeActions = document.getElementById('type-actions');
     const commandActions = document.getElementById('command-actions');
     let currentState = null;
     let frontlineOptionsOpen = false;
+    let armedDisband = null;   // unit id, 'selected' or null: a Disband waiting for its confirming click
 
-    function sendAction(action, unitId) {
+    function sendAction(action, unitId, extra = {}) {
       if (!currentState) return;
       window.parent.postMessage({
         type: 'troop-interface-action',
         action,
         regionId: currentState.regionId,
         unitId,
-        enemyId: currentState.selectedFrontlineEnemyId || null
+        enemyId: currentState.selectedFrontlineEnemyId || null,
+        ...extra
       }, '*');
     }
 
-    function addAction(parent, label, action, unit, disabled) {
+    // Disband needs two clicks so a stray click cannot destroy an army.
+    function requestDisband(key, action, unitId) {
+      if (armedDisband !== key) {
+        armedDisband = key;
+        render(currentState);
+        return;
+      }
+      armedDisband = null;
+      sendAction(action, unitId);
+    }
+
+    function addAction(parent, label, action, unit, disabled, hint, className) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = label;
       button.dataset.action = action;
       button.disabled = disabled;
-      if(action === 'select-unit')button.setAttribute('aria-pressed',String(unit.selected));
-      button.addEventListener('click', () => sendAction(action, unit.id));
+      if (hint && disabled) button.title = hint;
+      if (className) button.className = className;
+      if (action === 'select-unit') button.setAttribute('aria-pressed', String(unit.selected));
+      button.addEventListener('click', () => {
+        if (action === 'disband-unit') {
+          button.classList.toggle('armed', armedDisband !== unit.id);
+          requestDisband(unit.id, action, unit.id);
+          return;
+        }
+        armedDisband = null;
+        sendAction(action, unit.id);
+      });
       parent.appendChild(button);
     }
 
+    function describeMovement(movement) {
+      return movement.battling
+        ? `Fighting at ${movement.destinationRegionName || 'the border'} · day ${movement.battleDays || 0}`
+        : `Marching via ${movement.currentRegionName || 'route'} to ${movement.destinationRegionName || 'destination'} · ${movement.remainingDays}/${movement.totalDays} days`;
+    }
+
     function render(data) {
-      if(currentState && currentState.regionId !== data.regionId)frontlineOptionsOpen = false;
+      if (currentState && currentState.regionId !== data.regionId) {
+        frontlineOptionsOpen = false;
+        armedDisband = null;
+      }
       currentState = data;
+      const known = data.units.filter(unit => window.GROUND_UNITS && window.GROUND_UNITS[unit.type]);
+      const units = known.slice().sort((a, b) =>
+        window.GROUND_UNITS[a.type].name.localeCompare(window.GROUND_UNITS[b.type].name) || a.id - b.id);
+      const selectedIds = new Set(data.selectedUnitIds || []);
+      // Forget a pending Disband when its target is gone.
+      if (armedDisband === 'selected' ? !known.some(unit => selectedIds.has(unit.id))
+        : armedDisband !== null && !known.some(unit => unit.id === armedDisband)) armedDisband = null;
+      const moveTargets = data.moveTargets || [];
+      const totalCount = units.reduce((sum, unit) => sum + (unit.count || 1), 0);
+      const upkeep = Math.round(units.reduce((sum, unit) =>
+        sum + (window.GROUND_UNITS[unit.type].upkeep || 0) * (unit.count || 1), 0));
+      const here = units.filter(unit => selectedIds.has(unit.id));
+
       stateName.textContent = data.controllable
         ? data.name
         : `${data.name} · ${data.ownerName || 'Enemy forces'}`;
+      summary.textContent = units.length
+        ? `${totalCount} units in ${units.length} groups · Upkeep €${window.ECONOMY.formatMoney(upkeep)}/mo`
+          + (data.controllable && here.length ? ` · ${here.length} selected here` : '')
+        : '';
       unitsContainer.replaceChildren();
-      empty.hidden = data.units.length > 0;
-      const moveTargets = data.moveTargets || [];
-      const selectedIds = new Set(data.selectedUnitIds || []);
+      empty.hidden = units.length > 0;
       selection.textContent = data.controllable
         ? `${data.selectedSummary || 'Selected: no units.'}${selectedIds.size ? '' : ' Frontline will use units in this state.'}`
         : '';
       status.textContent = !data.controllable
         ? `Enemy garrison owned by ${data.ownerName || 'another nation'}; inspection only.`
+        : armedDisband ? 'Click the red Disband button again to confirm. Disbanded units are gone for good.'
         : data.movingTroopId
         ? `Move mode is active. Click a highlighted state in your country (${moveTargets.length} available).`
         : '';
-      const frontlineButton = commandActions.querySelector('[data-action="set-frontline"]');
-      const advanceButton = commandActions.querySelector('[data-action="auto-advance"]');
-      const frontlineOptions=document.getElementById('frontline-options');
+
+      // ---- Toolbar ----
+      const buttonFor = action => commandActions.querySelector(`[data-action="${action}"]`);
+      const frontlineButton = buttonFor('set-frontline');
+      const advanceButton = buttonFor('auto-advance');
+      const frontlineOptions = document.getElementById('frontline-options');
       frontlineOptions.replaceChildren();
-      const choices=data.borderingNationIds||[];
-      frontlineButton.disabled=!data.controllable||choices.length===0;
-      frontlineButton.textContent='Assign frontline';
-      frontlineButton.setAttribute('aria-expanded',String(frontlineOptionsOpen && choices.length>0));
-      frontlineOptions.hidden=!frontlineOptionsOpen||choices.length===0;
-      commandActions.querySelector('[data-action="select-all-units"]').disabled=!data.controllable;
-      commandActions.querySelector('[data-action="clear-selected-units"]').disabled=!data.controllable||selectedIds.size===0;
-      choices.forEach(choice=>{
-        const button=document.createElement('button');
-        button.type='button';
-        button.dataset.action='set-frontline';
-        button.dataset.enemyId=choice.id;
-        button.textContent=choice.name;
-        button.disabled=!data.controllable;
-        if(data.frontlineReady && choice.id===data.frontlineTargetId)button.classList.add('active');
+      const choices = data.borderingNationIds || [];
+      const mergeable = new Set(units.filter(unit => !unit.movement).map(unit => unit.type));
+      const canMergeAny = units.some(unit => !unit.movement
+        && units.filter(other => !other.movement && other.type === unit.type).length > 1);
+      frontlineButton.disabled = !data.controllable || choices.length === 0;
+      frontlineButton.title = choices.length === 0 ? 'No bordering nations' : '';
+      frontlineButton.textContent = 'Assign frontline';
+      frontlineButton.setAttribute('aria-expanded', String(frontlineOptionsOpen && choices.length > 0));
+      frontlineOptions.hidden = !frontlineOptionsOpen || choices.length === 0;
+      buttonFor('select-all-units').disabled = !data.controllable || units.length === 0;
+      buttonFor('clear-selected-units').disabled = !data.controllable || selectedIds.size === 0;
+      const mergeAll = buttonFor('merge-all-units');
+      mergeAll.disabled = !data.controllable || data.autoAdvanceEnabled || !canMergeAny;
+      mergeAll.title = data.autoAdvanceEnabled ? 'Not possible during Auto Advance'
+        : !canMergeAny ? 'Needs two idle units of the same type' : '';
+      const disbandSelected = buttonFor('disband-selected');
+      disbandSelected.disabled = !data.controllable || here.length === 0;
+      disbandSelected.title = here.length === 0 ? 'Select units in this state first' : '';
+      disbandSelected.textContent = armedDisband === 'selected' ? 'Click again to confirm' : 'Disband selected';
+      disbandSelected.classList.toggle('armed', armedDisband === 'selected');
+      choices.forEach(choice => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.action = 'set-frontline';
+        button.dataset.enemyId = choice.id;
+        button.textContent = choice.name;
+        button.disabled = !data.controllable;
+        if (data.frontlineReady && choice.id === data.frontlineTargetId) button.classList.add('active');
         frontlineOptions.appendChild(button);
       });
       advanceButton.disabled = !data.controllable || !data.frontlineReady || !data.canAutoAdvance;
+      advanceButton.title = !data.frontlineReady ? 'Assign a frontline first'
+        : !data.canAutoAdvance ? 'You are not at war with that nation' : '';
 
-      data.units.forEach(unit => {
-        const definition = window.GROUND_UNITS && window.GROUND_UNITS[unit.type];
-        if (!definition) {
-          console.error(`Unknown troop type "${unit.type}".`);
-          return;
-        }
+      // ---- Select by type ----
+      typeActions.replaceChildren();
+      const types = [...new Set(units.map(unit => unit.type))];
+      typeActions.hidden = !data.controllable || types.length < 2;
+      types.forEach(type => {
+        const ofType = units.filter(unit => unit.type === type);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.action = 'select-type';
+        button.dataset.unitType = type;
+        button.textContent = `${window.GROUND_UNITS[type].name} (${ofType.reduce((sum, unit) => sum + (unit.count || 1), 0)})`;
+        button.setAttribute('aria-pressed', String(ofType.every(unit => selectedIds.has(unit.id))));
+        typeActions.appendChild(button);
+      });
 
-        const sameTypeCount = data.units.filter(candidate => candidate.type === unit.type).length;
+      // ---- Unit cards ----
+      units.forEach(unit => {
+        const definition = window.GROUND_UNITS[unit.type];
+        const sameTypeIdle = units.filter(candidate => candidate.type === unit.type && !candidate.movement).length;
         const card = document.createElement('article');
         card.className = 'unit';
-        card.classList.toggle('selected',selectedIds.has(unit.id));
+        card.classList.toggle('selected', selectedIds.has(unit.id));
         const portrait = document.createElement('div');
         portrait.className = 'portrait';
         const image = document.createElement('img');
@@ -205,35 +319,51 @@
         name.className = 'unit-name';
         const count = unit.count || 1;
         name.textContent = `${definition.name}${count > 1 ? ` ×${count}` : ''}`;
+        const maxHealth = unit.maxHealth ?? definition.maxHealth * count;
+        const health = Math.ceil(unit.health ?? maxHealth);
+        const percent = maxHealth > 0 ? Math.max(0, Math.min(100, Math.round(health / maxHealth * 100))) : 0;
         const stats = document.createElement('p');
         stats.className = 'unit-stats';
         stats.textContent =
-          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${Math.ceil(unit.health ?? definition.maxHealth * count)}/${unit.maxHealth ?? definition.maxHealth * count} · Upkeep €${window.ECONOMY.formatMoney((definition.upkeep || 0) * count)}/mo · Manpower ${(definition.manpower || 0) * count}`;
+          `Attack ${definition.attack} · Defence ${definition.defence} · Speed ${definition.speed} · Health ${health}/${maxHealth} (${percent}%) · Upkeep €${window.ECONOMY.formatMoney(Math.round((definition.upkeep || 0) * count))}/mo · Manpower ${(definition.manpower || 0) * count}`;
         if (definition.airRange) {
           stats.textContent += ` · Air attack ${definition.airAttack} · Anti-air range ${definition.airRange}`;
         }
+        const bar = document.createElement('div');
+        bar.className = 'health';
+        const fill = document.createElement('span');
+        fill.style.width = `${percent}%`;
+        fill.className = percent < 30 ? 'low' : percent < 65 ? 'mid' : '';
+        bar.appendChild(fill);
+        info.append(name, stats, bar);
         if (unit.movement) {
-          stats.textContent += unit.movement.battling
-            ? ` · Fighting at ${unit.movement.destinationRegionName || 'the border'} · Day ${unit.movement.battleDays || 0}`
-            : ` · Marching via ${unit.movement.currentRegionName || 'route'} to ${unit.movement.destinationRegionName || 'destination'} · ${unit.movement.remainingDays}/${unit.movement.totalDays} days`;
+          const moving = document.createElement('p');
+          moving.className = 'unit-state';
+          moving.textContent = describeMovement(unit.movement);
+          info.appendChild(moving);
         }
-        info.append(name, stats);
 
         const actions = document.createElement('div');
         actions.className = 'actions';
-        addAction(actions, selectedIds.has(unit.id) ? 'Selected' : 'Select', 'select-unit',
-          {...unit,selected:selectedIds.has(unit.id)}, !data.controllable);
+        const isSelected = selectedIds.has(unit.id);
+        addAction(actions, isSelected ? 'Selected' : 'Select', 'select-unit',
+          { ...unit, selected: isSelected }, !data.controllable);
+        addAction(actions, unit.movement ? 'Cancel march' : 'Move',
+          unit.movement ? 'cancel-troop-movement' : 'begin-troop-move', unit,
+          !data.controllable || (!unit.movement && moveTargets.length === 0) || Boolean(data.movingTroopId),
+          data.movingTroopId ? 'Finish or cancel the current move first' : 'No reachable states');
+        addAction(actions, 'Split half', 'divide-half', unit,
+          !data.controllable || count < 2 || Boolean(unit.movement),
+          count < 2 ? 'Needs a stack of 2 or more' : 'Cannot split a marching unit');
         addAction(actions, 'Merge same type', 'merge-units', unit,
-          !data.controllable || data.autoAdvanceEnabled || sameTypeCount < 2 || Boolean(data.movingTroopId));
-        addAction(actions, 'Divide', 'divide-unit', unit,
-          !data.controllable || count < 2 || Boolean(data.movement));
-        addAction(actions, count > 1 ? `Disband ×${count}` : 'Disband',
-          'disband-unit', unit, !data.controllable || Boolean(data.movingTroopId));
-        addAction(actions, unit.movement ? 'Cancel march'
-          : 'Move',
-          unit.movement ? 'cancel-troop-movement' : 'begin-troop-move',
-          unit,
-          !data.controllable || (!unit.movement && moveTargets.length === 0) || Boolean(data.movingTroopId));
+          !data.controllable || data.autoAdvanceEnabled || Boolean(unit.movement) || sameTypeIdle < 2,
+          data.autoAdvanceEnabled ? 'Not possible during Auto Advance'
+            : unit.movement ? 'Cannot merge a marching unit' : 'Needs another idle unit of the same type');
+        addAction(actions, armedDisband === unit.id ? 'Confirm disband'
+          : count > 1 ? `Disband ×${count}` : 'Disband',
+          'disband-unit', unit, !data.controllable || Boolean(data.movingTroopId),
+          'Finish or cancel the current move first',
+          armedDisband === unit.id ? 'danger armed' : 'danger');
         card.append(portrait, info, actions);
         unitsContainer.appendChild(card);
       });
@@ -255,28 +385,41 @@
       const button = event.target.closest('button[data-action]');
       if (!button || button.disabled) return;
       if (!currentState) return;
-      if(button.dataset.action==='set-frontline'){
-        frontlineOptionsOpen=!frontlineOptionsOpen;
+      const action = button.dataset.action;
+      if (action === 'disband-selected') {
+        requestDisband('selected', action, undefined);
+        return;
+      }
+      armedDisband = null;
+      if (action === 'set-frontline') {
+        frontlineOptionsOpen = !frontlineOptionsOpen;
         render(currentState);
         return;
       }
       window.parent.postMessage({
         type: 'troop-interface-action',
-        action: button.dataset.action,
+        action,
         regionId: currentState.regionId,
         enemyId: button.dataset.enemyId || null
       }, '*');
     });
-    document.getElementById('frontline-options').addEventListener('click', event=>{
-      const button=event.target.closest('button[data-action]');
-      if(!button||button.disabled||!currentState)return;
-      frontlineOptionsOpen=false;
+    typeActions.addEventListener('click', event => {
+      const button = event.target.closest('button[data-unit-type]');
+      if (!button || !currentState) return;
+      armedDisband = null;
+      sendAction('select-type', undefined, { unitType: button.dataset.unitType });
+    });
+    document.getElementById('frontline-options').addEventListener('click', event => {
+      const button = event.target.closest('button[data-action]');
+      if (!button || button.disabled || !currentState) return;
+      frontlineOptionsOpen = false;
+      armedDisband = null;
       window.parent.postMessage({
-        type:'troop-interface-action',
-        action:'set-frontline',
-        regionId:currentState.regionId,
-        enemyId:button.dataset.enemyId
-      },'*');
+        type: 'troop-interface-action',
+        action: 'set-frontline',
+        regionId: currentState.regionId,
+        enemyId: button.dataset.enemyId
+      }, '*');
     });
   </script>
 </body>

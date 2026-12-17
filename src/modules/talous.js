@@ -196,10 +196,19 @@ function recruitSupportUnit(regionId,unitId,category,baseId=null){
   if(!project)throw new Error(`Failed to queue ${definition.name} after payment.`);
   return {success:true,message:`${definition.name} queued in ${R[regionId].name} (position ${project.queuePosition}).`};
 }
+function ensureRecruitmentProjectId(project){
+  if(!Number.isSafeInteger(project.id)){
+    project.id=troopRecruitmentQueue.reduce((highest,item)=>Math.max(highest,Number.isSafeInteger(item.id)?item.id:0),0)+1;
+  }
+  return project.id;
+}
 function getRegionRecruitmentQueue(regionId){
   return troopRecruitmentQueue
     .filter(project=>project.regionId===regionId)
     .map((project,index)=>({
+      id:ensureRecruitmentProjectId(project),
+      cost:project.cost,
+      manpower:Math.max(0,Math.floor(getRecruitmentDefinition(project.category||'ground',project.unitId)?.manpower||0)),
       unitId:project.unitId,
       category:project.category||'ground',
       name:getRecruitmentDefinition(project.category||'ground',project.unitId).name,
@@ -211,12 +220,34 @@ function getRegionRecruitmentQueue(regionId){
       queuePosition:index+1
     }));
 }
+// Removes a queued recruitment project, refunding its full price. Manpower is
+// reserved by the queue itself, so removing the project frees it automatically.
+function cancelTroopRecruitment(regionId,projectId,nationId=me){
+  const index=troopRecruitmentQueue.findIndex(project=>project.regionId===regionId&&project.id===projectId);
+  if(index<0)return {success:false,message:'That unit is no longer in the recruitment queue.'};
+  const project=troopRecruitmentQueue[index];
+  if(project.nationId!==nationId||owner[regionId]!==nationId){
+    return {success:false,message:'You can only cancel your own recruitment.'};
+  }
+  const definition=getRecruitmentDefinition(project.category||'ground',project.unitId);
+  const refund=Number.isSafeInteger(project.cost)&&project.cost>0?project.cost:0;
+  const manpower=Math.max(0,Math.floor(definition?.manpower||0));
+  if(refund)treasury.credit(new Map([[`region:${regionId}`,refund]]));
+  troopRecruitmentQueue.splice(index,1);
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache(nationId);
+  return {
+    success:true,refund,manpower,
+    name:definition?.name||project.unitId,
+    message:`${definition?.name||'Unit'} removed. Refunded €${window.ECONOMY.formatMoney(refund)} and ${new Intl.NumberFormat().format(manpower)} manpower.`
+  };
+}
 function startTroopRecruitment(regionId,unitId,cost,category='ground',baseId=null){
   const unit=getRecruitmentDefinition(category,unitId);
   const nationId=owner[regionId];
   if(!unit||!nationId||!Number.isSafeInteger(cost)||cost<0)return null;
   const queuePosition=getRegionRecruitmentQueue(regionId).length+1;
   const project={
+    id:troopRecruitmentQueue.reduce((highest,item)=>Math.max(highest,Number.isSafeInteger(item.id)?item.id:0),0)+1,
     regionId,
     nationId,
     unitId,

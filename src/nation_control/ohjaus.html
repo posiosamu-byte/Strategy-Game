@@ -256,6 +256,10 @@
     .recruit-option:first-of-type { border-top: 0; }
     .recruit-option p { margin: 2px 0; }
     .recruit-option .act { flex: 0 0 auto; width: auto; margin: 0; }
+    .queue-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: 1px solid var(--edge); }
+    .queue-row:first-of-type { border-top: 0; }
+    .queue-row span { min-width: 0; font-size: 12px; }
+    .queue-row .act { flex: 0 0 auto; width: auto; margin: 0; min-height: 28px; padding: 4px 9px; background: #a63d3d; }
 
     .decision-card {
       margin: 10px 0;
@@ -374,7 +378,7 @@
       <p class="mute">Select one of your territories to manage it, or a foreign territory for diplomacy.</p>
     </section>
     <section id="troop-panel" hidden aria-label="Troops stationed in this state">
-      <iframe id="troop-frame" class="unit-frame" src="../troops/joukko.html?v=unit-sprites2&amp;ui=military" title="Troops stationed in selected state"></iframe>
+      <iframe id="troop-frame" class="unit-frame" src="../troops/joukko.html?v=ground-data1&amp;ui=military" title="Troops stationed in selected state"></iframe>
     </section>
     <section id="recruit-panel" hidden aria-label="Recruit units">
       <header>
@@ -441,7 +445,7 @@
   <script>
     document.write(new URLSearchParams(location.search).get('mode') === 'lan'
       ? '<script src="../troops/joukot_lan.js"><\/script>'
-      : '<script src="../troops/joukot.js?v=unit-sprites2"><\/script>');
+      : '<script src="../troops/joukot.js?v=ground-data1"><\/script>');
   </script>
   <script src="../troops/laivasto.js?v=unit-sprites2"></script>
   <script src="../troops/ilmavoimat.js?v=unit-sprites2"></script>
@@ -701,9 +705,23 @@
       addParagraph(parent, `Available manpower: ${new Intl.NumberFormat().format(selected.availableManpower || 0)}`, 'mute');
       const recruitmentQueue = selected.recruitment || [];
       if (recruitmentQueue.length) {
-        addParagraph(parent,
-          `Training queue: ${recruitmentQueue.map(project => `${project.name} · ${project.remainingDays}/${project.totalDays} days`).join(' | ')}`,
-          'mute');
+        addParagraph(parent, `Training queue (${recruitmentQueue.length}) — Remove refunds money and manpower:`, 'mute');
+        recruitmentQueue.forEach(project => {
+          const row = document.createElement('div');
+          row.className = 'queue-row';
+          const label = document.createElement('span');
+          label.textContent = `${project.name} · ${project.queuePosition === 1
+            ? `${project.remainingDays}/${project.totalDays} days` : `queued #${project.queuePosition}`}`;
+          const remove = document.createElement('button');
+          remove.className = 'act';
+          remove.type = 'button';
+          remove.dataset.action = 'cancel-recruitment';
+          remove.dataset.projectId = String(project.id);
+          remove.textContent = 'Remove';
+          remove.title = `Refunds €${window.ECONOMY.formatMoney(project.cost || 0)} and ${new Intl.NumberFormat().format(project.manpower || 0)} manpower`;
+          row.append(label, remove);
+          parent.appendChild(row);
+        });
       } else {
         addParagraph(parent, 'Recruitment slot available.', 'mute');
       }
@@ -990,6 +1008,20 @@
         }, '*');
         return;
       }
+      if (button.dataset.action === 'cancel-recruitment') {
+        if (!latestState || !latestState.selected
+          || latestState.selected.ownerId !== latestState.playerId) {
+          console.error('Recruitment can only be cancelled in a player-owned state.');
+          return;
+        }
+        window.parent.postMessage({
+          type:'control-action',
+          action:'cancel-recruitment',
+          id:latestState.selected.id,
+          projectId:Number(button.dataset.projectId)
+        }, '*');
+        return;
+      }
       if (button.dataset.action === 'recruit-ship') {
         if (!latestState || !latestState.selected || latestState.selected.ownerId !== latestState.playerId) {
           console.error('Ships can only be recruited in a player-owned state.');
@@ -1023,7 +1055,7 @@
         recruitingStateId = latestState.selected.id;
         recruitPanel.hidden = false;
         if (!recruitFrame.src || !recruitFrame.src.endsWith(`state=${encodeURIComponent(recruitingStateId)}`)) {
-          recruitFrame.src = `../troops/rekrytointi.html?v=unit-sprites2&ui=military&prices=discount${lanMode?'&mode=lan':''}&state=${encodeURIComponent(recruitingStateId)}`;
+          recruitFrame.src = `../troops/rekrytointi.html?v=ground-data1&ui=military&prices=discount${lanMode?'&mode=lan':''}&state=${encodeURIComponent(recruitingStateId)}`;
         }
         sendRecruitmentState();
         return;
@@ -1110,6 +1142,23 @@
         }, '*');
         return;
       }
+      if (event.source === recruitFrame.contentWindow && event.data && event.data.type === 'cancel-recruitment') {
+        if (!latestState || !latestState.selected
+          || latestState.selected.ownerId !== latestState.playerId
+          || latestState.selected.id !== recruitingStateId
+          || event.data.stateId !== recruitingStateId
+          || !Number.isSafeInteger(event.data.projectId)) {
+          console.error('Recruitment page requested an invalid cancellation.');
+          return;
+        }
+        window.parent.postMessage({
+          type: 'control-action',
+          action: 'cancel-recruitment',
+          id: recruitingStateId,
+          projectId: event.data.projectId
+        }, '*');
+        return;
+      }
       if (event.source === recruitFrame.contentWindow && event.data && event.data.type === 'recruit-unit') {
         if (!latestState || !latestState.selected
           || latestState.selected.ownerId !== latestState.playerId
@@ -1137,7 +1186,15 @@
         if (latestState) render(latestState);
         return;
       }
+      if (event.source === window.parent && event.data && event.data.type === 'recruitment-cancel-result') {
+        recruitmentNoticeSuccess = Boolean(event.data.success);
+        recruitmentNotice = event.data.message;
+        if (recruitFrame.contentWindow) recruitFrame.contentWindow.postMessage(event.data, '*');
+        if (latestState) render(latestState);
+        return;
+      }
       if (event.source === window.parent && event.data && event.data.type === 'recruitment-result') {
+        if (recruitFrame.contentWindow) recruitFrame.contentWindow.postMessage(event.data, '*');
         recruitmentNoticeSuccess = Boolean(event.data.success);
         recruitmentNotice = event.data.success
           ? `${window.GROUND_UNITS[event.data.unitId]?.name || 'Unit'} recruited for €${window.ECONOMY.formatMoney(event.data.cost)}.`

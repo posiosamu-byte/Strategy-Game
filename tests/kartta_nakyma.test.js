@@ -39,13 +39,13 @@ function createViewport(width, height) {
 test('country data loads before the core and game scripts', () => {
   const map=fs.readFileSync(path.join(__dirname,'..','src','map','kartta.html'),'utf8');
   const scripts=[...map.matchAll(/<script\b([^>]*)>/gi)].map(match=>match[1]);
-  const names=['maatiedot.js','ydin.js','peli.js'];
+  const names=['maatiedot.js','ydin.js','modules/joukot.js','peli.js'];
   const indices=names.map(name=>scripts.findIndex(attributes=>{
     const src=attributes.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
-    return src&&src[1].split('?')[0].split('/').pop()===name;
+    return src&&src[1].split('?')[0].endsWith(name);
   }));
   assert.ok(indices.every(index=>index>=0));
-  assert.ok(indices[0]<indices[1]&&indices[1]<indices[2]);
+  assert.ok(indices.every((index,position)=>position===0||indices[position-1]<index));
   indices.forEach(index=>{
     assert.match(scripts[index],/\bdefer\b/i);
     assert.doesNotMatch(scripts[index],/\basync\b|\btype\s*=\s*["']module["']/i);
@@ -56,6 +56,16 @@ test('country data loads before the core and game scripts', () => {
   const context=vm.createContext({window:{}});
   vm.runInContext(data,context);
   assert.doesNotThrow(()=>vm.runInContext(guard,context));
+});
+
+test('ground unit data loads independently in single-player and LAN modes', () => {
+  for(const file of ['joukot.js','joukot_lan.js']){
+    const data=fs.readFileSync(path.join(__dirname,'..','src','troops',file),'utf8');
+    const context=vm.createContext({window:{}});
+    vm.runInContext(data,context);
+    assert.ok(context.window.GROUND_UNITS.infantry);
+    assert.ok(context.window.GROUND_UNITS.tank);
+  }
 });
 
 test('default view fills wide and tall viewports while keeping every edge reachable', () => {

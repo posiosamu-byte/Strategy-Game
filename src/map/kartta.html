@@ -5090,7 +5090,7 @@
   </section>
 </aside>
 </div>
-<iframe id="control-panel" src="../nation_control/ohjaus.html?v=unit-sprites2" title="Nation management and diplomacy"></iframe>
+<iframe id="control-panel" src="../nation_control/ohjaus.html?v=ground-data1" title="Nation management and diplomacy"></iframe>
 </div>
 <div id="tip" hidden></div>
 <div id="alliance-overlay" hidden>
@@ -5196,7 +5196,7 @@
 <div id="troop-interface" hidden>
   <section id="troop-interface-card" role="dialog" aria-modal="true" aria-label="Manage stationed units">
     <button id="troop-interface-close" type="button">Close</button>
-    <iframe id="troop-interface-frame" src="../troops/joukko_kayttoliittyma.html?v=unit-sprites2&amp;ui=military" title="Manage units in selected state"></iframe>
+    <iframe id="troop-interface-frame" src="../troops/joukko_kayttoliittyma.html?v=ground-data1&amp;ui=military" title="Manage units in selected state"></iframe>
   </section>
 </div>
 <div id="management-panel" hidden>
@@ -5340,7 +5340,7 @@
 <script>
   document.write(window.LAN_MODE
     ? '<script src="../troops/joukot_lan.js" defer><\/script>'
-    : '<script src="../troops/joukot.js?v=unit-sprites2" defer><\/script>');
+    : '<script src="../troops/joukot.js?v=ground-data1" defer><\/script>');
   if (window.LAN_MODE) {
     for (const id of ['control-panel', 'troop-interface-frame']) {
       document.getElementById(id).src += '&mode=lan';

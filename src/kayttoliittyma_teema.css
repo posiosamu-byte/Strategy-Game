@@ -113,6 +113,21 @@
   .game-map #event-options button:not(:disabled):hover { transform: translateY(-3px) scale(1.015); }
 }
 
+.game-map #management-panel :is(.management-group-actions, .management-card-controls, .management-queue-row) button {
+  border: 1px solid #dce2e6;
+  border-radius: 3px;
+  background: var(--ui-button-fill);
+  color: #1a1f23;
+  box-shadow: inset 0 0 0 2px #5a646c66, 0 3px 8px #0006;
+  font-weight: 700;
+}
+
+.game-map #management-panel button.danger {
+  border-color: #e8aaa4;
+  background: #a63d3d;
+  color: #fff;
+}
+
 .game-map #management-panel .management-panel-actions button[aria-pressed="true"] {
   border-color: #f0f3f5;
   background: #59646c;

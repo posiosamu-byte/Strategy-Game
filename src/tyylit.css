@@ -1281,6 +1281,66 @@ select {
   background: #3d4d61;
 }
 
+.management-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+
+.management-group-head h3 { margin: 0; }
+
+.management-group-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.management-group-actions button,
+.management-card-controls button,
+.management-queue-row button {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--btn);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.management-group-actions button:disabled,
+.management-card-controls button:disabled { opacity: .45; cursor: not-allowed; }
+
+.management-card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.management-queue-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--edge);
+}
+
+.management-queue-row:first-of-type { border-top: 0; }
+
+.management-panel-card button.danger,
+.management-panel-actions button.danger,
+.management-card-controls button.danger,
+.management-queue-row button.danger {
+  background: #a63d3d;
+  color: #fff;
+}
+
 .alliance-list-row {
   display: flex;
   gap: 20px;

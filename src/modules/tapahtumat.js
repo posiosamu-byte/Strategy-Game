@@ -18,6 +18,75 @@ let managementFrontlineOptionsOpen=false;
 let managementMilitaryRenderKey=null;
 let managementRecruitmentRenderKey=null;
 let managementConstructionRenderKey=null;
+let managementDisbandArmed=null;
+let managementRecruitNotice='';
+let managementMilitaryNotice='';
+
+function getMergeGroups(entries){
+  const groups=new Map();
+  entries.filter(entry=>!entry.troop.movement).forEach(entry=>{
+    const key=`${entry.regionId}:${entry.troop.type}`;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(entry);
+  });
+  return [...groups.values()].filter(group=>group.length>1);
+}
+
+function disbandTroop(regionId,troop){
+  const troops=troopsByRegion.get(regionId);
+  const index=troops?troops.indexOf(troop):-1;
+  if(index<0)return false;
+  cancelTroopMovement(troop);
+  troops.splice(index,1);
+  if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(troop);
+  selectedTroopIds.delete(troop.id);
+  frontlineAssignments.delete(troop.id);
+  return true;
+}
+
+// Splits `amount` soldiers off a stack into a new stack in the same state.
+function splitTroop(regionId,troop,amount){
+  const troops=troopsByRegion.get(regionId);
+  const definition=GROUND_UNITS[troop.type];
+  const count=getTroopCount(troop);
+  if(!troops||!definition||troop.movement||count<2)return false;
+  const moved=Math.min(count-1,Math.max(1,Math.floor(amount)));
+  const healthPerUnit=Math.max(0,getTroopHealth(troop)/count);
+  troop.count=count-moved;
+  troop.health=healthPerUnit*troop.count;
+  troop.maxHealth=definition.maxHealth*troop.count;
+  const divided=createTroop(troop.type,moved);
+  divided.health=healthPerUnit*moved;
+  divided.maxHealth=definition.maxHealth*moved;
+  if(troop.missileCooldown>0)divided.missileCooldown=troop.missileCooldown;
+  troops.push(divided);
+  if(typeof registerTroopRegion==='function')registerTroopRegion(divided,regionId);
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+  return true;
+}
+
+function mergeTroopGroups(groups){
+  groups.forEach(entries=>{
+    const primary=entries[0];
+    const definition=GROUND_UNITS[primary.troop.type];
+    if(!definition)return;
+    preserveMergedMissileCooldown(primary.troop,entries.map(entry=>entry.troop));
+    primary.troop.count=entries.reduce((sum,entry)=>sum+getTroopCount(entry.troop),0);
+    primary.troop.health=entries.reduce((sum,entry)=>sum+getTroopHealth(entry.troop),0);
+    primary.troop.maxHealth=definition.maxHealth*primary.troop.count;
+    entries.slice(1).forEach(entry=>{
+      const index=entry.troops.indexOf(entry.troop);
+      if(index>=0)entry.troops.splice(index,1);
+      if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(entry.troop);
+      selectedTroopIds.delete(entry.troop.id);
+      frontlineAssignments.delete(entry.troop.id);
+    });
+  });
+  if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
+  if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+}
+
 let currentFinanceLoan=null;
 let currentFinanceCityId=null;
 const iframeStateCache=new WeakMap();
@@ -167,6 +236,7 @@ function closeManagementPanel(){
   if(!managementPanel)return;
   managementPanel.hidden=true;
   activeManagementTab=null;
+  managementDisbandArmed=null;
   managementFrontlineOptionsOpen=false;
   managementMilitaryRenderKey=null;
   managementRecruitmentRenderKey=null;
@@ -233,6 +303,9 @@ function supportUnitIconPath(definition,icon){
 function openManagementPanel(tab){
   if(!managementPanel||(tab!=='alliances'&&(!sel||owner[sel]!==me)))return;
   activeManagementTab=tab;
+  managementDisbandArmed=null;
+  managementRecruitNotice='';
+  managementMilitaryNotice='';
   managementMilitaryRenderKey=null;
   managementRecruitmentRenderKey=null;
   managementConstructionRenderKey=null;
@@ -256,23 +329,33 @@ function renderManagementRecruitment(){
   if(renderKey===managementRecruitmentRenderKey)return;
   managementRecruitmentRenderKey=renderKey;
   managementPanelContent.replaceChildren();
-  managementPanelStatus.textContent=`Available money: €${window.ECONOMY.formatMoney(treasury.total(me))} · Available manpower: ${new Intl.NumberFormat().format(getAvailableManpower())}`;
+  managementPanelStatus.textContent=`${managementRecruitNotice?`${managementRecruitNotice} · `:''}Available money: €${window.ECONOMY.formatMoney(treasury.total(me))} · Available manpower: ${new Intl.NumberFormat().format(getAvailableManpower())}`;
   const queueSection=document.createElement('section');
   queueSection.className='management-construction-section';
   const queueHeading=document.createElement('h3');
-  queueHeading.textContent='State recruitment queue';
+  queueHeading.textContent=`State recruitment queue${queue.length?` (${queue.length})`:''}`;
   queueSection.appendChild(queueHeading);
   if(!queue.length){
     const empty=document.createElement('p');
     empty.textContent='No units in training.';
     queueSection.appendChild(empty);
   }else queue.forEach(project=>{
-    const item=document.createElement('p');
+    const item=document.createElement('div');
+    item.className='management-queue-row';
     const status=project.waitingForFacility?'Waiting for the original airport or port':
       project.waitingForLaunch?'Waiting for a navigable water launch point':
-      project.queuePosition===1?`${project.remainingDays} days remaining`:
+      project.queuePosition===1?`${project.remainingDays}/${project.totalDays} days remaining`:
         `Queued #${project.queuePosition} · ${project.totalDays} days`;
-    item.textContent=`${project.name} · ${status}`;
+    const label=document.createElement('span');
+    label.textContent=`${project.name} · ${status}`;
+    const remove=document.createElement('button');
+    remove.type='button';
+    remove.className='danger';
+    remove.dataset.action='management-cancel-recruitment';
+    remove.dataset.projectId=String(project.id);
+    remove.textContent='Remove';
+    remove.title=`Refunds €${window.ECONOMY.formatMoney(project.cost||0)} and ${new Intl.NumberFormat().format(project.manpower||0)} manpower`;
+    item.append(label,remove);
     queueSection.appendChild(item);
   });
   managementPanelContent.appendChild(queueSection);
@@ -289,6 +372,9 @@ function renderManagementRecruitment(){
       treasury.total(me)<cost||getAvailableManpower()<manpowerCost,
       {action:'management-recruit-unit',unitId}
     );
+    const recruitButton=card.querySelector('button');
+    recruitButton.title=treasury.total(me)<cost?'Not enough money'
+      :getAvailableManpower()<manpowerCost?'Not enough manpower':'';
     if(unitId==='infantry'&&cost<getPurchaseCost(definition.money)){
       const heading=card.querySelector('strong');
       heading.textContent=`${definition.name} · `;
@@ -455,43 +541,64 @@ function renderManagementConstruction(){
 
 function renderManagementMilitary(){
   managementPanelTitle.textContent='Military';
-  const troops=[...troopsByRegion.entries()].flatMap(([regionId,regionalTroops])=>{
+  const entries=[...troopsByRegion.entries()].flatMap(([regionId,regionalTroops])=>{
     if(owner[regionId]!==me)return[];
-    return regionalTroops.map(troop=>({regionId,troops:regionalTroops,troop}));
-  });
-  const totalUnits=troops.reduce((total,entry)=>total+getTroopCount(entry.troop),0);
+    return regionalTroops.filter(troop=>GROUND_UNITS[troop.type]).map(troop=>({regionId,troops:regionalTroops,troop}));
+  }).sort((a,b)=>R[a.regionId].name.localeCompare(R[b.regionId].name)
+    ||GROUND_UNITS[a.troop.type].name.localeCompare(GROUND_UNITS[b.troop.type].name)
+    ||a.troop.id-b.troop.id);
+  const totalUnits=entries.reduce((total,entry)=>total+getTroopCount(entry.troop),0);
+  const upkeep=Math.round(entries.reduce((total,{troop})=>total+(GROUND_UNITS[troop.type].upkeep||0)*getTroopCount(troop),0));
   const selected=getSelectedPlayerTroops();
+  const selectedUnits=selected.reduce((total,entry)=>total+getTroopCount(entry.troop),0);
   const selectedSupport=getSelectedSupportUnits();
   const ownedAircraft=aircraft.filter(unit=>unit.ownerId===me);
   const ownedShips=ships.filter(unit=>unit.ownerId===me);
   const borderingNationIds=getPlayerBorderingNationIds();
-  managementPanelStatus.textContent=`${selected.length?getSelectedTroopSummary(selected):'Selected ground units: none.'} Aircraft and ships selected: ${selectedSupport.length}.`;
+  const canMerge=getMergeGroups(selected).length>0;
+  managementPanelStatus.textContent=[
+    managementMilitaryNotice,
+    `${totalUnits} ground units in ${entries.length} groups`,
+    `Upkeep €${window.ECONOMY.formatMoney(upkeep)}/mo`,
+    selected.length||selectedSupport.length
+      ?`Selected: ${selectedUnits} ground units in ${selected.length} groups${selectedSupport.length?` + ${selectedSupport.length} aircraft/ships`:''}`
+      :'Nothing selected'
+  ].filter(Boolean).join(' · ');
   const renderKey=JSON.stringify([
-    troops.map(({regionId,troop})=>[
+    entries.map(({regionId,troop})=>[
       regionId,troop.id,troop.type,getTroopCount(troop),
       Math.ceil(getTroopHealth(troop)),Math.ceil(getTroopMaxHealth(troop)),
-      selectedTroopIds.has(troop.id),Boolean(troop.movement)
+      selectedTroopIds.has(troop.id),troop.movement?[troop.movement.battling,troop.movement.remainingDays]:null,
+      frontlineAssignments.get(troop.id)||null
     ]),
-    sel,borderingNationIds,autoAdvanceEnabled,managementFrontlineOptionsOpen,
-    ownedAircraft,ownedShips,[...selectedAircraftIds],[...selectedShipIds]
+    sel,borderingNationIds,autoAdvanceEnabled,managementFrontlineOptionsOpen,managementDisbandArmed,
+    ownedAircraft,ownedShips,[...selectedAircraftIds],[...selectedShipIds],managementMilitaryNotice
   ]);
   if(renderKey===managementMilitaryRenderKey)return;
   managementMilitaryRenderKey=renderKey;
   managementPanelContent.replaceChildren();
+  const nothingSelected=selected.length+selectedSupport.length===0;
   const actions=document.createElement('div');
   actions.className='management-panel-actions';
-  ['select-all','clear-selected','merge-selected','move-selected','assign-frontline'].forEach(action=>{
+  [
+    ['management-select-all-units','Select all',totalUnits+ownedAircraft.length+ownedShips.length===0,''],
+    ['management-clear-selected-units','Clear selection',nothingSelected,''],
+    ['management-merge-selected-units','Merge selected',!canMerge||autoAdvanceEnabled,
+      autoAdvanceEnabled?'Not possible during Auto Advance':!canMerge?'Select two or more idle units of the same type in the same state':''],
+    ['management-move-selected-units','Move selected',selected.length===0,selected.length?'':'Select ground units first'],
+    ['management-assign-frontline-units','Assign frontline',selected.length===0||borderingNationIds.length===0,
+      selected.length===0?'Select ground units first':borderingNationIds.length===0?'No bordering nations':''],
+    ['management-disband-selected-units',managementDisbandArmed==='selected'?'Click again to confirm':'Disband selected',selected.length===0,
+      selected.length?'Disband the selected ground units':'Select ground units first']
+  ].forEach(([action,label,disabled,hint])=>{
     const button=document.createElement('button');
     button.type='button';
-    button.dataset.action=`management-${action}-units`;
-    const labels={'select-all':'Select all units','clear-selected':'Clear selection',
-      'merge-selected':'Merge selected','move-selected':'Move selected','assign-frontline':'Assign frontline'};
-    button.textContent=labels[action];
-    button.disabled=action==='select-all'?totalUnits+ownedAircraft.length+ownedShips.length===0:
-      action==='clear-selected'?selected.length+selectedSupport.length===0:
-      selected.length===0||(action==='merge-selected'&&autoAdvanceEnabled)
-      ||(action==='assign-frontline'&&borderingNationIds.length===0);
-    if(action==='assign-frontline')button.setAttribute('aria-expanded',String(managementFrontlineOptionsOpen));
+    button.dataset.action=action;
+    button.textContent=label;
+    button.disabled=disabled;
+    if(hint)button.title=hint;
+    if(action==='management-assign-frontline-units')button.setAttribute('aria-expanded',String(managementFrontlineOptionsOpen));
+    if(action==='management-disband-selected-units')button.classList.add('danger');
     actions.appendChild(button);
   });
   managementPanelContent.append(actions);
@@ -508,24 +615,81 @@ function renderManagementMilitary(){
     });
     managementPanelContent.appendChild(options);
   }
-  const grid=document.createElement('div');
-  grid.className='management-panel-grid';
-  troops.forEach(({regionId,troop})=>{
-    const definition=GROUND_UNITS[troop.type];
-    if(!definition)return;
-    const card=createManagementCard(
-      `../troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
-      `${definition.name} ×${getTroopCount(troop)}`,
-      `${R[regionId].name} · Health ${Math.ceil(getTroopHealth(troop))}/${Math.ceil(getTroopMaxHealth(troop))} · Attack ${definition.attack} · Defence ${definition.defence}${definition.airRange?` · Air attack ${definition.airAttack} · Anti-air range ${definition.airRange}`:''}`,
-      selectedTroopIds.has(troop.id)?'Selected':'Select',
-      false,
-      {action:'management-select-unit',unitId:troop.id}
-    );
-    card.classList.toggle('selected',selectedTroopIds.has(troop.id));
-    card.querySelector('button').setAttribute('aria-pressed',String(selectedTroopIds.has(troop.id)));
-    grid.appendChild(card);
+  if(!entries.length){
+    const none=document.createElement('p');
+    none.textContent='You have no ground units. Recruit some in the Recruit tab.';
+    managementPanelContent.appendChild(none);
+  }
+  const byRegion=new Map();
+  entries.forEach(entry=>{
+    if(!byRegion.has(entry.regionId))byRegion.set(entry.regionId,[]);
+    byRegion.get(entry.regionId).push(entry);
   });
-  managementPanelContent.appendChild(grid);
+  byRegion.forEach((regionEntries,regionId)=>{
+    const section=document.createElement('section');
+    section.className='management-construction-section';
+    const head=document.createElement('div');
+    head.className='management-group-head';
+    const heading=document.createElement('h3');
+    heading.textContent=`${R[regionId].name} · ${regionEntries.reduce((sum,entry)=>sum+getTroopCount(entry.troop),0)} units`;
+    const allSelected=regionEntries.every(entry=>selectedTroopIds.has(entry.troop.id));
+    const headActions=document.createElement('div');
+    headActions.className='management-group-actions';
+    [['management-select-state',allSelected?'Deselect state':'Select state'],['management-goto-state','Show on map']].forEach(([action,label])=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.action=action;
+      button.dataset.regionId=regionId;
+      button.textContent=label;
+      headActions.appendChild(button);
+    });
+    head.append(heading,headActions);
+    section.appendChild(head);
+    const grid=document.createElement('div');
+    grid.className='management-panel-grid';
+    regionEntries.forEach(({troop})=>{
+      const definition=GROUND_UNITS[troop.type];
+      const count=getTroopCount(troop);
+      const health=Math.ceil(getTroopHealth(troop));
+      const maxHealth=Math.ceil(getTroopMaxHealth(troop));
+      const percent=maxHealth>0?Math.round(health/maxHealth*100):0;
+      const frontline=frontlineAssignments.get(troop.id);
+      const state=troop.movement
+        ?troop.movement.battling?` · Fighting at ${troop.movement.destinationRegionName||'the border'}`
+          :` · Marching to ${troop.movement.destinationRegionName||'destination'} (${troop.movement.remainingDays}/${troop.movement.totalDays} days)`
+        :frontline?` · Frontline: ${nationName(frontline)}`:'';
+      const card=createManagementCard(
+        `../troops/unit_sprite/${definition.sprite||'infantry.png'}?v=unit-sprites`,
+        `${definition.name} ×${count}`,
+        `Health ${health}/${maxHealth} (${percent}%) · Attack ${definition.attack} · Defence ${definition.defence} · Upkeep €${window.ECONOMY.formatMoney(Math.round((definition.upkeep||0)*count))}/mo${definition.airRange?` · Air attack ${definition.airAttack} · Anti-air range ${definition.airRange}`:''}${state}`,
+        selectedTroopIds.has(troop.id)?'Selected':'Select',
+        false,
+        {action:'management-select-unit',unitId:troop.id}
+      );
+      card.classList.toggle('selected',selectedTroopIds.has(troop.id));
+      card.querySelector('button').setAttribute('aria-pressed',String(selectedTroopIds.has(troop.id)));
+      const controls=document.createElement('div');
+      controls.className='management-card-controls';
+      [
+        ['management-divide-unit','Split half',count<2||Boolean(troop.movement),count<2?'Needs a stack of 2 or more':troop.movement?'Cannot split a moving unit':''],
+        ['management-disband-unit',managementDisbandArmed===`unit:${troop.id}`?'Confirm disband':count>1?`Disband ×${count}`:'Disband',false,'']
+      ].forEach(([action,label,disabled,hint])=>{
+        const button=document.createElement('button');
+        button.type='button';
+        button.dataset.action=action;
+        button.dataset.unitId=String(troop.id);
+        button.textContent=label;
+        button.disabled=disabled;
+        if(hint)button.title=hint;
+        if(action==='management-disband-unit')button.classList.add('danger');
+        controls.appendChild(button);
+      });
+      card.children[1].appendChild(controls);
+      grid.appendChild(card);
+    });
+    section.appendChild(grid);
+    managementPanelContent.appendChild(section);
+  });
   [
     {name:'Aircraft',units:ownedAircraft,definitions:AIR_UNITS,selectedIds:selectedAircraftIds,category:'aircraft',icon:CONSTRUCTION_ICONS.airport},
     {name:'Ships',units:ownedShips,definitions:NAVAL_ASSETS,selectedIds:selectedShipIds,category:'ship',icon:CONSTRUCTION_ICONS.port}
@@ -640,29 +804,50 @@ managementPanelContent.addEventListener('click',event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||!sel||owner[sel]!==me)return;
   const action=button.dataset.action;
+  if(activeManagementTab==='military'&&managementMilitaryNotice
+    &&!['management-merge-selected-units','management-divide-unit','management-disband-unit','management-disband-selected-units'].includes(action)){
+    managementMilitaryNotice='';
+  }
+  if(!action.startsWith('management-disband')&&managementDisbandArmed){
+    managementDisbandArmed=null;
+    managementMilitaryRenderKey=null;
+  }
   if(action==='management-recruit-unit'){
     const unit=GROUND_UNITS[button.dataset.unitId];
     if(!unit)return;
     const cost=button.dataset.unitId==='infantry'?getInfantryRecruitmentCost(sel,unit.money):getPurchaseCost(unit.money);
     const manpowerCost=Math.max(0,Math.floor(unit.manpower||0));
     if(treasury.total(me)<cost||getAvailableManpower()<manpowerCost){
-      managementPanelStatus.textContent='Not enough money or manpower.';
+      managementRecruitNotice=treasury.total(me)<cost?'Not enough money.':'Not enough manpower.';
+      managementRecruitmentRenderKey=null;
+      renderManagementRecruitment();
       return;
     }
     if(!treasury.spend(me,cost)){
-      managementPanelStatus.textContent='Not enough money.';
+      managementRecruitNotice='Not enough money.';
+      managementRecruitmentRenderKey=null;
+      renderManagementRecruitment();
       return;
     }
     const project=startTroopRecruitment(sel,button.dataset.unitId,cost);
     if(!project)throw new Error(`Failed to queue ${unit.name} after payment.`);
-    managementPanelStatus.textContent=`${unit.name} queued (position ${project.queuePosition}).`;
+    managementRecruitNotice=`${unit.name} queued (position ${project.queuePosition}).`;
+    managementRecruitmentRenderKey=null;
     render({regionIds:[],updateBorders:false,updateLabels:false});
     renderManagementRecruitment();
   }else if(action==='management-recruit-support'){
     const result=recruitSupportUnit(sel,button.dataset.unitId,button.dataset.category);
+    managementRecruitNotice=result.message;
+    managementRecruitmentRenderKey=null;
     if(result.success)render({regionIds:[],updateBorders:false,updateLabels:false});
     renderManagementRecruitment();
-    managementPanelStatus.textContent=result.message;
+  }else if(action==='management-cancel-recruitment'){
+    const result=cancelTroopRecruitment(sel,Number(button.dataset.projectId));
+    managementRecruitNotice=result.message;
+    managementRecruitmentRenderKey=null;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    renderManagementRecruitment();
+    postControlState();
   }else if(action==='management-start-construction'){
     closeManagementPanel();
     startConstruction(sel,button.dataset.buildingId,button.dataset.cityId||null);
@@ -757,33 +942,61 @@ managementPanelContent.addEventListener('click',event=>{
     select(first.regionId);
   }else if(action==='management-merge-selected-units'){
     if(autoAdvanceEnabled)return;
-    const selected=[...selectedTroopIds].map(troopId=>findTroopRegion(troopId)).filter(Boolean);
-    const groups=new Map();
-    selected.forEach(entry=>{
-      if(!groups.has(entry.troop.type))groups.set(entry.troop.type,[]);
-      groups.get(entry.troop.type).push(entry);
+    const groups=getMergeGroups([...selectedTroopIds].map(troopId=>{
+      const located=findTroopRegion(troopId);
+      return located&&owner[located.regionId]===me?{regionId:located.regionId,troops:located.troops,troop:located.troop}:null;
+    }).filter(Boolean));
+    if(!groups.length){
+      managementMilitaryNotice='Nothing to merge: select 2+ idle units of the same type in the same state.';
+      renderManagementMilitary();
+      return;
+    }
+    mergeTroopGroups(groups);
+    managementMilitaryNotice=`Merged ${groups.length} group${groups.length>1?'s':''}.`;
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='management-divide-unit'){
+    const located=findTroopRegion(Number(button.dataset.unitId));
+    if(!located||owner[located.regionId]!==me)return;
+    const half=Math.floor(getTroopCount(located.troop)/2);
+    managementMilitaryNotice=splitTroop(located.regionId,located.troop,half)
+      ?`Split ${half} off ${GROUND_UNITS[located.troop.type].name}.`:'This unit cannot be split.';
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='management-disband-unit'||action==='management-disband-selected-units'){
+    const key=action==='management-disband-unit'?`unit:${button.dataset.unitId}`:'selected';
+    if(managementDisbandArmed!==key){
+      managementDisbandArmed=key;
+      managementMilitaryNotice='Click again to confirm. Disbanded units are gone for good.';
+      renderManagementMilitary();
+      return;
+    }
+    managementDisbandArmed=null;
+    const targets=action==='management-disband-unit'
+      ?[findTroopRegion(Number(button.dataset.unitId))].filter(Boolean)
+      :getSelectedPlayerTroops().map(entry=>({regionId:entry.regionId,troop:entry.troop}));
+    let removed=0;
+    targets.forEach(({regionId,troop})=>{
+      if(owner[regionId]===me){
+        const units=getTroopCount(troop);
+        if(disbandTroop(regionId,troop))removed+=units;
+      }
     });
-    groups.forEach(entries=>{
-      if(entries.length<2)return;
-      const primary=entries[0];
-      const definition=GROUND_UNITS[primary.troop.type];
-      if(!definition)return;
-      preserveMergedMissileCooldown(primary.troop,entries.map(entry=>entry.troop));
-      entries.forEach(entry=>cancelTroopMovement(entry.troop));
-      primary.troop.count=entries.reduce((sum,entry)=>sum+getTroopCount(entry.troop),0);
-      primary.troop.health=entries.reduce((sum,entry)=>sum+getTroopHealth(entry.troop),0);
-      primary.troop.maxHealth=definition.maxHealth*primary.troop.count;
-      if(typeof registerTroopRegion==='function')registerTroopRegion(primary.troop,primary.regionId);
-      entries.slice(1).forEach(entry=>{
-        const index=entry.troops.indexOf(entry.troop);
-        if(index>=0)entry.troops.splice(index,1);
-        if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(entry.troop);
-        selectedTroopIds.delete(entry.troop.id);
-      });
-    });
+    managementMilitaryNotice=removed?`Disbanded ${removed} unit${removed>1?'s':''}.`:'';
     if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
     if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
     render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='management-select-state'){
+    const regionId=button.dataset.regionId;
+    if(owner[regionId]!==me)return;
+    const regionalTroops=troopsByRegion.get(regionId)||[];
+    const allSelected=regionalTroops.length>0&&regionalTroops.every(troop=>selectedTroopIds.has(troop.id));
+    regionalTroops.forEach(troop=>allSelected?selectedTroopIds.delete(troop.id):selectedTroopIds.add(troop.id));
+    if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+  }else if(action==='management-goto-state'){
+    const regionId=button.dataset.regionId;
+    if(owner[regionId]!==me)return;
+    closeManagementPanel();
+    select(regionId);
   }
 });
 
@@ -1341,6 +1554,46 @@ window.addEventListener('message',event=>{
       render({regionIds:[],updateBorders:false,updateLabels:false});
       return;
     }
+    if(action==='divide-half'){
+      const troop=troops.find(unit=>unit.id===unitId);
+      if(!troop||!splitTroop(regionId,troop,Math.floor(getTroopCount(troop)/2))){
+        console.error('Troop interface requested a split that cannot be performed.');
+        return;
+      }
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+      return;
+    }
+    if(action==='merge-all-units'){
+      if(autoAdvanceEnabled){
+        console.error('Troops cannot merge while Auto Advance is active.');
+        return;
+      }
+      const groups=getMergeGroups(troops.map(troop=>({regionId,troops,troop})));
+      if(groups.length){
+        mergeTroopGroups(groups);
+        render({regionIds:[],updateBorders:false,updateLabels:false});
+      }
+      return;
+    }
+    if(action==='select-type'){
+      const type=typeof event.data.unitType==='string'?event.data.unitType:null;
+      const ofType=troops.filter(unit=>unit.type===type);
+      if(!ofType.length)return;
+      const allSelected=ofType.every(unit=>selectedTroopIds.has(unit.id));
+      ofType.forEach(unit=>allSelected?selectedTroopIds.delete(unit.id):selectedTroopIds.add(unit.id));
+      if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+      return;
+    }
+    if(action==='disband-selected'){
+      const targets=troops.filter(unit=>selectedTroopIds.has(unit.id));
+      targets.forEach(unit=>disbandTroop(regionId,unit));
+      if(!troops.length)closeTroopInterface();
+      if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
+      if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
+      render({regionIds:[],updateBorders:false,updateLabels:false});
+      return;
+    }
     if(action==='select-all-units'){
       selectAllPlayerTroops();
       render({regionIds:[],updateBorders:false,updateLabels:false});
@@ -1400,8 +1653,7 @@ window.addEventListener('message',event=>{
       return;
     }
     if(action==='disband-unit'){
-      troops.splice(troops.indexOf(troop),1);
-      if(typeof unregisterTroopRegion==='function')unregisterTroopRegion(troop);
+      disbandTroop(regionId,troop);
       if(typeof invalidateEconomyCache==='function')invalidateEconomyCache();
       if(typeof markTroopMarkersDirty==='function')markTroopMarkersDirty();
       if(!troops.length)closeTroopInterface();
@@ -1417,8 +1669,8 @@ window.addEventListener('message',event=>{
         console.error('Troops cannot merge while Auto Advance is active.');
         return;
       }
-      const sameType=troops.filter(unit=>unit.type===troop.type);
-      if(sameType.length<2){
+      const sameType=troops.filter(unit=>unit.type===troop.type&&!unit.movement);
+      if(troop.movement||sameType.length<2){
         console.error('Troop interface requested a merge without another matching unit.');
         return;
       }
@@ -1656,6 +1908,14 @@ window.addEventListener('message',event=>{
       remainingDays:project.remainingDays,
       queuePosition:project.queuePosition
     },'*');
+  }else if(action==='cancel-recruitment'){
+    if(!sel||id!==sel||owner[sel]!==me){
+      console.error('Control panel requested an invalid recruitment cancellation.');
+      return;
+    }
+    const result=cancelTroopRecruitment(sel,Number(event.data.projectId));
+    render({regionIds:[],updateBorders:false,updateLabels:false});
+    controlPanel.contentWindow.postMessage({type:'recruitment-cancel-result',...result},'*');
   }else if(action==='begin-troop-move'){
     const troop=sel&&troopsByRegion.get(sel).find(unit=>unit.id===event.data.unitId);
     if(!sel||id!==sel||owner[sel]!==me||!troop){
