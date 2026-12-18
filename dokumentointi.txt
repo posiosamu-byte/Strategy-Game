@@ -1,0 +1,6 @@
+Aloitettiin projekti suunnittelemalla vähän alkua, koska tuntui vaikealta suunnitella pitkälle. Ensin aloitettiin etsimällä kartta netistä jossa oli hyvin ja ei liikaa maakuntia, jotta
+maiden valloitus olisi järkevämpää että pitää edetä eikä vallata maata kerrallaan. Seuraavaksi aloitettiin lisäillä kaupunkeja joihin myöhemmin tulisi rakennuksia ja kaikenlaisia muita toimintoja.
+Samalla lisättiin myös populaatio, raha ja aika. Sen jälkeen alettiin suunnitella vähän armeijaa ja taistelumekaniikkoja. Laajennettiin karttaa vähän ja lisättiin uusille maille kaupunkeja. 
+Armeijaan lisättiin erilaisia sotilaita. Tehtiin rakennukset joiden avulla kasvattaa kuukausittaista rahan saamista ja joistain sai esim. nopeutta maakunnan sisällä.
+Alettiin suunnitella sotalaivoja ja lentokoneita. Tehtiin ne ja lisättiin kaikille sotilaille, lentokoneille ja laivoille AI taistelumekaniikka että voit taistella jotain vastaan kun valloitat maata.
+Lisättiin tapahtumia ja muutettiin UI hienommaksi. 
